@@ -50,6 +50,8 @@ jobs:
 
       - name: Lint, typecheck, test and build (changed packages on PRs)
         if: github.event_name == 'pull_request'
+        env:
+          TURBO_SCM_BASE: origin/${{ github.base_ref }}
         run: pnpm turbo lint typecheck test build --affected
 
       - name: Lint, typecheck, test and build (everything after a merge)
