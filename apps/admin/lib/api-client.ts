@@ -55,6 +55,7 @@ const signInResponseSchema = z.object({
 const consoleHomeSchema = z.object({
   user: sessionUserSchema,
   console: z.custom<Console>(isConsole),
+  available: z.array(z.object({ key: z.string(), label: z.string(), href: z.string() })),
   upcoming: z.array(z.object({ key: z.string(), label: z.string(), item: z.string() })),
 });
 

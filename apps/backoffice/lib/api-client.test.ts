@@ -4,7 +4,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const cookieStore = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve(cookieStore) }));
 
-import { ApiProblem, getConsoleHome, signIn } from './api-client';
+import {
+  ApiProblem,
+  getApplication,
+  getApplicationFormOptions,
+  getConsoleHome,
+  getDecisionReplay,
+  listApplications,
+  signIn,
+  submitApplication,
+} from './api-client';
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -23,6 +32,7 @@ function problem(status: number, code: string, detail: string, extra: Record<str
 const HOME = {
   user: { id: 'u1', displayName: 'Paolo Tan', role: 'loan_officer' },
   console: 'backoffice',
+  available: [],
   upcoming: [{ key: 'case-list', label: 'Case list', item: 'AIM-2' }],
 };
 
@@ -193,5 +203,430 @@ describe('signIn', () => {
     const result = await failureOf(signIn({ email: 'a@b.test', password: 'x' }));
 
     expect(result).toMatchObject({ status: 429, code: ProblemCode.TooManySignInAttempts });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Applications (loan-applications, role-access)
+// ---------------------------------------------------------------------------
+
+const KEY = '7d4f6f0e-8c0b-4a5d-9a53-0d2f4f6a1b11'; // gitleaks:allow
+
+const CASE_ID = '9f000000-0000-4000-8000-000000001001';
+const CASE_ID_2 = '9f000000-0000-4000-8000-000000001002';
+const APPLICANT_ID = '0a1b2c3d-0001-4000-8000-000000000001';
+
+const REQUEST = {
+  applicantId: APPLICANT_ID,
+  amount: '189119.88',
+  tenorMonths: 24,
+  declaredMonthlyIncome: '60000.00',
+  verifiedMonthlyIncome: '58000.00',
+  consents: ['credit_bureau_check', 'data_processing', 'terms_and_conditions'],
+} as const;
+
+const VERSIONS = { product: 'Personal loan v1', ruleSet: 'rules-v1', scorecard: 'scorecard-v1', engine: 'engine-v1' };
+
+const DETAIL = {
+  id: CASE_ID,
+  reference: 'APP-0001',
+  status: 'AUTO_APPROVED',
+  version: 1,
+  applicant: { id: APPLICANT_ID, displayName: 'Ana Reyes', customerReference: 'SYN-0001', ageYears: 34 },
+  productLabel: 'Personal loan v1',
+  amount: '189119.88',
+  tenorMonths: 24,
+  declaredMonthlyIncome: '60000.00',
+  verifiedMonthlyIncome: '58000.00',
+  consents: [
+    {
+      type: 'data_processing',
+      textVersion: 'v1',
+      channel: 'branch_assisted',
+      givenAt: '2026-11-27T02:00:00.000Z',
+      recordedBy: 'Paolo Tan',
+    },
+  ],
+  decision: {
+    outcome: 'AUTO_APPROVED',
+    score: 712,
+    grade: 'B',
+    reasons: [],
+    recommendedTerms: { amount: '189119.88', tenorMonths: 24, note: null },
+    inputs: {
+      amount: '189119.88',
+      tenorMonths: 24,
+      declaredMonthlyIncome: '60000.00',
+      verifiedMonthlyIncome: '58000.00',
+      employmentType: 'employed',
+      ageYears: 34,
+      decisionDate: '2026-11-27',
+    },
+    services: [
+      {
+        service: 'credit_bureau',
+        serviceName: 'Credit bureau',
+        simulated: true,
+        provider: 'Simulated bureau',
+        availability: 'available',
+        cause: null,
+        reference: 'SIM-1',
+        details: { fileDepth: 'thick', tradeLines: 6 },
+        at: '2026-11-27T02:00:01.000Z',
+      },
+    ],
+    derived: { debtToIncome: '0.21', incomeVariance: '0.03' },
+    rules: [{ id: 'age', kind: 'knockout', result: 'pass', value: '34', threshold: '21-65' }],
+    scoreBreakdown: { lines: [{ key: 'history', label: 'Credit history', detail: '7 years', points: 80 }], total: 712 },
+    versions: VERSIONS,
+    recordedAt: '2026-11-27T02:00:02.000Z',
+  },
+  history: [
+    {
+      sequence: 1,
+      occurredAt: '2026-11-27T02:00:02.000Z',
+      actor: { kind: 'system', displayName: 'System (automated decision)', roleLabel: 'System' },
+      fromStatus: null,
+      toStatus: 'AUTO_APPROVED',
+      reason: 'Automated decision',
+      changes: { before: {}, after: { status: 'AUTO_APPROVED' } },
+    },
+  ],
+  createdAt: '2026-11-27T02:00:00.000Z',
+};
+
+const SUMMARY = {
+  id: CASE_ID,
+  reference: 'APP-0001',
+  applicantName: 'Ana Reyes',
+  customerReference: 'SYN-0001',
+  amount: '189119.88',
+  tenorMonths: 24,
+  status: 'REFERRED',
+  grade: null,
+  firstReason: 'Thin credit bureau file: 1 trade line.',
+  createdAt: '2026-11-27T02:00:00.000Z',
+};
+
+const SNAPSHOT = {
+  outcome: 'AUTO_APPROVED',
+  score: 712,
+  grade: 'B',
+  reasonCodes: [],
+  recommendedAmount: '189119.88',
+  recommendedTenorMonths: 24,
+};
+
+describe('submitApplication', () => {
+  it('sends the key and body with the bearer token, and reports a new case on 201', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(201, DETAIL));
+
+    const result = await submitApplication({ ...REQUEST }, KEY);
+
+    expect(result).toEqual({ detail: DETAIL, replayed: false });
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe('http://api.test:3000/api/applications');
+    expect(init?.method).toBe('POST');
+    expect(init?.headers).toMatchObject({ Authorization: 'Bearer jwt-token', 'Idempotency-Key': KEY });
+    expect(JSON.parse(init?.body as string)).toEqual(REQUEST);
+  });
+
+  it('keeps the amount as the exact decimal string the API sent', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(201, DETAIL));
+
+    const { detail } = await submitApplication({ ...REQUEST }, KEY);
+
+    expect(detail.amount).toBe('189119.88');
+    expect(detail.decision.inputs.verifiedMonthlyIncome).toBe('58000.00');
+  });
+
+  it('reports a replay on a 200 with Idempotent-Replayed: true', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify(DETAIL), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'Idempotent-Replayed': 'true' },
+      }),
+    );
+
+    await expect(submitApplication({ ...REQUEST }, KEY)).resolves.toEqual({ detail: DETAIL, replayed: true });
+  });
+
+  it('maps a 422 body, keeping each field error', async () => {
+    fetchMock.mockResolvedValue(
+      problem(422, 'VALIDATION_FAILED', 'Some fields are invalid. Correct them and try again.', {
+        errors: [
+          { field: 'amount', message: 'Amount must be between 10000.00 and 500000.00.' },
+          { field: 'consents', message: 'All three consents are required.' },
+        ],
+      }),
+    );
+
+    const result = await failureOf(submitApplication({ ...REQUEST }, KEY));
+
+    expect(result).toMatchObject({ status: 422, code: ProblemCode.ValidationFailed });
+    expect(result.fieldErrors).toEqual([
+      { field: 'amount', message: 'Amount must be between 10000.00 and 500000.00.' },
+      { field: 'consents', message: 'All three consents are required.' },
+    ]);
+    expect(result.openApplicationId).toBeUndefined();
+  });
+
+  it('carries openApplicationId from a 409 duplicate problem', async () => {
+    const detail = 'Ana Reyes already has an open application (APP-0007). Open it instead.';
+    fetchMock.mockResolvedValue(problem(409, 'DUPLICATE_OPEN_APPLICATION', detail, { openApplicationId: CASE_ID_2 }));
+
+    const result = await failureOf(submitApplication({ ...REQUEST }, KEY));
+
+    expect(result).toMatchObject({
+      status: 409,
+      code: ProblemCode.DuplicateOpenApplication,
+      detail,
+      openApplicationId: CASE_ID_2,
+    });
+  });
+
+  it('maps a 403 ROLE_NOT_ALLOWED body', async () => {
+    const detail = 'Your role (Approver) cannot use this. Sign in with an account that has access.';
+    fetchMock.mockResolvedValue(problem(403, 'ROLE_NOT_ALLOWED', detail));
+
+    const result = await failureOf(submitApplication({ ...REQUEST }, KEY));
+
+    expect(result).toMatchObject({ status: 403, code: ProblemCode.RoleNotAllowed, detail });
+  });
+
+  it('refuses without calling the API when there is no session cookie', async () => {
+    cookieStore.get.mockReturnValue(undefined);
+
+    const result = await failureOf(submitApplication({ ...REQUEST }, KEY));
+
+    expect(result).toMatchObject({ status: 401, code: ProblemCode.AuthenticationRequired });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects a 201 whose body does not match the contract', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(201, { ...DETAIL, status: 'SOMETHING_ELSE' }));
+
+    const result = await failureOf(submitApplication({ ...REQUEST }, KEY));
+
+    expect(result.code).toBe(ProblemCode.InternalError);
+  });
+
+  it.each([
+    ['case id', { ...DETAIL, id: 'c1' }],
+    ['applicant id', { ...DETAIL, applicant: { ...DETAIL.applicant, id: 'a1' } }],
+  ])('rejects a 201 whose %s is not a UUID', async (_name, body) => {
+    fetchMock.mockResolvedValue(jsonResponse(201, body));
+
+    const result = await failureOf(submitApplication({ ...REQUEST }, KEY));
+
+    expect(result).toMatchObject({ status: 502, code: ProblemCode.InternalError });
+  });
+
+  it('rejects a 409 whose openApplicationId is not a UUID rather than linking to it', async () => {
+    const detail = 'Ana Reyes already has an open application (APP-0007). Open it instead.';
+    fetchMock.mockResolvedValue(problem(409, 'DUPLICATE_OPEN_APPLICATION', detail, { openApplicationId: '../admin' }));
+
+    const result = await failureOf(submitApplication({ ...REQUEST }, KEY));
+
+    expect(result.code).toBe(ProblemCode.InternalError);
+    expect(result.openApplicationId).toBeUndefined();
+  });
+
+  it('turns a failure to reach the API into DEPENDENCY_UNAVAILABLE', async () => {
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'));
+
+    const result = await failureOf(submitApplication({ ...REQUEST }, KEY));
+
+    expect(result).toMatchObject({ status: 503, code: ProblemCode.DependencyUnavailable });
+  });
+});
+
+describe('getApplicationFormOptions', () => {
+  const OPTIONS = {
+    applicants: [{ id: APPLICANT_ID, displayName: 'Ana Reyes', customerReference: 'SYN-0001' }],
+    product: {
+      code: 'personal_loan',
+      name: 'Personal loan',
+      version: 1,
+      label: 'Personal loan v1',
+      minAmount: '10000.00',
+      maxAmount: '500000.00',
+      minTenorMonths: 6,
+      maxTenorMonths: 36,
+    },
+  };
+
+  it('gets the options with the bearer token', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, OPTIONS));
+
+    await expect(getApplicationFormOptions()).resolves.toEqual(OPTIONS);
+
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe('http://api.test:3000/api/applications/form-options');
+    expect(init?.headers).toMatchObject({ Authorization: 'Bearer jwt-token' });
+  });
+
+  it('rejects an applicant id that is not a UUID', async () => {
+    const applicants = [{ ...OPTIONS.applicants[0], id: 'a1' }];
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...OPTIONS, applicants }));
+
+    const result = await failureOf(getApplicationFormOptions());
+
+    expect(result).toMatchObject({ status: 502, code: ProblemCode.InternalError });
+  });
+
+  it('maps a 403 for a role that cannot capture applications', async () => {
+    fetchMock.mockResolvedValue(problem(403, 'ROLE_NOT_ALLOWED', 'Your role (Approver) cannot use this.'));
+
+    const result = await failureOf(getApplicationFormOptions());
+
+    expect(result).toMatchObject({ status: 403, code: ProblemCode.RoleNotAllowed });
+  });
+});
+
+describe('listApplications', () => {
+  it('returns the summaries in the order the API sent them', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, [SUMMARY, { ...SUMMARY, id: CASE_ID_2, grade: 'C', firstReason: null }]));
+
+    const result = await listApplications();
+
+    expect(result.map((row) => row.id)).toEqual([CASE_ID, CASE_ID_2]);
+    expect(result[0]?.amount).toBe('189119.88');
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://api.test:3000/api/applications');
+  });
+
+  it('rejects a list holding a case id that is not a UUID', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, [SUMMARY, { ...SUMMARY, id: 'c2' }]));
+
+    const result = await failureOf(listApplications());
+
+    expect(result).toMatchObject({ status: 502, code: ProblemCode.InternalError });
+  });
+
+  it('returns an empty list for a role with no cases yet', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, []));
+
+    await expect(listApplications()).resolves.toEqual([]);
+  });
+
+  it('maps a 403 body', async () => {
+    fetchMock.mockResolvedValue(problem(403, 'ROLE_NOT_ALLOWED', 'Your role (Tenant administrator) cannot use this.'));
+
+    const result = await failureOf(listApplications());
+
+    expect(result).toMatchObject({ status: 403, code: ProblemCode.RoleNotAllowed });
+  });
+});
+
+describe('getApplication', () => {
+  it('gets the case by id and returns the decision with its simulated service results', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, DETAIL));
+
+    const result = await getApplication(CASE_ID);
+
+    expect(result.decision.services[0]).toMatchObject({ simulated: true, serviceName: 'Credit bureau' });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`http://api.test:3000/api/applications/${CASE_ID}`);
+  });
+
+  it('accepts a decision that was not scored', async () => {
+    const decision = { ...DETAIL.decision, score: null, grade: null, scoreBreakdown: null, recommendedTerms: null };
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...DETAIL, decision }));
+
+    const result = await getApplication(CASE_ID);
+
+    expect(result.decision.score).toBeNull();
+    expect(result.decision.scoreBreakdown).toBeNull();
+  });
+
+  it.each([
+    ['case id', { ...DETAIL, id: 'c1' }],
+    ['applicant id', { ...DETAIL, applicant: { ...DETAIL.applicant, id: 'a1' } }],
+  ])('rejects a case whose %s is not a UUID', async (_name, body) => {
+    fetchMock.mockResolvedValue(jsonResponse(200, body));
+
+    const result = await failureOf(getApplication(CASE_ID));
+
+    expect(result).toMatchObject({ status: 502, code: ProblemCode.InternalError });
+  });
+
+  it('encodes the id so it cannot change the path', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, DETAIL));
+
+    await getApplication('../admin/home');
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://api.test:3000/api/applications/..%2Fadmin%2Fhome');
+  });
+
+  it('maps a 403 for a case outside the role view, keeping the detail', async () => {
+    const detail = "Your role (Approver) can't open this case at its current stage.";
+    fetchMock.mockResolvedValue(problem(403, 'ROLE_NOT_ALLOWED', detail));
+
+    const result = await failureOf(getApplication(CASE_ID));
+
+    expect(result).toMatchObject({ status: 403, code: ProblemCode.RoleNotAllowed, detail });
+  });
+
+  it('maps a 404 body', async () => {
+    fetchMock.mockResolvedValue(problem(404, 'NOT_FOUND', 'That case does not exist.'));
+
+    const result = await failureOf(getApplication('missing'));
+
+    expect(result).toMatchObject({ status: 404, code: ProblemCode.NotFound });
+  });
+});
+
+describe('getDecisionReplay', () => {
+  const MATCH = {
+    matches: true,
+    engineVersion: 'engine-v1',
+    versions: VERSIONS,
+    stored: SNAPSHOT,
+    replayed: SNAPSHOT,
+    cannotReplayReason: null,
+    differences: [],
+  };
+
+  it('gets the replay result for the case', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, MATCH));
+
+    await expect(getDecisionReplay(CASE_ID)).resolves.toEqual(MATCH);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`http://api.test:3000/api/applications/${CASE_ID}/decision-record/replay`);
+  });
+
+  it('accepts a record that cannot be replayed, with no replayed snapshot', async () => {
+    const body = {
+      ...MATCH,
+      matches: false,
+      replayed: null,
+      cannotReplayReason: 'Engine version engine-v0 is not one this build can replay.',
+    };
+    fetchMock.mockResolvedValue(jsonResponse(200, body));
+
+    const result = await getDecisionReplay(CASE_ID);
+
+    expect(result.matches).toBe(false);
+    expect(result.replayed).toBeNull();
+  });
+
+  it('keeps each difference between the stored and replayed record', async () => {
+    const body = {
+      ...MATCH,
+      matches: false,
+      replayed: { ...SNAPSHOT, outcome: 'REFERRED' },
+      differences: [{ field: 'outcome', stored: 'AUTO_APPROVED', replayed: 'REFERRED' }],
+    };
+    fetchMock.mockResolvedValue(jsonResponse(200, body));
+
+    const result = await getDecisionReplay(CASE_ID);
+
+    expect(result.differences).toEqual([{ field: 'outcome', stored: 'AUTO_APPROVED', replayed: 'REFERRED' }]);
+  });
+
+  it('maps a 403 body', async () => {
+    fetchMock.mockResolvedValue(problem(403, 'ROLE_NOT_ALLOWED', "Your role (Approver) can't open this case at its current stage."));
+
+    const result = await failureOf(getDecisionReplay(CASE_ID));
+
+    expect(result).toMatchObject({ status: 403, code: ProblemCode.RoleNotAllowed });
   });
 });

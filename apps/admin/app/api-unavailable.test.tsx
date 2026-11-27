@@ -31,6 +31,7 @@ const TOKEN = 'synthetic.jwt.token';
 const HOME_BODY = {
   user: { id: 'u-1', displayName: 'Leo Santiago', role: 'tenant_admin' },
   console: 'admin',
+  available: [],
   upcoming: [{ key: 'case-list', label: 'Case list', item: 'AIM-2' }],
 };
 

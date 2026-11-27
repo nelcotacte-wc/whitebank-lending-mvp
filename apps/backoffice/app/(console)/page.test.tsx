@@ -26,6 +26,7 @@ const getHome = vi.mocked(getConsoleHome);
 const HOME = {
   user: { id: 'u-1', displayName: 'Paolo Tan', role: 'loan_officer' as const },
   console: 'backoffice' as const,
+  available: [],
   upcoming: [
     { key: 'case-list', label: 'Case list', item: 'AIM-2' },
     { key: 'approvals', label: 'Approvals', item: 'AIM-3' },

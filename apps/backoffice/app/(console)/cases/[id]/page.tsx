@@ -1,0 +1,50 @@
+import { HTTP_STATUS } from '@whitebank-lending-mvp/core/api';
+import { Alert } from '@whitebank-lending-mvp/ui';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { ApiProblem, getApplication, getDecisionReplay } from '@/lib/api-client';
+import { loadOrProblem } from '@/lib/load-or-problem';
+import { LINK_CLASS, problemView } from '../../problem-view';
+import { CaseDetailView } from './case-detail-view';
+import { ReplayResult } from './replay-result';
+
+interface CasePageProps {
+  readonly params: Promise<{ readonly id: string }>;
+  readonly searchParams: Promise<Readonly<Record<string, string | string[] | undefined>>>;
+}
+
+/** The API decides whether this role may open the case; the page only shows what it is given. */
+export default async function CasePage({ params, searchParams }: CasePageProps) {
+  const { id } = await params;
+  const query = await searchParams;
+  const application = await loadOrProblem(() => getApplication(id));
+  if (application instanceof ApiProblem) {
+    return problemView(application, `/cases/${encodeURIComponent(id)}`);
+  }
+
+  let replay: ReactNode = null;
+  if (query.replay === '1') {
+    const outcome = await loadOrProblem(() => getDecisionReplay(id));
+    if (outcome instanceof ApiProblem) {
+      // A refused session still ends; any other failure is shown in the record section, not instead of the case.
+      if (outcome.status === HTTP_STATUS.Unauthorized) {
+        return problemView(outcome, `/cases/${encodeURIComponent(id)}`);
+      }
+      replay = (
+        <Alert variant="destructive">
+          <p>
+            {outcome.detail}
+            {outcome.requestId ? ` Request id: ${outcome.requestId}` : ''} The decision record is unchanged.
+          </p>
+          <Link href="?replay=1" className={LINK_CLASS}>
+            Run the replay check again
+          </Link>
+        </Alert>
+      );
+    } else {
+      replay = <ReplayResult result={outcome} />;
+    }
+  }
+
+  return <CaseDetailView application={application} replay={replay} />;
+}
