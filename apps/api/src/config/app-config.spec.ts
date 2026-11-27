@@ -124,6 +124,54 @@ describe('loadAppConfig (local-stack spec)', () => {
     expect(loadAppConfig({ ...valid, SESSION_TTL_MINUTES: undefined }).auth.sessionTtlMinutes).toBe(30);
   });
 
+  describe('Simulated services (simulated-services spec)', () => {
+    it('Default mode: nothing set gives normal, normal and 3000', () => {
+      expect(loadAppConfig(valid).simulatedServices).toEqual({
+        creditBureauMode: 'normal',
+        kycAmlMode: 'normal',
+        timeoutMs: 3000,
+      });
+      expect(
+        loadAppConfig({ ...valid, SIM_CREDIT_BUREAU_MODE: '', SIM_KYC_AML_MODE: ' ', SIM_SERVICE_TIMEOUT_MS: '' }).simulatedServices,
+      ).toEqual({ creditBureauMode: 'normal', kycAmlMode: 'normal', timeoutMs: 3000 });
+    });
+
+    it('reads each service mode and the timeout', () => {
+      const config = loadAppConfig({
+        ...valid,
+        SIM_CREDIT_BUREAU_MODE: 'outage',
+        SIM_KYC_AML_MODE: 'timeout',
+        SIM_SERVICE_TIMEOUT_MS: '2000',
+      });
+
+      expect(config.simulatedServices).toEqual({ creditBureauMode: 'outage', kycAmlMode: 'timeout', timeoutMs: 2000 });
+    });
+
+    it.each([
+      ['SIM_CREDIT_BUREAU_MODE', 'broken'],
+      ['SIM_KYC_AML_MODE', 'Outage'],
+    ])('Unknown fault mode: %s=%p is refused, naming the variable and not the value', (name, value) => {
+      const problems = problemsFor({ ...valid, [name]: value });
+
+      expect(problems).toEqual([`${name} must be one of normal, outage, timeout`]);
+      expect(problems.join()).not.toContain(value);
+    });
+
+    it.each(['50', '99', '10001', '3000.5', 'slow'])(
+      'Timeout out of range: SIM_SERVICE_TIMEOUT_MS=%p is refused, naming the variable and not the value',
+      (value) => {
+        const problems = problemsFor({ ...valid, SIM_SERVICE_TIMEOUT_MS: value });
+
+        expect(problems).toEqual(['SIM_SERVICE_TIMEOUT_MS must be a whole number from 100 to 10000']);
+        expect(problems.join()).not.toContain(value);
+      },
+    );
+
+    it.each(['100', '10000'])('accepts the timeout boundary %p', (value) => {
+      expect(loadAppConfig({ ...valid, SIM_SERVICE_TIMEOUT_MS: value }).simulatedServices.timeoutMs).toBe(Number(value));
+    });
+  });
+
   it('lists every problem at once, by name only', () => {
     const problems = problemsFor({ ...valid, DB_HOST: undefined, DB_APP_PASSWORD: '', NODE_ENV: 'staging' });
 

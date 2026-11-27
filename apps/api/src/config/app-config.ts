@@ -6,6 +6,7 @@ import {
   type StaffAuthConfig,
 } from '@whitebank-lending-mvp/base';
 import { ENVIRONMENTS, Environment, isEnvironment, MAX_SESSION_MINUTES } from '@whitebank-lending-mvp/core';
+import { FAULT_MODES, type FaultMode, isFaultMode } from '../adapters/simulated-service-faults';
 
 /**
  * The JWT secret this repository once published in .env.example. Anyone could
@@ -25,12 +26,23 @@ export const SIGN_IN_THROTTLE = {
   address: { name: 'address', limit: 60, ttlMs: 60_000 },
 } as const;
 
+/** Fault modes and the call deadline for the simulated services (simulated-services spec, design D6). */
+export interface SimulatedServicesConfig {
+  readonly creditBureauMode: FaultMode;
+  readonly kycAmlMode: FaultMode;
+  /** Deadline for each service call, in milliseconds. */
+  readonly timeoutMs: number;
+}
+
+export const DEFAULT_SERVICE_TIMEOUT_MS = 3000;
+
 export interface AppConfig {
   readonly environment: Environment;
   readonly port: number;
   /** The API's limited login (DB_APP_USER), never the owner. */
   readonly database: DatabaseConfig;
   readonly auth: StaffAuthConfig;
+  readonly simulatedServices: SimulatedServicesConfig;
   /** True when JWT_SECRET was unset and `auth.jwtSecret` is a random key for this process. */
   readonly jwtSecretGenerated: boolean;
 }
@@ -69,6 +81,11 @@ export function loadAppConfig(env: Env): AppConfig {
       jwtSecret: secret,
       sessionTtlMinutes: reader.integer('SESSION_TTL_MINUTES', { min: 1, max: MAX_SESSION_MINUTES, fallback: 30 }),
       consoleUrls: { backoffice: reader.url('BACKOFFICE_PUBLIC_URL'), admin: reader.url('ADMIN_PUBLIC_URL') },
+    },
+    simulatedServices: {
+      creditBureauMode: reader.enumeration('SIM_CREDIT_BUREAU_MODE', FAULT_MODES, isFaultMode, 'normal'),
+      kycAmlMode: reader.enumeration('SIM_KYC_AML_MODE', FAULT_MODES, isFaultMode, 'normal'),
+      timeoutMs: reader.integer('SIM_SERVICE_TIMEOUT_MS', { min: 100, max: 10_000, fallback: DEFAULT_SERVICE_TIMEOUT_MS }),
     },
   };
   reader.throwIfInvalid();
@@ -172,6 +189,24 @@ class EnvReader {
     if (raw === undefined || raw === '' || !Number.isInteger(value) || value < rule.min || value > rule.max) {
       this.problem(`${name} must be a whole number from ${rule.min} to ${rule.max}`);
       return rule.fallback ?? rule.min;
+    }
+    return value;
+  }
+
+  /** One of a fixed set of words; the fallback when unset or blank. Never prints the value. */
+  enumeration<T extends string>(
+    name: string,
+    allowed: readonly T[],
+    isAllowed: (value: string) => value is T,
+    fallback: T,
+  ): T {
+    const value = this.optionalString(name);
+    if (value === undefined) {
+      return fallback;
+    }
+    if (!isAllowed(value)) {
+      this.problem(`${name} must be one of ${allowed.join(', ')}`);
+      return fallback;
     }
     return value;
   }

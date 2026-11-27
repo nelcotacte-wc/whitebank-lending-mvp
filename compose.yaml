@@ -55,6 +55,11 @@ services:
       NODE_ENV: development
       DB_HOST: postgres
       DB_PORT: "5432"
+      # Fault modes for the simulated services; override per run, for example
+      # SIM_CREDIT_BUREAU_MODE=outage docker compose up.
+      SIM_CREDIT_BUREAU_MODE: ${SIM_CREDIT_BUREAU_MODE:-normal}
+      SIM_KYC_AML_MODE: ${SIM_KYC_AML_MODE:-normal}
+      SIM_SERVICE_TIMEOUT_MS: ${SIM_SERVICE_TIMEOUT_MS:-3000}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
