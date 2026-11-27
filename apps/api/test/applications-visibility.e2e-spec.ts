@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type { ApplicationDetail, ApplicationSummary } from '@whitebank-lending-mvp/core';
-import { bodyFor, PERSONAS, resetApplications, signInEveryone, submit, type StaffTokens } from './support/applications';
+import {
+  bodyFor,
+  PERSONAS,
+  resetApplications,
+  SEED_AND_SIGN_IN_TIMEOUT_MS,
+  signInEveryone,
+  submit,
+  type StaffTokens,
+} from './support/applications';
 import { expectProblem, invalidFields } from './support/problem';
 import { bearer } from './support/tokens';
 import { createTestApp, resetAndSeed, type TestApp } from './support/test-app';
@@ -30,7 +38,7 @@ beforeAll(async () => {
   mariaCase = await submitCase(maria);
   joelCase = await submitCase(joel);
   ramonCase = await submitCase(ramon);
-});
+}, SEED_AND_SIGN_IN_TIMEOUT_MS);
 
 afterAll(async () => {
   await testApp.app.close();

@@ -5,6 +5,13 @@ import type { Response } from 'supertest';
 import { bearer } from './tokens';
 import { ownerConnection, signIn, STAFF, type TestApp } from './test-app';
 
+/**
+ * Hook timeout for setup that re-seeds staff and then signs every seeded user in: twelve bcrypt
+ * operations at cost 12 (ADR-002). A slow CI runner, shared with the base package's database tests,
+ * took more than the 30 s default. Only the setup hook gets this; tests keep the default.
+ */
+export const SEED_AND_SIGN_IN_TIMEOUT_MS = 120_000;
+
 export const ALL_CONSENTS: readonly ConsentType[] = [
   ConsentType.CreditBureauCheck,
   ConsentType.DataProcessing,

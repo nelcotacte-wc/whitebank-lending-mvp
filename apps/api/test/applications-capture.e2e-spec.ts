@@ -9,6 +9,7 @@ import {
   PERSONAS,
   queryRows,
   resetApplications,
+  SEED_AND_SIGN_IN_TIMEOUT_MS,
   signInEveryone,
   submit,
   type StaffTokens,
@@ -31,7 +32,7 @@ beforeAll(async () => {
   testApp = await createTestApp({ logger });
   await resetAndSeed(testApp.app);
   tokens = await signInEveryone(testApp);
-});
+}, SEED_AND_SIGN_IN_TIMEOUT_MS);
 
 beforeEach(async () => {
   await resetApplications(testApp);
