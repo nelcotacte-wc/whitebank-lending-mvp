@@ -1,0 +1,18 @@
+{
+  "name": "whitebank-lending-mvp",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "turbo build",
+    "test": "turbo test",
+    "lint": "turbo lint"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "^1.15.0",
+    "turbo": "^2.11.13",
+    "typescript": "^5.9.3"
+  }
+}
