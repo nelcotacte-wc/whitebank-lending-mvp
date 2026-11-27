@@ -31,6 +31,7 @@ Run the OpenSpec CLI with `pnpm exec openspec …`, never npx. Keep specs flat: 
 4. Every Scenario gets a test: the qa-tester agent writes tests from the spec Scenarios only, after each group. Docs change in the same PR (documenter agent).
 5. /spec-review, manual test, then code review in fresh context: the reviewer agent runs /code-review; add the security-reviewer agent when the change touches sign-in, roles, money, records, config or dependencies, and the design-reviewer agent when it changes UI. The web-e2e agent covers the browser journeys after UI slices. Repeat until each is clean.
 6. Write the item's entry in docs/ai-evidence/log.md (task and context, what Claude produced, how it was verified, what was corrected). The human does the ownership check and commits. BACKLOG.md "Definition of done" applies to every item.
+7. Archive on the branch (/opsx:archive, then check what it changed in openspec/specs/), so the PR carries the updated specs. Then the human opens the PR from the template and merges it.
 The product-analyst agent updates BACKLOG.md when scope changes.
 
 ## Non-negotiables
