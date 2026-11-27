@@ -3,7 +3,7 @@ import type { FieldError } from '../api/contracts';
 import { CLIENT_ERROR_MAX, CLIENT_ERROR_MIN, HTTP_STATUS } from '../api/http-status';
 import { INPUT_MESSAGES } from '../api/limits';
 import { ProblemCode } from '../api/problem-codes';
-import { DomainError, ValidationFailedError } from '../errors/domain-error';
+import { DomainError, DuplicateOpenApplicationError, ValidationFailedError } from '../errors/domain-error';
 import { buildProblem, PROBLEM_CONTENT_TYPE } from './problem-details';
 
 interface RequestLike {
@@ -22,6 +22,7 @@ interface Classified {
   readonly code: ProblemCode;
   readonly detail: string;
   readonly errors?: readonly FieldError[];
+  readonly openApplicationId?: string;
 }
 
 const DETAILS = {
@@ -78,6 +79,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 function classify(exception: unknown): Classified {
   if (exception instanceof ValidationFailedError) {
     return { code: exception.code, detail: exception.detail, errors: exception.fieldErrors };
+  }
+  if (exception instanceof DuplicateOpenApplicationError) {
+    return { code: exception.code, detail: exception.detail, openApplicationId: exception.openApplicationId };
   }
   if (exception instanceof DomainError) {
     return { code: exception.code, detail: exception.detail };

@@ -9,6 +9,7 @@ interface ProblemInput {
   readonly instance: string;
   readonly requestId: string;
   readonly errors?: readonly FieldError[] | undefined;
+  readonly openApplicationId?: string | undefined;
 }
 
 export function buildProblem(input: ProblemInput): ProblemDetails {
@@ -22,5 +23,6 @@ export function buildProblem(input: ProblemInput): ProblemDetails {
     code: input.code,
     requestId: input.requestId,
     ...(input.errors ? { errors: input.errors } : {}),
+    ...(input.openApplicationId ? { openApplicationId: input.openApplicationId } : {}),
   };
 }

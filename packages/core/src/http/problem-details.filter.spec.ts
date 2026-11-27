@@ -1,6 +1,14 @@
 import { type ArgumentsHost, BadRequestException, HttpException, Logger, NotFoundException } from '@nestjs/common';
 import { Role } from '../api/roles';
-import { RoleNotAllowedError, ValidationFailedError } from '../errors/domain-error';
+import {
+  ConcurrentUpdateError,
+  DuplicateOpenApplicationError,
+  IdempotencyKeyReusedError,
+  InvalidStatusTransitionError,
+  NotFoundError,
+  RoleNotAllowedError,
+  ValidationFailedError,
+} from '../errors/domain-error';
 import { ProblemDetailsFilter } from './problem-details.filter';
 
 /** Stands in for @nestjs/throttler's ThrottlerException (a 429). */
@@ -88,6 +96,15 @@ describe('ProblemDetailsFilter', () => {
     expect(captured.body?.code).toBe('NOT_FOUND');
   });
 
+  it('maps a NotFoundError to 404 NOT_FOUND with its own detail', () => {
+    const { host, captured } = hostFor('/api/applications/0b6f3c5e-5f61-4c0b-8a43-1d1a2b3c4d5e');
+    filter.catch(new NotFoundError(), host);
+
+    expect(captured.status).toBe(404);
+    expect(captured.body?.code).toBe('NOT_FOUND');
+    expect(captured.body?.detail).toBe('No case with this id. Check the link or open it from the case list.');
+  });
+
   it('maps a 429 to TOO_MANY_SIGN_IN_ATTEMPTS', () => {
     const { host, captured } = hostFor('/api/auth/sign-in');
     filter.catch(new ThrottlerLikeException(), host);
@@ -173,5 +190,61 @@ describe('ProblemDetailsFilter: too many sign-in attempts', () => {
       detail: 'Too many sign-in attempts. Wait before trying again.',
     });
     jest.restoreAllMocks();
+  });
+});
+
+describe('ProblemDetailsFilter: 409 conflicts', () => {
+  const filter = new ProblemDetailsFilter();
+
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('writes a duplicate open application as 409 with the open case id and no log line', () => {
+    const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const { host, captured } = hostFor('/api/applications');
+
+    filter.catch(
+      new DuplicateOpenApplicationError('Joel Reyes', 'Personal loan', 'APP-1002', '0b6f3c5e-5f61-4c0b-8a43-1d1a2b3c4d5e'),
+      host,
+    );
+
+    expect(captured.status).toBe(409);
+    expect(captured.body).toEqual({
+      type: '/problems/duplicate-open-application',
+      title: 'The applicant already has an open application',
+      status: 409,
+      detail: 'Joel Reyes already has an open Personal loan application (APP-1002).',
+      instance: '/api/applications',
+      code: 'DUPLICATE_OPEN_APPLICATION',
+      requestId: '7d7f5b8e-1f1a-4c3e-9b2a-2f9a6c1e0b11',
+      openApplicationId: '0b6f3c5e-5f61-4c0b-8a43-1d1a2b3c4d5e',
+    });
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [new IdempotencyKeyReusedError(), 'IDEMPOTENCY_KEY_REUSED'],
+    [new InvalidStatusTransitionError('AUTO_APPROVED', 'BOOKED'), 'INVALID_STATUS_TRANSITION'],
+    [new ConcurrentUpdateError(), 'CONCURRENT_UPDATE'],
+  ])('writes %p as 409 without the openApplicationId extension', (error, code) => {
+    const { host, captured } = hostFor('/api/applications');
+
+    filter.catch(error, host);
+
+    expect(captured.status).toBe(409);
+    expect(captured.body).toMatchObject({ code, status: 409 });
+    expect(captured.body).not.toHaveProperty('openApplicationId');
+  });
+
+  it('words an invalid move with the status labels and an unknown start as a new case', () => {
+    expect(new InvalidStatusTransitionError('AUTO_APPROVED', 'BOOKED').detail).toContain('"Auto-approved" cannot move to "Booked"');
+    expect(new InvalidStatusTransitionError(null, 'DRAFT').detail).toContain('A new case cannot move to "Draft"');
+  });
+
+  it('tells the user to reload after a concurrent update', () => {
+    expect(new ConcurrentUpdateError().detail).toContain('Reload the case');
   });
 });
