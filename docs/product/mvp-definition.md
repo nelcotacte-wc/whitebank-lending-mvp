@@ -15,7 +15,7 @@ Sources: the Program Mechanics (scope, engineering standards, deliverables, scor
 
 **Out of scope:** real providers (no APIs, free trials or sandboxes), real money or personal data, the whole platform, a borrower-facing app, a production ML model, production infrastructure, mobile.
 
-**Deliverables (minimums):** MVP on the provided dev environment with the reference stack, at least one auto-decided and one referred case, tests, seeded users and applicants, and a clear simulation boundary · design notes, 4–6 pages: problem and scope with success criteria, one referred journey with acceptance criteria, system diagram, lifecycle diagram, security boundaries, three technical decisions, limitations · AI evidence: one workflow diagram and up to 500 words (or a structured log) · video ≤ 10 minutes: F1 auto-approved, F2 referred, one failure or retry, then the decision record, loan account and case history.
+**Deliverables (minimums):** MVP on the provided dev environment with the reference stack (none is provided, so it runs locally with Docker Compose: A-21 in `brief.md`), at least one auto-decided and one referred case, tests, seeded users and applicants, and a clear simulation boundary · design notes, 4–6 pages: problem and scope with success criteria, one referred journey with acceptance criteria, system diagram, lifecycle diagram, security boundaries, three technical decisions, limitations · AI evidence: one workflow diagram and up to 500 words (or a structured log) · video ≤ 10 minutes: F1 auto-approved, F2 referred, one failure or retry, then the decision record, loan account and case history.
 
 **Scoring:** submitted work 50 (app and UX 15, correctness and tests 15, design 7, product 5, AI controls 5, consistency 3) and defense 50; each criterion rated 0–4. Polish and tool choice have no independent score.
 
@@ -57,7 +57,7 @@ One transition function checks status, role, user id, authority and version; ill
 - apps/api: NestJS bootstrap, controllers, and the simulated adapters (credit bureau, KYC/AML, core banking, e-signature, disbursement), each with an outage/timeout switch and labelled results.
 - packages/contracts: the port interfaces. packages/base: feature modules and migrations. packages/core: shared DTOs, guards, utils and framework-free API types. packages/ui: shared components.
 - apps/backoffice: staff console (queues, case, approvals, booking, loan account). apps/admin: admin console (users, simulated-service controls). apps/web: customer site, out of MVP scope.
-- PostgreSQL in Docker locally. Simulated core keeps its records apart from lending's (separate schema), so the simulation boundary and the core's ownership of the loan account are visible.
+- Everything runs locally with one Docker Compose command: PostgreSQL, the API, the web apps and the seed (no dev environment is provided, A-21). Simulated core keeps its records apart from lending's (separate schema), so the simulation boundary and the core's ownership of the loan account are visible.
 
 ## 6. Money
 Per ADR-001 (proposed): `numeric` + decimal.js, add-on interest, instalments rounded half-up with the remainder on the last, schedule reconciled at creation. Example ₱120,000 / 36 / C: interest ₱69,120.00, instalments ₱5,253.33 × 35 + ₱5,253.45, fee ₱2,400.00. Open: disburse net proceeds (₱117,600) or gross (A-2).
@@ -91,4 +91,4 @@ Later assumptions (A-15 onwards) are in the assumptions log in `brief.md`.
 - A-2 Disbursement amount: net proceeds (recommended) or gross. Product owner to decide.
 - A-3 Prototype values (pricing, bands, limits) are used where the PRD gives none; the PRD says it was updated to match the prototype.
 - A-4 The Port Kit is the participant guide; OpenSpec stays on the release line that generates its /opsx commands (decisions.md).
-- Open: sign-in mechanism (new dependency), Playwright for e2e (new dependency), dev environment access and deploy method.
+- Open: sign-in mechanism (new dependency), Playwright for e2e (new dependency). Settled: no dev environment is provided, so the app runs with Docker Compose (A-21).

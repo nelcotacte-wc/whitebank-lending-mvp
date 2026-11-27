@@ -18,7 +18,7 @@ An item is done only when all of these hold, on top of its own Scenarios:
 ## Setup
 
 ## AIM-0 Repository setup
-- Status: in-progress
+- Status: done
 - Priority: Must
 - Story: As the product engineer, I want the repository set up as the Workflow Port Kit describes, so that every later item follows one spec-driven, reviewed workflow on the reference stack.
 - Proves: reference stack and workflow (pnpm workspaces, Turborepo, OpenSpec with the /opsx commands, AGENTS.md, review skills, proposal-verifier, ADRs, PR template); project agents and code standards; product analyses and this backlog; AI evidence log started.
@@ -27,11 +27,11 @@ An item is done only when all of these hold, on top of its own Scenarios:
 
 ## Must
 
-## AIM-1 Walking skeleton: seeded staff sign in to a deployed console
+## AIM-1 Walking skeleton: seeded staff sign in to a console that runs with one command
 - Status: backlog
 - Priority: Must
-- Story: As a seeded staff user (loan officer, approver, loan operations, loan operations supervisor, tenant administrator), I want to sign in and land on a console that knows my role, so that every later feature starts from a running, deployed app with role checks on the server.
-- Proves: capability 1 (test sign-in for at least the three required roles, backend-enforced roles, a user cannot open or call anything outside their role); working dev deployment with the reference stack; synthetic seed data (staff, applicants, product, rule set v1). Open: sign-in mechanism (new dependency).
+- Story: As a seeded staff user (loan officer, approver, loan operations, loan operations supervisor, tenant administrator), I want to sign in and land on a console that knows my role, so that every later feature starts from a running app with role checks on the server.
+- Proves: capability 1 (test sign-in for at least the three required roles, backend-enforced roles, a user cannot open or call anything outside their role); the whole stack (database, API, web apps, seed) runs locally from a clean clone with one Docker Compose command on the reference stack, since no dev environment is provided (A-21); synthetic seed data (staff, applicants, product, rule set v1). Open: sign-in mechanism (new dependency).
 - PRD: LND-PLT-001, LND-NFR-007
 - Change:
 
@@ -128,7 +128,7 @@ An item is done only when all of these hold, on top of its own Scenarios:
 ## AIM-23 Video walkthrough
 - Status: backlog
 - Priority: Must
-- Story: As the product engineer, I want a walkthrough of at most 10 minutes recorded against the dev deployment, so that the panel can review the working app before Demo Day.
+- Story: As the product engineer, I want a walkthrough of at most 10 minutes recorded against the local Docker Compose run (A-21), so that the panel can review the working app before Demo Day.
 - Proves: deliverable 4 (F1 auto-approved through booking; F2 referred through review, approval and booking; one failure or safe retry; the resulting decision record, loan account and case history).
 - PRD: none
 - Change: none (recording)
@@ -137,7 +137,7 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Status: backlog
 - Priority: Must
 - Story: As the product engineer, I want every output submitted through the form with the right access before Tue 1 Dec 12:00 noon, so that the WhiteBank and AI'm Ready teams can open everything and the work stays as submitted.
-- Proves: README (what it is, how to run and test from a clean clone, seeded demo users and applicants, simulated services and how to trigger their failures, known limitations); GitHub repo, dev URL, design notes, AI evidence and video each opened with the judges' access; submission through the form only; submitted commit tagged; no changes after the deadline.
+- Proves: README (what it is, prerequisites including Docker, how to run with one Docker Compose command and how to test from a clean clone, seeded demo users and applicants, simulated services and how to trigger their failures, known limitations including the absence of a hosted environment); GitHub repo, design notes, AI evidence and video each opened with the judges' access; submission through the form only; submitted commit tagged; no changes after the deadline.
 - PRD: none
 - Change: none (release)
 

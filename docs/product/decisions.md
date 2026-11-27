@@ -4,6 +4,21 @@ One entry per product or technical decision. Newest first. Binding technical dec
 
 The five entries from "Deploy to dev by pushing a version tag" downwards were made before the challenge materials were released; their detail notes (`engineering-setup.md`) stayed in the planning folder and are not in this repository. They stand unless the dev environment's deploy method or the mechanics say otherwise, and none of them is set up yet.
 
+## 2026-11-27 Run locally with Docker Compose; no dev environment (supersedes "deploy to dev by version tag")
+- Options considered: wait for a dev environment; host the app somewhere ourselves; run the whole stack locally with Docker Compose.
+- Chosen because: the instructor confirmed no dev environment is provided; hosting it ourselves would add an external service the materials don't ask for; one Docker Compose command from a clean clone keeps the reference stack and is repeatable for anyone (A-21).
+- Trade-off accepted: judges need Docker to run it, and "working deployment in the dev environment" becomes "working local run", explained in the README and the design notes.
+
+## 2026-11-27 main is the only long-lived branch; one short-lived branch per item
+- Options considered: develop/staging branches; commit every item on main; main plus a short-lived branch per item merged by PR.
+- Chosen because: there is no environment to deploy a develop or staging branch to, and the kit's loop needs a branch per item (`git diff main...HEAD` for /code-review, the PR template, a human merge). AIM-0 was the one item committed on main.
+- Trade-off accepted: one branch and PR per item.
+
+## 2026-11-27 GitHub ruleset on main kept, though not enforced
+- Options considered: upgrade to a paid plan; make the repository public; keep the ruleset unenforced; delete it.
+- Chosen because: the materials require no GitHub settings, a paid plan scores nothing, and a public repository would expose the work before the deadline. GitHub does not enforce rulesets on a private repository of a free personal account, so the ruleset documents intent only.
+- Trade-off accepted: nothing on GitHub blocks a force push or a direct push to main; the agents' guard hooks and the PR-per-item habit are the real controls.
+
 ## 2026-11-27 Setup committed directly on main, no setup branch
 - Options considered: a `chore/AIM-0-repo-setup` branch with an init PR; commits straight on `main`.
 - Chosen because: the repository was empty and the setup is tooling and docs only, with no behavior to review against a spec. Product owner decision.
@@ -24,7 +39,7 @@ The five entries from "Deploy to dev by pushing a version tag" downwards were ma
 - Chosen because: mvp-definition lists it as Should and the mechanics don't require it; acceptance and booking work without it.
 - Trade-off accepted: the PRD's built-in compliance principle and the pre-booking checklist (CMP-002, BKG-001) are only partly shown until AIM-11 lands. It is the first Should.
 
-## 2026-11-27 Deploy to dev by pushing a version tag; no production branch
+## 2026-11-27 Deploy to dev by pushing a version tag; no production branch (superseded: no dev environment is provided, see "Run locally with Docker Compose")
 - Options considered: feature → main → `prd` branch; feature → main with auto-deploy on merge; feature → main → tag deploys.
 - Chosen because: the challenge only has a dev environment; tags make each deploy deliberate, map releases to slices, give a one-step rollback and mark the submitted version.
 - Trade-off accepted: one extra step per deploy. If the participant guide prescribes another deploy method, it wins. Details: `docs/delivery/engineering-setup.md` §6.
