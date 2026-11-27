@@ -5,6 +5,11 @@ import { type AppRoleCredentials, ensureAppRole } from '../database/app-role';
 import { buildDataSourceOptions, type DatabaseConfig } from '../database/database-config';
 
 const SEEDED_TABLES = [
+  'decision_records',
+  'case_events',
+  'application_consents',
+  'applications',
+  'scorecards',
   'rule_sets',
   'loan_product_grade_rates',
   'loan_products',
