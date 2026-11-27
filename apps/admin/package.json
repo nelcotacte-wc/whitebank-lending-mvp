@@ -1,0 +1,33 @@
+{
+  "name": "@whitebank-lending-mvp/admin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev --port 3002",
+    "start": "next start --port 3002",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6.3.0",
+    "jsdom": "^31.0.1",
+    "tailwindcss": "^4",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@whitebank-lending-mvp/core": "workspace:*",
+    "@whitebank-lending-mvp/ui": "workspace:*",
+    "next": "^16",
+    "react": "^19",
+    "react-dom": "^19",
+    "zod": "^4.6.7"
+  }
+}

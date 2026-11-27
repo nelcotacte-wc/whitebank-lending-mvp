@@ -1,0 +1,548 @@
+import { SEED_IDS } from '@whitebank-lending-mvp/base';
+import { Role } from '@whitebank-lending-mvp/core';
+import { DataSource } from 'typeorm';
+import { expectProblem } from './support/problem';
+import {
+  AUDIENCE,
+  bearer,
+  decodePayload,
+  forgeToken,
+  ISSUER,
+  OTHER_KEY,
+  paoloClaims,
+  setUserActive,
+  setUserRole,
+  tamperPayload,
+} from './support/tokens';
+import { createTestApp, DEMO_PASSWORD, resetAndSeed, signIn, STAFF, type TestApp } from './support/test-app';
+
+const BACKOFFICE_HOME = '/api/backoffice/home';
+const ADMIN_HOME = '/api/admin/home';
+const NON_PUBLIC = [BACKOFFICE_HOME, ADMIN_HOME];
+
+let testApp: TestApp;
+
+beforeAll(async () => {
+  testApp = await createTestApp();
+  await resetAndSeed(testApp.app);
+});
+
+beforeEach(() => {
+  // Sessions are minted inside each test; this keeps the sign-in throttle window clear.
+  testApp.clock.advanceSeconds(61);
+});
+
+afterAll(async () => {
+  await testApp.app.close();
+});
+
+function get(path: string, token?: string) {
+  const request = testApp.http().get(path);
+  return token === undefined ? request : request.set(bearer(token));
+}
+
+async function sessionFor(user: (typeof STAFF)[keyof typeof STAFF]): Promise<string> {
+  return (await signIn(testApp, user.email, user.console)).accessToken;
+}
+
+describe('role-access: every endpoint requires a valid session unless declared public', () => {
+  it.each(NON_PUBLIC)('Request without a session: %s', async (path) => {
+    const response = await get(path);
+
+    expectProblem(response, 401, 'AUTHENTICATION_REQUIRED');
+    expect(response.body.user).toBeUndefined();
+  });
+
+  it.each([
+    ['a Basic credential', 'Basic cGFvbG86c2VjcmV0'],
+    ['an empty Bearer', 'Bearer '],
+    ['a bare Bearer word', 'Bearer'],
+    ['a value that is not a token', 'not-a-token'],
+    ['a lower-case scheme with a non-token', 'bearer nonsense'],
+    ['a Digest credential', 'Digest username="paolo"'],
+    ['two tokens', 'Bearer a.b.c d.e.f'],
+    ['a token-looking value without a scheme', 'eyJhbGciOiJIUzI1NiJ9.e30.abc'],
+  ])('Unusable Authorization header: %s is 401 SESSION_INVALID', async (_name, header) => {
+    const response = await testApp.http().get(BACKOFFICE_HOME).set('Authorization', header);
+
+    expectProblem(response, 401, 'SESSION_INVALID');
+    expect(response.body.user).toBeUndefined();
+  });
+
+  it('Unusable Authorization header: the admin endpoint answers the same way', async () => {
+    expectProblem(await testApp.http().get(ADMIN_HOME).set('Authorization', 'Basic cGFvbG86c2VjcmV0'), 401, 'SESSION_INVALID');
+  });
+
+  it('Unusable Authorization header: a valid session sent without the Bearer scheme is not accepted', async () => {
+    const token = await sessionFor(STAFF.paolo);
+
+    expectProblem(await testApp.http().get(BACKOFFICE_HOME).set('Authorization', token), 401, 'SESSION_INVALID');
+  });
+
+  it('Unusable Authorization header: a request with no Authorization header at all still gets AUTHENTICATION_REQUIRED', async () => {
+    expectProblem(await testApp.http().get(BACKOFFICE_HOME), 401, 'AUTHENTICATION_REQUIRED');
+    expectProblem(await testApp.http().get(ADMIN_HOME), 401, 'AUTHENTICATION_REQUIRED');
+  });
+
+  it.each(['garbage', 'a.b.c', 'eyJhbGciOiJIUzI1NiJ9.e30.', 'x'.repeat(5000)])(
+    'a malformed bearer token %.20s is SESSION_INVALID',
+    async (token) => {
+      expectProblem(await get(BACKOFFICE_HOME, token), 401, 'SESSION_INVALID');
+    },
+  );
+
+  it('the session is taken from the Authorization header only, not from a query string or cookie', async () => {
+    const token = await sessionFor(STAFF.paolo);
+
+    const viaQuery = await testApp.http().get(`${BACKOFFICE_HOME}?access_token=${token}`);
+    const viaCookie = await testApp.http().get(BACKOFFICE_HOME).set('Cookie', `wb_backoffice_session=${token}; access_token=${token}`);
+
+    expectProblem(viaQuery, 401, 'AUTHENTICATION_REQUIRED');
+    expectProblem(viaCookie, 401, 'AUTHENTICATION_REQUIRED');
+  });
+
+  it('Tampered session', async () => {
+    const token = await sessionFor(STAFF.paolo);
+
+    const tampered = tamperPayload(token, { role: 'approver' });
+
+    expectProblem(await get(BACKOFFICE_HOME, tampered), 401, 'SESSION_INVALID');
+  });
+
+  it('a tampered session that tries to turn a loan officer into a tenant administrator is refused', async () => {
+    const token = await sessionFor(STAFF.paolo);
+
+    const tampered = tamperPayload(token, { role: 'tenant_admin', aud: AUDIENCE.admin });
+
+    expectProblem(await get(ADMIN_HOME, tampered), 401, 'SESSION_INVALID');
+  });
+
+  it('a tampered session that moves the expiry forward is refused', async () => {
+    const token = await sessionFor(STAFF.paolo);
+    const exp = Number(decodePayload(token).exp);
+
+    const tampered = tamperPayload(token, { exp: exp + 86_400 });
+
+    expectProblem(await get(BACKOFFICE_HOME, tampered), 401, 'SESSION_INVALID');
+  });
+
+  it('a tampered session that names another user is refused', async () => {
+    const token = await sessionFor(STAFF.paolo);
+
+    const tampered = tamperPayload(token, { sub: SEED_IDS.staff.rinaAquino, role: 'approver' });
+
+    expectProblem(await get(BACKOFFICE_HOME, tampered), 401, 'SESSION_INVALID');
+  });
+
+  it('a token whose signature is cut off is refused', async () => {
+    const token = await sessionFor(STAFF.paolo);
+
+    expectProblem(await get(BACKOFFICE_HOME, token.split('.').slice(0, 2).join('.')), 401, 'SESSION_INVALID');
+    expectProblem(await get(BACKOFFICE_HOME, `${token.split('.').slice(0, 2).join('.')}.`), 401, 'SESSION_INVALID');
+  });
+
+  it('a token with alg "none" and the right claims is refused', async () => {
+    const claims = paoloClaims(testApp);
+    const encode = (value: object): string => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const unsigned = `${encode({ alg: 'none', typ: 'JWT' })}.${encode(claims)}.`;
+
+    expectProblem(await get(BACKOFFICE_HOME, unsigned), 401, 'SESSION_INVALID');
+  });
+
+  it('a token signed with a different HMAC algorithm (HS512) using the right key is refused', async () => {
+    const token = forgeToken(testApp, paoloClaims(testApp), { algorithm: 'HS512' });
+
+    expectProblem(await get(BACKOFFICE_HOME, token), 401, 'SESSION_INVALID');
+  });
+
+  it.each(NON_PUBLIC)('Session signed with another key: %s', async (path) => {
+    const token = forgeToken(testApp, paoloClaims(testApp), { secret: OTHER_KEY });
+
+    expectProblem(await get(path, token), 401, 'SESSION_INVALID');
+  });
+
+  it('a session signed with the key but for the wrong issuer is refused', async () => {
+    const token = forgeToken(testApp, { ...paoloClaims(testApp), iss: 'someone-else' });
+
+    expectProblem(await get(BACKOFFICE_HOME, token), 401, 'SESSION_INVALID');
+  });
+
+  it('a session with no issuer is refused', async () => {
+    const token = forgeToken(testApp, { ...paoloClaims(testApp), iss: undefined });
+
+    expectProblem(await get(BACKOFFICE_HOME, token), 401, 'SESSION_INVALID');
+  });
+
+  it.each(['whitebank-superuser', 'whitebank-web', ''])('a session for the unknown console audience %j is refused', async (aud) => {
+    const token = forgeToken(testApp, { ...paoloClaims(testApp), aud });
+
+    expectProblem(await get(BACKOFFICE_HOME, token), 401, 'SESSION_INVALID');
+  });
+
+  it('a session with no audience is refused', async () => {
+    const token = forgeToken(testApp, { ...paoloClaims(testApp), aud: undefined });
+
+    expectProblem(await get(BACKOFFICE_HOME, token), 401, 'SESSION_INVALID');
+  });
+
+  it('a session for a user that does not exist is refused', async () => {
+    const token = forgeToken(testApp, { ...paoloClaims(testApp), sub: '00000000-0000-4000-8000-000000000999' });
+
+    expectProblem(await get(BACKOFFICE_HOME, token), 401, 'SESSION_INVALID');
+  });
+
+  it('a session for the right user under another tenant is refused', async () => {
+    const token = forgeToken(testApp, { ...paoloClaims(testApp), tid: '00000000-0000-4000-8000-000000000999' });
+
+    expectProblem(await get(BACKOFFICE_HOME, token), 401, 'SESSION_INVALID');
+  });
+
+  it('a correctly signed session whose role claim does not match the stored role is refused', async () => {
+    const token = forgeToken(testApp, { ...paoloClaims(testApp), role: 'approver' });
+
+    expectProblem(await get(BACKOFFICE_HOME, token), 401, 'SESSION_INVALID');
+  });
+
+  it('a correctly signed session with an unknown role is refused', async () => {
+    const token = forgeToken(testApp, { ...paoloClaims(testApp), role: 'superuser' });
+
+    expectProblem(await get(BACKOFFICE_HOME, token), 401, 'SESSION_INVALID');
+  });
+
+  it('a correctly signed session whose role may not use its audience console is refused as invalid, not served', async () => {
+    const token = forgeToken(testApp, {
+      ...paoloClaims(testApp),
+      sub: SEED_IDS.staff.leoSantiago,
+      role: 'tenant_admin',
+      aud: AUDIENCE.backoffice,
+    });
+
+    const response = await get(BACKOFFICE_HOME, token);
+
+    expectProblem(response, 401, 'SESSION_INVALID');
+    expect(response.body.user).toBeUndefined();
+  });
+
+  it('a staff user holding a token with the admin audience is refused', async () => {
+    const token = forgeToken(testApp, { ...paoloClaims(testApp), aud: AUDIENCE.admin });
+
+    const response = await get(ADMIN_HOME, token);
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe('SESSION_INVALID');
+    expect(response.body.user).toBeUndefined();
+  });
+
+  it('a well-formed forged session with a lifetime already over is expired, not invalid', async () => {
+    const claims = paoloClaims(testApp);
+    const token = forgeToken(testApp, { ...claims, iat: claims.iat - 7200, exp: claims.iat - 3600 });
+
+    expectProblem(await get(BACKOFFICE_HOME, token), 401, 'SESSION_EXPIRED');
+  });
+});
+
+describe('role-access: public endpoints', () => {
+  it('Public endpoints need no session: health', async () => {
+    const response = await testApp.http().get('/api/health');
+
+    expect(response.status).toBe(200);
+  });
+
+  it('Public endpoints need no session: sign-in', async () => {
+    const response = await testApp
+      .http()
+      .post('/api/auth/sign-in')
+      .send({ email: STAFF.paolo.email, password: DEMO_PASSWORD(), console: 'backoffice' });
+
+    expect(response.status).toBe(200);
+  });
+
+  it('sign-in with no session and an empty body is a validation error, not an authentication error', async () => {
+    const response = await testApp.http().post('/api/auth/sign-in').send({});
+
+    expectProblem(response, 422, 'VALIDATION_FAILED');
+  });
+
+  it('a stale or garbage session header does not stop the public endpoints from answering', async () => {
+    const health = await testApp.http().get('/api/health').set(bearer('garbage'));
+    const signInResponse = await testApp
+      .http()
+      .post('/api/auth/sign-in')
+      .set(bearer('garbage'))
+      .send({ email: STAFF.paolo.email, password: DEMO_PASSWORD(), console: 'backoffice' });
+
+    expect(health.status).toBe(200);
+    expect(signInResponse.status).toBe(200);
+  });
+});
+
+describe('role-access: roles are checked on the server for every endpoint', () => {
+  const STAFF_CONSOLE_USERS = [STAFF.paolo, STAFF.rina, STAFF.ben, STAFF.marco, STAFF.ella];
+
+  it.each(STAFF_CONSOLE_USERS)('Each staff role reaches the staff console\'s landing data: $name', async (user) => {
+    const response = await get(BACKOFFICE_HOME, await sessionFor(user));
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.displayName).toBe(user.name);
+    expect(response.body.user.role).toBe(user.role);
+    expect(response.body.console).toBe('backoffice');
+  });
+
+  it('the landing data lists later features as upcoming items, not working data', async () => {
+    const response = await get(BACKOFFICE_HOME, await sessionFor(STAFF.paolo));
+
+    expect(Array.isArray(response.body.upcoming)).toBe(true);
+    expect(response.body.upcoming.length).toBeGreaterThan(0);
+  });
+
+  it('Tenant administrator reaches the admin console\'s landing data with their own name and role', async () => {
+    const response = await get(ADMIN_HOME, await sessionFor(STAFF.leo));
+
+    expect(response.status).toBe(200);
+    expect(response.body.user).toEqual({ id: SEED_IDS.staff.leoSantiago, displayName: 'Leo Santiago', role: 'tenant_admin' });
+    expect(response.body.console).toBe('admin');
+  });
+
+  it('Staff role is refused the admin console\'s data', async () => {
+    const response = await get(ADMIN_HOME, await sessionFor(STAFF.paolo));
+
+    const body = expectProblem(response, 403, 'ROLE_NOT_ALLOWED');
+    expect(Object.keys(body).sort()).not.toEqual(expect.arrayContaining(['upcoming']));
+    expect(response.body.user).toBeUndefined();
+    expect(response.body.console).toBeUndefined();
+    expect(response.body.upcoming).toBeUndefined();
+    expect(response.text).not.toMatch(/Simulated service controls|Leo Santiago/);
+  });
+
+  it('Tenant administrator is refused the staff console\'s data', async () => {
+    const response = await get(BACKOFFICE_HOME, await sessionFor(STAFF.leo));
+
+    expectProblem(response, 403, 'ROLE_NOT_ALLOWED');
+    expect(response.body.user).toBeUndefined();
+    expect(response.body.upcoming).toBeUndefined();
+    expect(response.text).not.toMatch(/Case list|Paolo Tan/);
+  });
+
+  const TABLE = [
+    { endpoint: BACKOFFICE_HOME, allowed: ['loan_officer', 'approver', 'loan_operations', 'loan_operations_supervisor'] },
+    { endpoint: ADMIN_HOME, allowed: ['tenant_admin'] },
+  ] as const;
+
+  describe('Every role against every endpoint', () => {
+    const cases = TABLE.flatMap(({ endpoint, allowed }) =>
+      Object.values(STAFF).map((user) => ({
+        endpoint,
+        user,
+        expected: (allowed as readonly string[]).includes(user.role) ? 200 : 403,
+      })),
+    );
+
+    it.each(cases)('$user.name ($user.role) calling GET $endpoint gets $expected', async ({ endpoint, user, expected }) => {
+      const response = await get(endpoint, await sessionFor(user));
+
+      expect(response.status).toBe(expected);
+      if (expected === 200) {
+        expect(response.body.user.id).toBeDefined();
+        expect(response.body.user.role).toBe(user.role);
+      } else {
+        expectProblem(response, 403, 'ROLE_NOT_ALLOWED');
+        expect(response.body.user).toBeUndefined();
+      }
+    });
+
+    it('covers all six seeded users against both non-public endpoints', () => {
+      expect(cases).toHaveLength(12);
+    });
+  });
+
+  it('a refused call changes nothing: the user row is untouched after a 403', async () => {
+    const dataSourceRows = (): Promise<unknown[]> =>
+      testApp.app.get(DataSource).query('SELECT id, role, is_active, updated_at FROM staff_users ORDER BY id');
+    const before = await dataSourceRows();
+
+    await get(ADMIN_HOME, await sessionFor(STAFF.paolo));
+
+    expect(await dataSourceRows()).toEqual(before);
+  });
+
+  it.each(['post', 'put', 'patch', 'delete'] as const)('%s on a landing endpoint is not served', async (method) => {
+    const response = await testApp.http()[method](BACKOFFICE_HOME).set(bearer(await sessionFor(STAFF.paolo)));
+
+    expect([401, 403, 404, 405]).toContain(response.status);
+    expect(response.status).not.toBe(200);
+  });
+});
+
+describe('role-access: the current role and status are checked on every request', () => {
+  it('User deactivated during a session', async () => {
+    const token = await sessionFor(STAFF.paolo);
+    expect((await get(BACKOFFICE_HOME, token)).status).toBe(200);
+
+    await setUserActive(testApp, SEED_IDS.staff.paoloTan, false);
+    try {
+      expectProblem(await get(BACKOFFICE_HOME, token), 401, 'SESSION_INVALID');
+    } finally {
+      await setUserActive(testApp, SEED_IDS.staff.paoloTan, true);
+    }
+  });
+
+  it('a deactivated user is refused as an invalid session on any endpoint, before any role check', async () => {
+    const token = await sessionFor(STAFF.paolo);
+    await setUserActive(testApp, SEED_IDS.staff.paoloTan, false);
+    try {
+      expectProblem(await get(ADMIN_HOME, token), 401, 'SESSION_INVALID');
+    } finally {
+      await setUserActive(testApp, SEED_IDS.staff.paoloTan, true);
+    }
+  });
+
+  it('the same session works again once the account is reactivated, so the check happens on every request', async () => {
+    const token = await sessionFor(STAFF.paolo);
+    await setUserActive(testApp, SEED_IDS.staff.paoloTan, false);
+    expect((await get(BACKOFFICE_HOME, token)).status).toBe(401);
+
+    await setUserActive(testApp, SEED_IDS.staff.paoloTan, true);
+
+    expect((await get(BACKOFFICE_HOME, token)).status).toBe(200);
+  });
+
+  it('Role changed during a session', async () => {
+    const token = await sessionFor(STAFF.ben);
+    expect((await get(BACKOFFICE_HOME, token)).body.user.role).toBe('approver');
+
+    await setUserRole(testApp, SEED_IDS.staff.benCastro, Role.LoanOfficer);
+    try {
+      expectProblem(await get(BACKOFFICE_HOME, token), 401, 'SESSION_INVALID');
+    } finally {
+      await setUserRole(testApp, SEED_IDS.staff.benCastro, Role.Approver);
+    }
+  });
+
+  it('a role changed to a role of the other console is also an invalid session', async () => {
+    const token = await sessionFor(STAFF.ben);
+    await setUserRole(testApp, SEED_IDS.staff.benCastro, Role.TenantAdmin);
+    try {
+      expectProblem(await get(BACKOFFICE_HOME, token), 401, 'SESSION_INVALID');
+      expectProblem(await get(ADMIN_HOME, token), 401, 'SESSION_INVALID');
+    } finally {
+      await setUserRole(testApp, SEED_IDS.staff.benCastro, Role.Approver);
+    }
+  });
+
+  it('a tenant administrator deactivated mid-session is refused', async () => {
+    const token = await sessionFor(STAFF.leo);
+    await setUserActive(testApp, SEED_IDS.staff.leoSantiago, false);
+    try {
+      expectProblem(await get(ADMIN_HOME, token), 401, 'SESSION_INVALID');
+    } finally {
+      await setUserActive(testApp, SEED_IDS.staff.leoSantiago, true);
+    }
+  });
+
+  it('one user being deactivated does not end other users\' sessions', async () => {
+    const paolo = await sessionFor(STAFF.paolo);
+    const rina = await sessionFor(STAFF.rina);
+    await setUserActive(testApp, SEED_IDS.staff.paoloTan, false);
+    try {
+      expect((await get(BACKOFFICE_HOME, paolo)).status).toBe(401);
+      expect((await get(BACKOFFICE_HOME, rina)).status).toBe(200);
+    } finally {
+      await setUserActive(testApp, SEED_IDS.staff.paoloTan, true);
+    }
+  });
+});
+
+describe('staff-sign-in: sessions expire', () => {
+  const lifetime = (): number => testApp.config.auth.sessionTtlMinutes * 60;
+
+  it('Expired session is refused by the API', async () => {
+    const token = await sessionFor(STAFF.paolo);
+
+    testApp.clock.advanceSeconds(lifetime() + 1);
+
+    expectProblem(await get(BACKOFFICE_HOME, token), 401, 'SESSION_EXPIRED');
+  });
+
+  it('a session is still accepted one second before it expires', async () => {
+    const token = await sessionFor(STAFF.paolo);
+
+    testApp.clock.advanceSeconds(lifetime() - 1);
+
+    expect((await get(BACKOFFICE_HOME, token)).status).toBe(200);
+  });
+
+  it('a session is refused as expired a long time after expiry', async () => {
+    const token = await sessionFor(STAFF.paolo);
+
+    testApp.clock.advanceSeconds(24 * 3600);
+
+    expectProblem(await get(BACKOFFICE_HOME, token), 401, 'SESSION_EXPIRED');
+  });
+
+  it('an expired session is refused as expired on the other console\'s endpoint too, not as a role error', async () => {
+    const token = await sessionFor(STAFF.paolo);
+
+    testApp.clock.advanceSeconds(lifetime() + 1);
+
+    expectProblem(await get(ADMIN_HOME, token), 401, 'SESSION_EXPIRED');
+  });
+
+  it('an expired admin session is refused as expired', async () => {
+    const token = await sessionFor(STAFF.leo);
+
+    testApp.clock.advanceSeconds(lifetime() + 1);
+
+    expectProblem(await get(ADMIN_HOME, token), 401, 'SESSION_EXPIRED');
+  });
+
+  it('using a session does not extend it', async () => {
+    const token = await sessionFor(STAFF.paolo);
+
+    testApp.clock.advanceSeconds(lifetime() - 60);
+    expect((await get(BACKOFFICE_HOME, token)).status).toBe(200);
+    testApp.clock.advanceSeconds(61);
+
+    expectProblem(await get(BACKOFFICE_HOME, token), 401, 'SESSION_EXPIRED');
+  });
+
+  it('signing in again after expiry gives a working session', async () => {
+    const old = await sessionFor(STAFF.paolo);
+    testApp.clock.advanceSeconds(lifetime() + 1);
+    expect((await get(BACKOFFICE_HOME, old)).status).toBe(401);
+
+    const fresh = await sessionFor(STAFF.paolo);
+
+    expect((await get(BACKOFFICE_HOME, fresh)).status).toBe(200);
+  });
+
+  it('an expired session whose payload was also tampered with is invalid, not merely expired', async () => {
+    const token = await sessionFor(STAFF.paolo);
+    testApp.clock.advanceSeconds(lifetime() + 1);
+
+    const tampered = tamperPayload(token, { role: 'approver' });
+
+    expectProblem(await get(BACKOFFICE_HOME, tampered), 401, 'SESSION_INVALID');
+  });
+
+  it('the shortest allowed lifetime (1 minute) expires the session on schedule', async () => {
+    const short = await createTestApp({ env: { SESSION_TTL_MINUTES: '1' } });
+    try {
+      await resetAndSeed(short.app);
+      const token = (await signIn(short, STAFF.paolo.email, 'backoffice')).accessToken;
+
+      short.clock.advanceSeconds(59);
+      expect((await short.http().get(BACKOFFICE_HOME).set(bearer(token))).status).toBe(200);
+      short.clock.advanceSeconds(2);
+
+      expectProblem(await short.http().get(BACKOFFICE_HOME).set(bearer(token)), 401, 'SESSION_EXPIRED');
+    } finally {
+      await short.app.close();
+    }
+  });
+
+  it('the issuer constant is the one the API signs with', async () => {
+    const token = await sessionFor(STAFF.paolo);
+
+    expect(decodePayload(token)).toMatchObject({ iss: ISSUER, aud: AUDIENCE.backoffice, sub: SEED_IDS.staff.paoloTan });
+  });
+});

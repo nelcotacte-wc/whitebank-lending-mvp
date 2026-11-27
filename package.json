@@ -3,16 +3,27 @@
   "private": true,
   "packageManager": "pnpm@9.15.9",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.9"
   },
   "scripts": {
     "build": "turbo build",
+    "dev": "turbo dev",
     "test": "turbo test",
-    "lint": "turbo lint"
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck"
   },
   "devDependencies": {
+    "@eslint/js": "^9",
     "@fission-ai/openspec": "^1.15.0",
+    "@types/jest": "^30",
+    "@types/node": "^22",
+    "eslint": "^9",
+    "eslint-config-next": "^16",
+    "globals": "^17.14.0",
+    "jest": "^30",
+    "ts-jest": "^29",
     "turbo": "^2.11.13",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0"
   }
 }
