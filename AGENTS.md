@@ -51,6 +51,7 @@ Run the OpenSpec CLI with `pnpm exec openspec …`, never npx. Keep specs flat: 
 - Commits: Conventional Commits with a scope and the ticket key, e.g. `feat(booking): [AIM-4] block a second booking for the same application`
 - PR title: `[AIM-n] <what the slice delivers, sentence case>`, e.g. `[AIM-4] Book an approved loan into core`
 - One logical change per commit, one commit per layer.
+- Branches: `main` is the only long-lived branch. Each item gets a short-lived `<type>/AIM-<n>-<slug>` branch (e.g. `feat/AIM-1-walking-skeleton`) merged into main by PR.
 - Agents never stage, commit, push, approve or merge. A human does.
 
 ## Output requirements
