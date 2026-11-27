@@ -1,0 +1,80 @@
+import { randomUUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { ApplicationStatus, type MoneyDecimal, OPEN_APPLICATION_STATUSES } from '@whitebank-lending-mvp/core';
+import { type EntityManager, In, Repository } from 'typeorm';
+import { Application } from './application.entity';
+
+/** What the caller decides at creation. The id, reference, status, version and timestamps are set here or by the database. */
+export interface NewApplication {
+  readonly tenantId: string;
+  readonly applicantId: string;
+  readonly loanProductId: string;
+  readonly productCode: string;
+  readonly ruleSetId: string;
+  readonly scorecardId: string;
+  readonly amount: MoneyDecimal;
+  readonly tenorMonths: number;
+  readonly declaredMonthlyIncome: MoneyDecimal;
+  readonly verifiedMonthlyIncome: MoneyDecimal;
+  readonly submissionKey: string;
+  readonly submissionFingerprint: string;
+  readonly createdBy: string;
+}
+
+/**
+ * Reads, and the one insert. Status and version change only in
+ * ApplicationLifecycle, which updates conditionally on both; there is no
+ * general save here.
+ */
+@Injectable()
+export class ApplicationsRepository {
+  constructor(@InjectRepository(Application) private readonly applications: Repository<Application>) {}
+
+  /** Inserts at DRAFT, version 1, and returns the row with its database-assigned reference. */
+  async insertDraft(manager: EntityManager, application: NewApplication): Promise<Application> {
+    const id = randomUUID();
+    await manager.insert(Application, { ...application, id, status: ApplicationStatus.Draft });
+    return manager.findOneByOrFail(Application, { id });
+  }
+
+  findByIdInTenant(id: string, tenantId: string, manager?: EntityManager): Promise<Application | null> {
+    return this.repository(manager).findOneBy({ id, tenantId });
+  }
+
+  /** The case a submission key already created, if any (idempotent replay). */
+  findBySubmissionKey(tenantId: string, submissionKey: string, manager?: EntityManager): Promise<Application | null> {
+    return this.repository(manager).findOneBy({ tenantId, submissionKey });
+  }
+
+  /** The applicant's open application for a product code, if any (the duplicate pre-check). */
+  findOpenForApplicant(
+    tenantId: string,
+    applicantId: string,
+    productCode: string,
+    manager?: EntityManager,
+  ): Promise<Application | null> {
+    return this.repository(manager).findOneBy({
+      tenantId,
+      applicantId,
+      productCode,
+      status: In([...OPEN_APPLICATION_STATUSES]),
+    });
+  }
+
+  /** Newest first, capped. Pass the role's view of statuses (design D8). */
+  listInStatuses(tenantId: string, statuses: readonly ApplicationStatus[], limit: number): Promise<Application[]> {
+    if (statuses.length === 0) {
+      return Promise.resolve([]);
+    }
+    return this.applications.find({
+      where: { tenantId, status: In([...statuses]) },
+      order: { createdAt: 'DESC', id: 'DESC' },
+      take: limit,
+    });
+  }
+
+  private repository(manager: EntityManager | undefined): Repository<Application> {
+    return manager ? manager.getRepository(Application) : this.applications;
+  }
+}

@@ -11,8 +11,14 @@ export interface LandingViewProps {
   readonly signOutAction: () => Promise<void>;
 }
 
+/** Only same-console paths are links; anything else (another site, a protocol-relative URL) is dropped. */
+function isConsolePath(href: string): boolean {
+  return href.startsWith('/') && !href.startsWith('//') && !href.includes('\\');
+}
+
 export function LandingView({ home, signOutAction }: LandingViewProps) {
   const title = consoleTitle(home.console);
+  const available = home.available.filter((feature) => isConsolePath(feature.href));
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 sm:p-8">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -34,6 +40,28 @@ export function LandingView({ home, signOutAction }: LandingViewProps) {
           </Button>
         </form>
       </header>
+
+      {available.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle id="available-heading">Available now</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul role="list" aria-labelledby="available-heading" className="flex flex-col divide-y divide-border">
+              {available.map((feature) => (
+                <li key={feature.key} className="py-3">
+                  <a
+                    href={feature.href}
+                    className="inline-flex min-h-touch min-w-0 items-center break-words font-medium text-primary underline underline-offset-4 hover:no-underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  >
+                    {feature.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader>

@@ -71,3 +71,42 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - <!-- for me: anything I changed after reading it -->
 - **What I decided myself**: write the architecture before slice 2 merges; add a solutions-architect agent; keep the work under AIM-21. <!-- for me to confirm -->
 - **Ownership check (me)**: <!-- to be written by me -->.
+
+### AIM-2 + AIM-3 Capture an application and decide it automatically — 2026-11-28 (draft by Claude; ownership check still open)
+- **Asked Claude to**: propose AIM-2 and AIM-3 as one OpenSpec change (slice 2: capture and submit an application, then decide it automatically with an immutable decision record and a replay check), then build it group by group.
+- **Context given**: BACKLOG.md (AIM-2, AIM-3 and the definition of done), mvp-definition §3 and §4, ADR-001, AGENTS.md, the AIM-1 stack and seed, and the three product-owner calls of 2026-11-28 in `docs/product/decisions.md`.
+- **Claude produced**:
+  - The change `openspec/changes/aim-2-3-capture-and-decide`: proposal, design (D1–D10), six spec deltas (application-lifecycle, loan-applications, automated-decision, simulated-services, seed-data, role-access) and tasks.
+  - The code, by layer: core types, errors and decorators; contract ports for the credit bureau and KYC/AML; base migration, entities, lifecycle, decision engine, service caller, submit and read services; a second migration with write guards; API adapters, config and controllers; UI components and the application form; backoffice pages for the new application, the case list and the case page.
+  - Tests for each group, plus the README, the product docs and the BACKLOG change lines.
+  - Agent routing: backend-dev, frontend-dev and implementer built their groups, documenter wrote the docs, and qa-tester wrote tests from the spec scenarios only after each group. Several groups ran in parallel on disjoint files, each with its own test database.
+- **How it was verified**:
+  - Root run (9.1) with the Compose Postgres running: `pnpm build` 8/8, `pnpm lint` 12/12, `pnpm typecheck` 12/12, `pnpm test` green. Counts at that point: core 277, contracts 14, base 577, api 802, plus every Vitest suite. After the review fixes: base 595, api 804, core 280, ui 239, backoffice 396.
+  - Clean-copy Compose run (9.2). This was a working-tree copy, not a git clone, because the work is uncommitted. The copy had no `.env`, `node_modules` or build output; `docker compose up --build` from `.env.example` alone brought every service up healthy. Results:
+    - Smoke script 21/21 PASS (API health, sign-in for all six seeded users, role-denied calls, console sign-in pages).
+    - F1 Maria Santos: AUTO_APPROVED, score 742, grade A. Replay matches.
+    - F2 Joel Reyes: REFERRED, score 612, grade C, with REF_THIN_FILE and REF_SCORE_BAND. Replay matches.
+    - Repeating F1's submit with the same `Idempotency-Key` returned 200 with `Idempotent-Replayed: true` and the same case.
+    - Restart with `SIM_CREDIT_BUREAU_MODE=outage` and a fresh case for Liza Navarro: REFERRED, no score, REF_BUREAU_UNAVAILABLE ("Credit bureau unavailable (simulated outage): routed to manual review."), labelled simulated. Replay matches.
+    - Console case pages rendered with a valid session cookie. The console's sign-in form post was not driven, because it is a Server Action that needs a browser (AIM-10).
+    - Clean-up removed the check project's containers and volume; the other local project kept running.
+  - Fresh-context reviews: proposal-verifier APPROVE, with 10 non-blocking findings folded in before apply. The design-reviewer, security-reviewer and spec review findings are under Corrected below.
+  - Code review, two passes by the reviewer agent (`/code-review`, including gitleaks). The first pass rejected the change for one blocking defect: the case page showed the engine-only rules by raw id and labelled the decline band a "Referral trigger". That was fixed, along with 12 of its 13 non-blocking findings; the generated constraint name is pinned by a test instead of editing an applied migration. The second pass approved, and its recommended fixes were made: labels for replay differences, the decimal-helper decision recorded in `docs/product/decisions.md`, and the design doc's rule kinds updated, plus shared patterns and header constants and some smaller tidy-ups.
+  - Root run again after all review fixes: build, lint and typecheck green; tests core 323, contracts 17, base 598, api 812, plus every Vitest suite; `openspec validate --strict` valid; gitleaks finds nothing in source files (every hit is in `node_modules`, `.next` or `dist`).
+- **Corrected or rejected**:
+  - Design D1's conflict rule was wrong in the first draft: it checked the status first, so the concurrent loser got the wrong code. Corrected during apply; a version other than the expected one now gives CONCURRENT_UPDATE.
+  - A parallel agent overwrote a barrel file; it was restored.
+  - The QA tester found a fixture lookup that matched Object.prototype keys (such as "constructor"); fixed with own-key checks.
+  - Design review: focus and alert on server-side field errors; next-step wording on errors and replay failures; the prototype label on the new pages; the case-list breakpoint at 768 px; full-row consent targets; an announced pending state; a screen-reader-friendly history arrow; a loading status in place of a heading. The loading-state change was outside the original tasks, made for accessibility after the design review.
+  - Security review:
+    - An unverified identity now refers the application (REF_IDENTITY_NOT_VERIFIED), a new spec requirement.
+    - A failed service call is stored in the decision record, labelled simulated with its provider and time.
+    - DB write guards on applications: insert only at DRAFT version 1, update only at version + 1.
+    - Product amounts are typed as decimal strings or MoneyDecimal, never JS numbers.
+    - gitleaks flagged three synthetic test values; they are allowed inline as false positives.
+    - Case ids and `openApplicationId` are checked as UUIDs in the console.
+  - Spec review: the outage label (same fix as the security item above), the breakpoint aligned across the artifacts, and short sample consent texts added (`CONSENT_TEXTS`, marked as sample wording, stored as version v1).
+  - Code review: the blocking rule-label defect and the other findings listed above. Rejected: renaming the database constraint (first pass), because the migration had already run on local databases; a test pins the generated name instead.
+  - Deferred follow-ups: composite tenant foreign keys; a shared link class; a Pill primitive; the text-xs nit; a further split of the decision function into smaller parts (code review, second pass); a confirm step on submit (AIM-4); a browser check at 360 px and the console sign-in form post (AIM-10). Known limitation: the KYC/AML result for an unknown applicant is an invented default that reads as "identity not verified".
+- **What I decided myself**: <!-- for me to confirm --> the three product-owner calls of 2026-11-28 in `docs/product/decisions.md`: a simulated-service outage refers the case now, with the admin-console control left for AIM-9; capture, submit and decide is one action with an `Idempotency-Key`, with drafts left for AIM-16; the officer types the verified monthly income from the payslip, with no OCR. Also slice 2 as one change and one PR, per the slicing entry in the same file.
+- **Ownership check (me)**: <!-- to be written by me -->.

@@ -1,15 +1,31 @@
 import {
+  type ApplicationDetail,
+  type ApplicationFormOptions,
+  type ApplicationStatus,
+  type ApplicationSummary,
+  CONSENT_TYPES,
+  ConsentChannel,
   Console,
   type ConsoleHome,
+  type DecisionGrade,
+  DecisionOutcome,
   type FieldError,
   HTTP_STATUS,
+  IDEMPOTENCY_KEY_HEADER,
+  IDEMPOTENT_REPLAYED_HEADER,
+  isApplicationStatus,
   isConsole,
   isRole,
   PROBLEM_CODES,
   ProblemCode,
+  REASON_CODES,
+  type ReplayResult,
   type Role,
+  RULE_IDS,
+  type ServiceUnavailableCause,
   type SignInRequest,
   type SignInResponse,
+  type SubmitApplicationRequest,
 } from '@whitebank-lending-mvp/core/api';
 import { z } from 'zod';
 import { readSessionToken } from './session-cookie';
@@ -26,17 +42,25 @@ const SIGN_IN_REQUIRED_DETAIL = 'Sign in to continue.';
 export class ApiProblem extends Error {
   readonly fieldErrors: readonly FieldError[];
   readonly requestId: string | undefined;
+  /** Only on a DUPLICATE_OPEN_APPLICATION problem: the open case to link to. */
+  readonly openApplicationId: string | undefined;
 
   constructor(
     readonly status: number,
     readonly code: ProblemCode,
     readonly detail: string,
-    extra: { readonly fieldErrors?: readonly FieldError[]; readonly requestId?: string; readonly cause?: unknown } = {},
+    extra: {
+      readonly fieldErrors?: readonly FieldError[];
+      readonly requestId?: string;
+      readonly openApplicationId?: string;
+      readonly cause?: unknown;
+    } = {},
   ) {
     super(detail, extra.cause === undefined ? undefined : { cause: extra.cause });
     this.name = 'ApiProblem';
     this.fieldErrors = extra.fieldErrors ?? [];
     this.requestId = extra.requestId;
+    this.openApplicationId = extra.openApplicationId;
   }
 }
 
@@ -55,15 +79,194 @@ const signInResponseSchema = z.object({
 const consoleHomeSchema = z.object({
   user: sessionUserSchema,
   console: z.custom<Console>(isConsole),
+  available: z.array(z.object({ key: z.string(), label: z.string(), href: z.string() })),
   upcoming: z.array(z.object({ key: z.string(), label: z.string(), item: z.string() })),
 });
+
+/** A string that is one of a closed set from core, narrowed to the set's union type. */
+function oneOf<Value extends string>(allowed: readonly Value[]): z.ZodType<Value> {
+  return z.custom<Value>((value) => typeof value === 'string' && allowed.some((candidate) => candidate === value));
+}
 
 const problemSchema = z.object({
   status: z.number(),
   detail: z.string(),
-  code: z.custom<ProblemCode>((value) => typeof value === 'string' && (PROBLEM_CODES as readonly string[]).includes(value)),
+  code: oneOf(PROBLEM_CODES),
   requestId: z.string().optional(),
   errors: z.array(z.object({ field: z.string(), message: z.string() })).optional(),
+  openApplicationId: z.uuid().optional(),
+});
+
+// ---------------------------------------------------------------------------
+// Application response schemas. Each mirrors packages/core/src/api/applications.ts.
+// Money and ratios stay decimal strings; nothing here turns them into numbers.
+// ---------------------------------------------------------------------------
+
+const uuid = z.uuid();
+const decimalString = z.string().regex(/^-?\d+(\.\d+)?$/);
+const instant = z.iso.datetime({ offset: true });
+const isoDate = z.iso.date();
+
+const applicationStatusSchema = z.custom<ApplicationStatus>(isApplicationStatus);
+const reasonCodeSchema = oneOf(REASON_CODES);
+const ruleIdSchema = oneOf(RULE_IDS);
+const consentTypeSchema = oneOf(CONSENT_TYPES);
+const consentChannelSchema = oneOf(Object.values(ConsentChannel));
+const decisionOutcomeSchema = oneOf(Object.values(DecisionOutcome));
+const decisionGradeSchema = z.enum(['A', 'B', 'C', 'D', 'E'] satisfies DecisionGrade[]);
+const unavailableCauseSchema = oneOf<ServiceUnavailableCause>(['outage', 'timeout']);
+
+const applicationFormOptionsSchema = z.object({
+  applicants: z.array(z.object({ id: uuid, displayName: z.string(), customerReference: z.string() })),
+  product: z.object({
+    code: z.string(),
+    name: z.string(),
+    version: z.number().int(),
+    label: z.string(),
+    minAmount: decimalString,
+    maxAmount: decimalString,
+    minTenorMonths: z.number().int(),
+    maxTenorMonths: z.number().int(),
+  }),
+});
+
+const versionsSchema = z.object({
+  product: z.string(),
+  ruleSet: z.string(),
+  scorecard: z.string(),
+  engine: z.string(),
+});
+
+const serviceResultSchema = z.object({
+  service: z.enum(['credit_bureau', 'kyc_aml']),
+  serviceName: z.string(),
+  simulated: z.literal(true),
+  provider: z.string(),
+  availability: z.enum(['available', 'unavailable']),
+  cause: unavailableCauseSchema.nullable(),
+  reference: z.string().nullable(),
+  details: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
+  at: instant,
+});
+
+const decisionSchema = z.object({
+  outcome: decisionOutcomeSchema,
+  score: z.number().nullable(),
+  grade: decisionGradeSchema.nullable(),
+  reasons: z.array(z.object({ code: reasonCodeSchema, text: z.string() })),
+  recommendedTerms: z
+    .object({ amount: decimalString.nullable(), tenorMonths: z.number().int(), note: z.string().nullable() })
+    .nullable(),
+  inputs: z.object({
+    amount: decimalString,
+    tenorMonths: z.number().int(),
+    declaredMonthlyIncome: decimalString,
+    verifiedMonthlyIncome: decimalString,
+    employmentType: z.enum(['employed', 'self_employed']),
+    ageYears: z.number().int(),
+    decisionDate: isoDate,
+  }),
+  services: z.array(serviceResultSchema),
+  derived: z.object({ debtToIncome: decimalString.nullable(), incomeVariance: decimalString }),
+  rules: z.array(
+    z.object({
+      id: ruleIdSchema,
+      kind: z.enum(['knockout', 'trigger', 'band']),
+      result: z.enum(['pass', 'fail', 'warn', 'not_evaluated']),
+      value: z.string().nullable(),
+      threshold: z.string().nullable(),
+    }),
+  ),
+  scoreBreakdown: z
+    .object({
+      lines: z.array(
+        z.object({ key: z.string(), label: z.string(), detail: z.string().nullable(), points: z.number() }),
+      ),
+      total: z.number(),
+    })
+    .nullable(),
+  versions: versionsSchema,
+  recordedAt: instant,
+});
+
+const changeValues = z.record(z.string(), z.union([z.string(), z.number(), z.null()]));
+
+const caseEventSchema = z.object({
+  sequence: z.number().int(),
+  occurredAt: instant,
+  actor: z.object({ kind: z.enum(['staff', 'system']), displayName: z.string(), roleLabel: z.string() }),
+  fromStatus: applicationStatusSchema.nullable(),
+  toStatus: applicationStatusSchema,
+  reason: z.string(),
+  changes: z.object({ before: changeValues, after: changeValues }),
+});
+
+const applicationDetailSchema = z.object({
+  id: uuid,
+  reference: z.string(),
+  status: applicationStatusSchema,
+  version: z.number().int(),
+  applicant: z.object({
+    id: uuid,
+    displayName: z.string(),
+    customerReference: z.string(),
+    ageYears: z.number().int(),
+  }),
+  productLabel: z.string(),
+  amount: decimalString,
+  tenorMonths: z.number().int(),
+  declaredMonthlyIncome: decimalString,
+  verifiedMonthlyIncome: decimalString,
+  consents: z.array(
+    z.object({
+      type: consentTypeSchema,
+      textVersion: z.string(),
+      channel: consentChannelSchema,
+      givenAt: instant,
+      recordedBy: z.string(),
+    }),
+  ),
+  decision: decisionSchema,
+  history: z.array(caseEventSchema),
+  createdAt: instant,
+});
+
+const applicationSummarySchema = z.object({
+  id: uuid,
+  reference: z.string(),
+  applicantName: z.string(),
+  customerReference: z.string(),
+  amount: decimalString,
+  tenorMonths: z.number().int(),
+  status: applicationStatusSchema,
+  grade: decisionGradeSchema.nullable(),
+  firstReason: z.string().nullable(),
+  createdAt: instant,
+});
+
+const replaySnapshotSchema = z.object({
+  outcome: decisionOutcomeSchema,
+  score: z.number().nullable(),
+  grade: decisionGradeSchema.nullable(),
+  reasonCodes: z.array(reasonCodeSchema),
+  recommendedAmount: decimalString.nullable(),
+  recommendedTenorMonths: z.number().int().nullable(),
+});
+
+const replayResultSchema = z.object({
+  matches: z.boolean(),
+  engineVersion: z.string(),
+  versions: versionsSchema,
+  stored: replaySnapshotSchema,
+  replayed: replaySnapshotSchema.nullable(),
+  cannotReplayReason: z.string().nullable(),
+  differences: z.array(
+    z.object({
+      field: z.enum(['outcome', 'score', 'grade', 'reasonCodes', 'recommendedAmount', 'recommendedTenorMonths']),
+      stored: z.string(),
+      replayed: z.string(),
+    }),
+  ),
 });
 
 interface ApiRequest {
@@ -71,6 +274,7 @@ interface ApiRequest {
   readonly path: string;
   readonly token?: string;
   readonly body?: unknown;
+  readonly idempotencyKey?: string;
 }
 
 function apiBaseUrl(): string {
@@ -84,10 +288,11 @@ async function toProblem(response: Response): Promise<ApiProblem> {
   if (!parsed.success) {
     return new ApiProblem(response.status, ProblemCode.InternalError, UNEXPECTED_DETAIL);
   }
-  const { status, code, detail, requestId, errors } = parsed.data;
+  const { status, code, detail, requestId, errors, openApplicationId } = parsed.data;
   return new ApiProblem(status, code, detail, {
     fieldErrors: errors ?? [],
     ...(requestId !== undefined ? { requestId } : {}),
+    ...(openApplicationId !== undefined ? { openApplicationId } : {}),
   });
 }
 
@@ -95,6 +300,9 @@ async function send(request: ApiRequest): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (request.token !== undefined) {
     headers.Authorization = `Bearer ${request.token}`;
+  }
+  if (request.idempotencyKey !== undefined) {
+    headers[IDEMPOTENCY_KEY_HEADER] = request.idempotencyKey;
   }
   if (request.body !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -112,7 +320,10 @@ async function send(request: ApiRequest): Promise<Response> {
   }
 }
 
-async function call<Schema extends z.ZodType>(request: ApiRequest, schema: Schema): Promise<z.output<Schema>> {
+async function callWithResponse<Schema extends z.ZodType>(
+  request: ApiRequest,
+  schema: Schema,
+): Promise<{ readonly data: z.output<Schema>; readonly response: Response }> {
   const response = await send(request);
   if (!response.ok) {
     throw await toProblem(response);
@@ -122,7 +333,20 @@ async function call<Schema extends z.ZodType>(request: ApiRequest, schema: Schem
   if (!parsed.success) {
     throw new ApiProblem(HTTP_STATUS.BadGateway, ProblemCode.InternalError, UNEXPECTED_DETAIL);
   }
-  return parsed.data;
+  return { data: parsed.data, response };
+}
+
+async function call<Schema extends z.ZodType>(request: ApiRequest, schema: Schema): Promise<z.output<Schema>> {
+  return (await callWithResponse(request, schema)).data;
+}
+
+/** The session cookie's token, or the same 401 the landing call raises when there is none. */
+async function requireToken(): Promise<string> {
+  const token = await readSessionToken();
+  if (token === undefined) {
+    throw new ApiProblem(HTTP_STATUS.Unauthorized, ProblemCode.AuthenticationRequired, SIGN_IN_REQUIRED_DETAIL);
+  }
+  return token;
 }
 
 /** POST /api/auth/sign-in for the staff console. */
@@ -133,9 +357,57 @@ export function signIn(credentials: Pick<SignInRequest, 'email' | 'password'>): 
 
 /** GET /api/backoffice/home with the session cookie's token as the bearer. */
 export async function getConsoleHome(): Promise<ConsoleHome> {
-  const token = await readSessionToken();
-  if (token === undefined) {
-    throw new ApiProblem(HTTP_STATUS.Unauthorized, ProblemCode.AuthenticationRequired, SIGN_IN_REQUIRED_DETAIL);
-  }
+  const token = await requireToken();
   return call({ method: 'GET', path: '/api/backoffice/home', token }, consoleHomeSchema);
+}
+
+/** The result of POST /api/applications: the case, and whether the API answered a replay of the same key. */
+export interface SubmitApplicationResult {
+  readonly detail: ApplicationDetail;
+  /** True on a 200 replay (Idempotent-Replayed: true); false on a new 201. */
+  readonly replayed: boolean;
+}
+
+/** GET /api/applications/form-options (loan officer). */
+export async function getApplicationFormOptions(): Promise<ApplicationFormOptions> {
+  const token = await requireToken();
+  return call({ method: 'GET', path: '/api/applications/form-options', token }, applicationFormOptionsSchema);
+}
+
+/**
+ * POST /api/applications (loan officer). The same key always gets the same case, so a retry
+ * after a network error is safe. A 409 duplicate carries `openApplicationId` on the ApiProblem.
+ */
+export async function submitApplication(
+  body: SubmitApplicationRequest,
+  idempotencyKey: string,
+): Promise<SubmitApplicationResult> {
+  const token = await requireToken();
+  const { data, response } = await callWithResponse(
+    { method: 'POST', path: '/api/applications', token, body, idempotencyKey },
+    applicationDetailSchema,
+  );
+  const replayed = response.status === HTTP_STATUS.Ok || response.headers.get(IDEMPOTENT_REPLAYED_HEADER) === 'true';
+  return { detail: data, replayed };
+}
+
+/** GET /api/applications: the cases the signed-in role may see, newest first. */
+export async function listApplications(): Promise<readonly ApplicationSummary[]> {
+  const token = await requireToken();
+  return call({ method: 'GET', path: '/api/applications', token }, z.array(applicationSummarySchema));
+}
+
+/** GET /api/applications/:id. A case outside the role's view is a 403 ApiProblem. */
+export async function getApplication(id: string): Promise<ApplicationDetail> {
+  const token = await requireToken();
+  return call({ method: 'GET', path: `/api/applications/${encodeURIComponent(id)}`, token }, applicationDetailSchema);
+}
+
+/** GET /api/applications/:id/decision-record/replay: re-runs the stored inputs and compares. */
+export async function getDecisionReplay(id: string): Promise<ReplayResult> {
+  const token = await requireToken();
+  return call(
+    { method: 'GET', path: `/api/applications/${encodeURIComponent(id)}/decision-record/replay`, token },
+    replayResultSchema,
+  );
 }

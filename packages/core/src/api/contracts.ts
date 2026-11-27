@@ -31,10 +31,20 @@ export interface UpcomingFeature {
   readonly item: string;
 }
 
+/** A feature the signed-in role can use now, shown as a link on the landing page. */
+export interface AvailableFeature {
+  readonly key: string;
+  readonly label: string;
+  /** Console-relative path, e.g. /cases. */
+  readonly href: string;
+}
+
 /** GET /api/backoffice/home and GET /api/admin/home response body. */
 export interface ConsoleHome {
   readonly user: SessionUser;
   readonly console: Console;
+  /** Chosen by the server per role. */
+  readonly available: readonly AvailableFeature[];
   readonly upcoming: readonly UpcomingFeature[];
 }
 
@@ -53,4 +63,6 @@ export interface ProblemDetails {
   readonly code: ProblemCode;
   readonly requestId: string;
   readonly errors?: readonly FieldError[];
+  /** Only on DUPLICATE_OPEN_APPLICATION: the open case, so the console can link to it. */
+  readonly openApplicationId?: string;
 }

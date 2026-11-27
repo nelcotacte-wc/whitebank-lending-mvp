@@ -23,6 +23,7 @@ function problem(status: number, code: string, detail: string, extra: Record<str
 const HOME = {
   user: { id: 'u1', displayName: 'Leo Santiago', role: 'tenant_admin' },
   console: 'admin',
+  available: [],
   upcoming: [{ key: 'simulated-service-controls', label: 'Simulated service controls', item: 'AIM-9' }],
 };
 

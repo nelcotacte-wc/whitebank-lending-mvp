@@ -38,20 +38,20 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Change: openspec/changes/archive/2026-11-27-aim-1-walking-skeleton (merged in PR #1)
 
 ## AIM-2 Loan officer creates and submits an application
-- Status: backlog
+- Status: in-progress
 - Priority: Must
 - Story: As a loan officer, I want to capture an application for a seeded applicant against the personal loan product, with the three consents, and submit it, so that the case exists, survives refresh and starts its history.
 - Proves: capability 2 (amount and tenor limits, incomplete input rejected, persistence); no duplicate open application; idempotent submit; case list and case page showing only the cases each role may see (A-20); append-only case history from the first transition; video "case history".
 - PRD: LND-INT-005, LND-INT-006, LND-INT-007, LND-CMP-001, LND-PC-006, LND-WF-001, LND-WF-011
-- Change:
+- Change: openspec/changes/aim-2-3-capture-and-decide (in progress)
 
 ## AIM-3 Automated decision with an immutable decision record
-- Status: backlog
+- Status: in-progress
 - Priority: Must
 - Story: As a loan officer, I want a submitted application decided automatically (knockouts, then scorecard, then bands and referral triggers) with readable reason codes, so that clean cases are approved, bad ones declined and the rest referred, and every outcome can be reproduced.
 - Proves: capability 3 (knockouts before score, scorecard on simulated bureau data, approve/refer/decline, reason codes on every decline and referral, decision record with inputs and versions, replay check); simulated KYC/AML and bureau behind their own ports, labelled; video "decision record"; F1 up to auto-approval.
 - PRD: LND-DEC-006, LND-AIS-001, LND-AIS-004, LND-IH-007, LND-IH-009, LND-NFR-011, LND-CMP-005
-- Change:
+- Change: openspec/changes/aim-2-3-capture-and-decide (in progress)
 
 ## AIM-4 Loan officer recommends on a referred case
 - Status: backlog

@@ -14,6 +14,7 @@ function home(overrides: Partial<ConsoleHome> & { name?: string; role?: ConsoleH
   return {
     user: { id: 'u-1', displayName: overrides.name ?? 'Paolo Tan', role: overrides.role ?? 'loan_officer' },
     console: overrides.console ?? 'backoffice',
+    available: overrides.available ?? [],
     upcoming: overrides.upcoming ?? UPCOMING,
   };
 }
@@ -51,6 +52,49 @@ describe('LandingView (role-access: Tenant administrator lands on the admin cons
   });
 });
 
+describe('LandingView (loan-applications: Landing page leads to the cases)', () => {
+  const CASE_LIST = { key: 'case-list', label: 'Case list', href: '/cases' };
+  const NEW_APPLICATION = { key: 'new-application', label: 'New application', href: '/applications/new' };
+
+  it('renders each available feature as a working link with its label and href', () => {
+    render(<LandingView home={home({ available: [CASE_LIST, NEW_APPLICATION] })} signOutAction={vi.fn()} />);
+
+    expect(screen.getByRole('link', { name: 'Case list' })).toHaveAttribute('href', '/cases');
+    expect(screen.getByRole('link', { name: 'New application' })).toHaveAttribute('href', '/applications/new');
+  });
+
+  it('shows only "Case list" for a role the server gave only that link', () => {
+    render(<LandingView home={home({ role: 'approver', available: [CASE_LIST] })} signOutAction={vi.fn()} />);
+
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: 'New application' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the "Not built yet" list for upcoming features beside the available links', () => {
+    render(<LandingView home={home({ available: [CASE_LIST] })} signOutAction={vi.fn()} />);
+
+    const upcoming = screen.getByRole('list', { name: 'Coming in later items' });
+    expect(within(upcoming).getAllByRole('listitem')).toHaveLength(UPCOMING.length);
+    expect(within(upcoming).queryAllByRole('link')).toHaveLength(0);
+    expect(within(upcoming).getAllByText('Not built yet')).toHaveLength(UPCOMING.length);
+  });
+
+  it('shows no "Available now" section when nothing is available', () => {
+    render(<LandingView home={home({ available: [] })} signOutAction={vi.fn()} />);
+
+    expect(screen.queryByText('Available now')).not.toBeInTheDocument();
+  });
+
+  it.each(['https://evil.test/cases', '//evil.test/cases', 'javascript:alert(1)', 'cases'])(
+    'does not link to "%s", which is not a path inside this console',
+    (href) => {
+      render(<LandingView home={home({ available: [{ key: 'x', label: 'Case list', href }] })} signOutAction={vi.fn()} />);
+
+      expect(screen.queryAllByRole('link')).toHaveLength(0);
+    },
+  );
+});
+
 describe('LandingView (role-access: Not-yet-built features are labelled)', () => {
   it('labels every upcoming feature "Not built yet"', () => {
     render(<LandingView home={home()} signOutAction={vi.fn()} />);
@@ -64,7 +108,7 @@ describe('LandingView (role-access: Not-yet-built features are labelled)', () =>
     }
   });
 
-  it('renders no link anywhere on the page, so no upcoming feature has a working link', () => {
+  it('renders no link anywhere on the page when nothing is available, so no upcoming feature has a working link', () => {
     render(<LandingView home={home()} signOutAction={vi.fn()} />);
 
     expect(screen.queryAllByRole('link')).toHaveLength(0);

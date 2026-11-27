@@ -4,6 +4,26 @@ One entry per product or technical decision. Newest first. Binding technical dec
 
 The five entries from "Deploy to dev by pushing a version tag" downwards were made before the challenge materials were released; their detail notes (`engineering-setup.md`) stayed in the planning folder and are not in this repository. They stand unless the dev environment's deploy method or the mechanics say otherwise. The deploy and CI entries are superseded below; the Claude PR review and test-result snapshot entries are not set up.
 
+## 2026-11-28 A framework-free decimal helper in core/api for comparison and display only (ADR-001 R2 scope)
+- Options considered: import decimal.js into `packages/core/src/api` so the consoles can use `money.ts`; keep the consoles' own parsing; one framework-free helper in `core/api` built on bigint, used only to compare amounts and round them for display.
+- Chosen because: `core/api` is the framework-free subpath the consoles import, and it must not pull in decimal.js or Nest. Comparing two decimal strings and rounding a value half-up to the centavo for display are exact in bigint, with no floating point. Every money calculation that produces a stored or decided value (derived ratios, recommended amounts, the schedule later) stays in `packages/core/src/money/money.ts` on decimal.js, as ADR-001 R2 says.
+- Trade-off accepted: two helpers instead of one, split by purpose (comparison and display in `core/api/format.ts`, arithmetic in `core/money`). Each says which it is in its header, and tests pin both to the same outputs.
+
+## 2026-11-28 A simulated-service outage refers the case now; the console control waits for AIM-9
+- Options considered: decline on any outage; refuse the submit with a retry message; refer the case with a "service unavailable" reason; an admin-console fault control in this slice.
+- Chosen because: an unavailable service must never approve or invent a score, and a referral lets an approver decide. Fault modes are set from config at API start-up, which keeps the trigger repeatable in tests and in the demo. The admin-console control and the core timeout stay in AIM-9. Product owner decision.
+- Trade-off accepted: fault modes are held in memory and reset on restart, and changing one needs a restart of the API.
+
+## 2026-11-28 Capture, submit and decide is one action; drafts wait for AIM-16
+- Options considered: separate capture, submit and decide steps with a draft state; one action with an idempotency key.
+- Chosen because: one action with an `Idempotency-Key` gives one case per key and keeps the states to prove small in a three-day build. A retry returns the same case. Saving and resuming drafts is AIM-16. Product owner decision.
+- Trade-off accepted: a loan officer cannot save an incomplete application until AIM-16 lands, so partial input is lost if the tab closes.
+
+## 2026-11-28 Officer enters verified monthly income; no OCR in this slice
+- Options considered: OCR on an uploaded payslip; a second person verifies the income; the loan officer enters the figure from the payslip they checked.
+- Chosen because: OCR is out of scope (F4), and manual entry is what the prototype's OCR fallback already does. Obligations come from the simulated bureau, not from the applicant, so the only figure the officer types is income. Product owner decision.
+- Trade-off accepted: a typo in the entered income is not caught by a second check. Document upload with OCR is the follow-up if the bank needs it.
+
 ## 2026-11-28 Group backlog items into slices: one OpenSpec change and one PR per slice
 - Options considered: one OpenSpec change and PR per ticket; one per slice of related tickets.
 - Chosen because: the mechanics make the participant guide's step-by-step workflow a recommendation, not a requirement, and the per-ticket loop (propose, verify, apply, review, archive, PR) costs time in a three-day build. Reviews, tests, the AI log entry and the ownership check stay per slice, and every commit keeps its own ticket key. Product owner decision.

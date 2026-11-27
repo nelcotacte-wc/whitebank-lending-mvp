@@ -63,8 +63,9 @@ The system SHALL let a user call an endpoint only when the user's role is one th
 
 #### Scenario: Every role against every endpoint
 - **GIVEN** a session for each seeded user on the console their role uses
-- **WHEN** each calls every non-public endpoint
-- **THEN** each call returns 200 when the endpoint allows the user's role and 403 `ROLE_NOT_ALLOWED` otherwise, per this table:
+- **WHEN** each calls every non-public endpoint with a valid request
+- **THEN** each call the endpoint allows for the user's role passes the role check: it answers 200 or 201, or the record-level answer its own spec defines (such as 403 for a case outside the role's view)
+- **AND** every other call returns 403 `ROLE_NOT_ALLOWED`, per this table:
 
 | Endpoint | Public | Console | Roles allowed |
 |---|---|---|---|
@@ -72,6 +73,11 @@ The system SHALL let a user call an endpoint only when the user's role is one th
 | `GET /api/health` | yes | — | — |
 | `GET /api/backoffice/home` | no | staff console | loan officer, approver, loan operations, loan operations supervisor |
 | `GET /api/admin/home` | no | admin console | tenant administrator |
+| `GET /api/applications/form-options` | no | staff console | loan officer |
+| `POST /api/applications` | no | staff console | loan officer |
+| `GET /api/applications` | no | staff console | loan officer, approver, loan operations, loan operations supervisor |
+| `GET /api/applications/:id` | no | staff console | loan officer, approver, loan operations, loan operations supervisor |
+| `GET /api/applications/:id/decision-record/replay` | no | staff console | loan officer, approver, loan operations, loan operations supervisor |
 
 ### Requirement: The current role and status are checked on every request
 The system SHALL check, on every request, that the session's user still exists, is still active and still has the role the session was issued for. If any of these no longer holds, the request SHALL be refused with 401 and code `SESSION_INVALID`, even before the session's expiry time.

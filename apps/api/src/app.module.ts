@@ -3,14 +3,18 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import {
+  ApplicationReadModule,
   AuthenticationGuard,
   buildDataSourceOptions,
   ConsolesModule,
   HealthModule,
   StaffAuthModule,
   StaffModule,
+  SubmitApplicationModule,
 } from '@whitebank-lending-mvp/base';
 import { AccessGuard, type Clock, CLOCK, ClockModule, ProblemDetailsFilter } from '@whitebank-lending-mvp/core';
+import { SimulatedServicesModule } from './adapters';
+import { ApplicationsController } from './applications/applications.controller';
 import { ClockThrottlerStorage } from './auth/clock-throttler.storage';
 import { SignInController } from './auth/sign-in.controller';
 import { SignInThrottlerGuard } from './auth/sign-in-throttler.guard';
@@ -22,6 +26,10 @@ import { HealthController } from './health/health.controller';
 @Module({})
 export class AppModule {
   static forRoot(config: AppConfig): DynamicModule {
+    const servicePorts = SimulatedServicesModule.forRoot({
+      credit_bureau: config.simulatedServices.creditBureauMode,
+      kyc_aml: config.simulatedServices.kycAmlMode,
+    });
     return {
       module: AppModule,
       imports: [
@@ -39,8 +47,11 @@ export class AppModule {
         StaffAuthModule.register(config.auth),
         ConsolesModule,
         HealthModule,
+        servicePorts,
+        SubmitApplicationModule.register({ serviceTimeoutMs: config.simulatedServices.timeoutMs, servicePorts }),
+        ApplicationReadModule,
       ],
-      controllers: [HealthController, SignInController, BackofficeHomeController, AdminHomeController],
+      controllers: [HealthController, SignInController, BackofficeHomeController, AdminHomeController, ApplicationsController],
       providers: [
         SignInThrottlerGuard,
         { provide: APP_GUARD, useExisting: AuthenticationGuard },

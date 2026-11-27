@@ -2,6 +2,7 @@ import { Role } from '@whitebank-lending-mvp/core';
 import { EmploymentType } from '../applicants/employment-type';
 import { RiskGrade } from '../products/risk-grade';
 import type { RuleSetDefinition } from '../rule-sets/rule-set-definition';
+import type { ScorecardDefinition } from '../scorecards/scorecard-definition';
 import { SEED_IDS } from './seed-ids';
 
 /*
@@ -160,4 +161,31 @@ export const SEED_RULE_SET_V1 = {
   loanProductId: SEED_IDS.personalLoanV1,
   version: 'v1',
   definition: SEED_RULE_SET_V1_DEFINITION,
+} as const;
+
+/**
+ * Our own points (assumption A-25): the prototype's characteristics and file
+ * and DTI values, with the base (552) and the per-year points (10) tuned so
+ * Maria Santos scores 742 and Joel Reyes 612 (design D4).
+ */
+export const SEED_SCORECARD_V1_DEFINITION: ScorecardDefinition = {
+  basePoints: 552,
+  creditHistory: { pointsPerYear: 10, maxYears: 8 },
+  fileDepth: { full: 45, thin: 5, none: -10 },
+  debtToIncome: [
+    { below: '0.25', points: 45 },
+    { below: '0.35', points: 25 },
+    { below: '0.45', points: 0 },
+    { below: null, points: -35 },
+  ],
+  employment: { employed: 30, self_employed: 0 },
+  recentMissedPayment: { yes: -40, no: 0 },
+  recommendedAmount: { incomeMultiple: '4', roundDownTo: '10000.00' },
+};
+
+export const SEED_SCORECARD_V1 = {
+  id: SEED_IDS.scorecardV1,
+  loanProductId: SEED_IDS.personalLoanV1,
+  version: 'v1',
+  definition: SEED_SCORECARD_V1_DEFINITION,
 } as const;

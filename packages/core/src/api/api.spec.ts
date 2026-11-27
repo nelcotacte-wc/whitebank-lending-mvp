@@ -22,6 +22,16 @@ describe('problem codes', () => {
     expect(PROBLEMS.DEPENDENCY_UNAVAILABLE.status).toBe(503);
     expect(problemType('ROLE_NOT_ALLOWED')).toBe('/problems/role-not-allowed');
   });
+
+  it.each([
+    ['DUPLICATE_OPEN_APPLICATION', '/problems/duplicate-open-application'],
+    ['IDEMPOTENCY_KEY_REUSED', '/problems/idempotency-key-reused'],
+    ['INVALID_STATUS_TRANSITION', '/problems/invalid-status-transition'],
+    ['CONCURRENT_UPDATE', '/problems/concurrent-update'],
+  ] as const)('%s is a 409 with its own type', (code, type) => {
+    expect(PROBLEMS[code].status).toBe(409);
+    expect(problemType(code)).toBe(type);
+  });
 });
 
 describe('roles and consoles', () => {

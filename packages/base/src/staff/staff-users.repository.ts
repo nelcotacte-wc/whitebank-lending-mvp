@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { StaffUser } from './staff-user.entity';
 
 @Injectable()
@@ -18,5 +18,17 @@ export class StaffUsersRepository {
 
   findByIdInTenant(id: string, tenantId: string): Promise<StaffUser | null> {
     return this.users.findOneBy({ id, tenantId });
+  }
+
+  /** Display names by user id, for history and consent rows. Never selects the password hash. */
+  async displayNamesByIds(tenantId: string, ids: readonly string[]): Promise<Map<string, string>> {
+    if (ids.length === 0) {
+      return new Map();
+    }
+    const users = await this.users.find({
+      select: { id: true, displayName: true },
+      where: { tenantId, id: In([...new Set(ids)]) },
+    });
+    return new Map(users.map((user) => [user.id, user.displayName]));
   }
 }

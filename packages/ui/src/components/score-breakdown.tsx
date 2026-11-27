@@ -1,0 +1,53 @@
+import { NOT_SCORED_LABEL, type ScoreBreakdownView } from '@whitebank-lending-mvp/core/api';
+import { cn } from '../lib/cn';
+
+export interface ScoreBreakdownProps {
+  /** Null when the decision was not scored. */
+  readonly breakdown: ScoreBreakdownView | null;
+  readonly className?: string;
+}
+
+function signed(points: number): string {
+  return points > 0 ? `+${points}` : String(points);
+}
+
+/** Points for each scorecard characteristic and the total. */
+export function ScoreBreakdown({ breakdown, className }: ScoreBreakdownProps) {
+  if (breakdown === null) {
+    return <p className={cn('text-sm text-muted-foreground', className)}>{NOT_SCORED_LABEL}</p>;
+  }
+  return (
+    <table className={cn('w-full table-fixed border-collapse text-sm', className)}>
+      <caption className="sr-only">Score breakdown</caption>
+      <thead>
+        <tr className="border-b border-border text-left">
+          <th scope="col" className="py-2 pr-2 font-medium">
+            Characteristic
+          </th>
+          <th scope="col" className="w-20 py-2 text-right font-medium">
+            Points
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {breakdown.lines.map((line) => (
+          <tr key={line.key} className="border-b border-border">
+            <td className="break-words py-2 pr-2">
+              {line.label}
+              {line.detail ? <span className="block text-muted-foreground">{line.detail}</span> : null}
+            </td>
+            <td className="py-2 text-right tabular-nums">{signed(line.points)}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row" className="py-2 pr-2 text-left font-semibold">
+            Total score
+          </th>
+          <td className="py-2 text-right font-semibold tabular-nums">{breakdown.total}</td>
+        </tr>
+      </tfoot>
+    </table>
+  );
+}
