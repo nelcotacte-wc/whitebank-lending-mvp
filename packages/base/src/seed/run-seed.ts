@@ -5,6 +5,7 @@ import { Applicant } from '../applicants/applicant.entity';
 import { LoanProductGradeRate } from '../products/loan-product-grade-rate.entity';
 import { LoanProduct } from '../products/loan-product.entity';
 import { RuleSet } from '../rule-sets/rule-set.entity';
+import { Scorecard } from '../scorecards/scorecard.entity';
 import { ApprovalAuthority } from '../staff/approval-authority.entity';
 import { StaffUser } from '../staff/staff-user.entity';
 import { hashPassword } from '../staff-auth/password-hasher';
@@ -15,6 +16,7 @@ import {
   SEED_PERSONAL_LOAN_V1,
   SEED_PERSONAL_LOAN_V1_RATES,
   SEED_RULE_SET_V1,
+  SEED_SCORECARD_V1,
   SEED_STAFF,
   SEED_TENANT,
 } from './seed-data';
@@ -89,6 +91,7 @@ export async function runSeed(dataSource: DataSource, options: SeedOptions): Pro
       })),
     );
     await insertIfAbsent(manager, RuleSet, [{ ...SEED_RULE_SET_V1, tenantId }]);
+    await insertIfAbsent(manager, Scorecard, [{ ...SEED_SCORECARD_V1, tenantId }]);
   });
 }
 
