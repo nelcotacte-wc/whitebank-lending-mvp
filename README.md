@@ -85,6 +85,81 @@ To move Postgres off port 5433, create a `.env` file with
 host). The API and consoles use fixed host ports 3000, 3001 and 3002; to change
 one, edit the `ports:` entry in `compose.yaml`.
 
+## Simulated services and fault modes
+
+The credit bureau and the KYC/AML screening are simulations that run inside the
+API. Each gives the same fixed result for each seeded applicant every time, and
+neither ever contacts a real provider or a real watchlist. Their results are
+labelled "Simulated" in the API, in the decision record and in the console.
+
+Each service has its own fault mode, set with an environment variable:
+
+| Variable | Values | Default |
+|---|---|---|
+| `SIM_CREDIT_BUREAU_MODE` | `normal`, `outage`, `timeout` | `normal` |
+| `SIM_KYC_AML_MODE` | `normal`, `outage`, `timeout` | `normal` |
+| `SIM_SERVICE_TIMEOUT_MS` | whole milliseconds, 100 to 10000 | `3000` |
+
+- `normal`: the service answers with its fixed result.
+- `outage`: every call to the service fails at once as unavailable.
+- `timeout`: the service gives no answer, and the call is treated as unavailable
+  once `SIM_SERVICE_TIMEOUT_MS` has passed.
+
+An unavailable service never approves an application and never invents a score.
+The case is referred to a person, unless the data that is available is already
+enough to decline it. The decision record shows which service was unavailable and
+why (outage or timeout).
+
+The API refuses to start if a mode is not one of the three values or the timeout
+is outside 100 to 10000. The error names the variable and never prints its value.
+
+To start the stack with the credit bureau down:
+
+```bash
+SIM_CREDIT_BUREAU_MODE=outage docker compose up
+```
+
+Or put the variable in `.env` (values there win over `.env.example`). The modes
+are fixed when the API starts, so change them and restart the API. The admin
+console control to switch a mode without a restart arrives with AIM-9.
+
+## Applications and automated decisions
+
+A loan officer captures a personal loan application for a seeded applicant, and the
+API decides it in the same request: knockouts, then a scorecard on the simulated
+bureau data, then the score bands and referral triggers. Each case keeps its history
+and an immutable decision record that can be replayed to the same outcome. Staff
+sign in on the staff console (3001) and reach the case list from the landing page.
+
+| Endpoint | Who may call it |
+|---|---|
+| `GET /api/applications/form-options` | loan officer |
+| `POST /api/applications` (needs an `Idempotency-Key` header; 201, or 200 with `Idempotent-Replayed: true` for a repeat) | loan officer |
+| `GET /api/applications` (the cases in the caller's role view, newest first, at most 200) | loan officer, approver, loan operations, loan operations supervisor |
+| `GET /api/applications/:id` (the case, its decision and its history, newest first) | loan officer, approver, loan operations, loan operations supervisor |
+| `GET /api/applications/:id/decision-record/replay` (recomputes the decision from its stored inputs and versions) | loan officer, approver, loan operations, loan operations supervisor |
+
+A case outside the caller's role view answers 403 `ROLE_NOT_ALLOWED`; an unknown id
+answers 404. In this release the loan officer sees every case, the approver sees
+RECOMMENDED, APPROVED and DECLINED, and loan operations and its supervisor see
+OFFER_ACCEPTED, BOOKING_PENDING_CHECK, BOOKING_FAILED, BOOKED and DISBURSED.
+
+The seeded applicants decide as follows when the simulated services work normally
+(personal loan v1, rule set v1, scorecard v1):
+
+| Applicant | Amount / tenor | Declared / verified income | Outcome | Score | Grade | Reason codes |
+|---|---|---|---|---|---|---|
+| Maria Santos | 150000.00 / 24 | 85000.00 / 85000.00 | AUTO_APPROVED | 742 | A | none |
+| Joel Reyes | 200000.00 / 24 | 40000.00 / 40000.00 | REFERRED | 612 | C | REF_THIN_FILE, REF_SCORE_BAND |
+| Ramon Cruz | 100000.00 / 12 | 70000.00 / 70000.00 | AUTO_DECLINED | not scored | none | KO_SANCTIONS |
+| Liza Navarro | 180000.00 / 24 | 60000.00 / 50000.00 | REFERRED | 732 | B | REF_INCOME_MISMATCH |
+| Nico Villareal | 150000.00 / 24 | 50000.00 / 50000.00 | REFERRED | 707 | B | REF_DTI |
+| Rafael Gomez | 500000.00 / 36 | 120000.00 / 120000.00 | REFERRED | 722 | B | REF_ABOVE_AUTO_LIMIT |
+
+What is simulated: the credit bureau and KYC/AML results (each labelled "Simulated"
+in the API, the decision record and the case page), and every applicant. The
+scorecard points are this project's own (assumption A-25), not a real lender's.
+
 ## Develop on your host
 
 Start only the database, then run the apps from your machine:
@@ -138,12 +213,14 @@ before running it again.
 ## What is simulated or not built yet
 
 - All data is synthetic: staff, applicants, the personal loan product and rule set v1.
-- Not built yet: applications, the decision engine, approvals, offers and
+- Built: application capture, the automated decision, the case list and case page,
+  and the replay check. Not built yet: referral review, approvals, offers and
   e-signature, booking and disbursement. Each console's landing page lists what is
   planned and which backlog item delivers it.
-- The external services (credit bureau, KYC/AML, core banking, e-signature,
-  disbursement) do not exist yet. When they arrive they will be simulations behind
-  interfaces in `packages/contracts`, labelled as simulated. No real provider is called.
+- The credit bureau and KYC/AML screening are simulations behind interfaces in
+  `packages/contracts`, labelled as simulated. Core banking, e-signature and
+  disbursement do not exist yet; when they arrive they will be simulations too.
+  No real provider is called.
 - The customer site is a placeholder page. It has no sign-in and no application form.
 - Sign-in is for local testing only: no SSO and no MFA.
 
