@@ -4,6 +4,8 @@ Acceptance lives in each item's OpenSpec change as GIVEN/WHEN/THEN Scenarios, wr
 
 Sources: `docs/product/mvp-definition.md` (scope; "capability n" and "standard n" mean its §1 lists), `prd-analysis.md`, `prototype-analysis.md`, `brief.md`. PRD ids use the PRD's own `LND-` form. Users are seeded staff only; applicants are seeded synthetic data. Web only. The Must order splits the five slices in mvp-definition §8 into ten thinner items (see `decisions.md`, 2026-11-27), so the keys here replace the §8 keys.
 
+**Slices** (one OpenSpec change and one PR each; commits keep one ticket key each, see `decisions.md`): AIM-1 · AIM-2 + AIM-3 · AIM-4 + AIM-5 + AIM-6 · AIM-7 + AIM-8 · AIM-9 · AIM-10. Each item's "Change:" names its slice's change once proposed.
+
 ## Definition of done (every item)
 An item is done only when all of these hold, on top of its own Scenarios:
 - Every Scenario has tests in the same change: successful behavior, invalid input and unauthorized actions (standard 7). No test is skipped or weakened.
@@ -28,12 +30,12 @@ An item is done only when all of these hold, on top of its own Scenarios:
 ## Must
 
 ## AIM-1 Walking skeleton: seeded staff sign in to a console that runs with one command
-- Status: in-progress
+- Status: done
 - Priority: Must
 - Story: As a seeded staff user (loan officer, approver, loan operations, loan operations supervisor, tenant administrator), I want to sign in and land on a console that knows my role, so that every later feature starts from a running app with role checks on the server.
 - Proves: capability 1 (test sign-in for at least the three required roles, backend-enforced roles, a user cannot open or call anything outside their role); the whole stack (database, API, web apps, seed) runs locally from a clean clone with one Docker Compose command on the reference stack, since no dev environment is provided (A-21); synthetic seed data (staff, applicants, product, rule set v1). Sign-in: ADR-002.
 - PRD: LND-PLT-001, LND-NFR-007
-- Change: openspec/changes/aim-1-walking-skeleton
+- Change: openspec/changes/archive/2026-11-27-aim-1-walking-skeleton (merged in PR #1)
 
 ## AIM-2 Loan officer creates and submits an application
 - Status: backlog

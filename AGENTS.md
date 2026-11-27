@@ -51,7 +51,7 @@ The product-analyst agent updates BACKLOG.md when scope changes.
 
 ## Commits and PRs
 - Commits: Conventional Commits with a scope and the ticket key, e.g. `feat(booking): [AIM-4] block a second booking for the same application`
-- PR title: `[AIM-n] <what the slice delivers, sentence case>`, e.g. `[AIM-4] Book an approved loan into core`
+- PR title: `[AIM-n] <what the slice delivers, sentence case>`, e.g. `[AIM-4] Book an approved loan into core`. A slice with several tickets lists each key: `[AIM-2][AIM-3] Capture an application and decide it automatically`. One OpenSpec change and one PR per slice; the slices are listed in BACKLOG.md.
 - One logical change per commit, one commit per layer.
 - Branches: `main` is the only long-lived branch. Each item gets a short-lived `<type>/AIM-<n>-<slug>` branch (e.g. `feat/AIM-1-walking-skeleton`) merged into main by PR.
 - Agents never stage, commit, push, approve or merge. A human does.
