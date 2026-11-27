@@ -1,0 +1,30 @@
+# Keeps the build context small and keeps secrets out of images.
+node_modules
+**/node_modules
+.pnpm-store
+
+# build output
+**/dist
+**/.next
+**/out
+**/*.tsbuildinfo
+**/next-env.d.ts
+.turbo
+**/.turbo
+coverage
+**/coverage
+
+# env files: the example is read by Compose, never baked into an image
+.env
+.env.*
+
+# not needed to build
+.git
+.github
+.claude
+.vscode
+.idea
+.DS_Store
+openspec
+docs
+*.log
