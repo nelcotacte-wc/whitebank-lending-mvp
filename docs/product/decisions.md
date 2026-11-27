@@ -2,7 +2,18 @@
 
 One entry per product or technical decision. Newest first. Binding technical decisions with numbered rules are ADRs in `docs/adr/`.
 
-The five entries from "Deploy to dev by pushing a version tag" downwards were made before the challenge materials were released; their detail notes (`engineering-setup.md`) stayed in the planning folder and are not in this repository. They stand unless the dev environment's deploy method or the mechanics say otherwise, and none of them is set up yet.
+The five entries from "Deploy to dev by pushing a version tag" downwards were made before the challenge materials were released; their detail notes (`engineering-setup.md`) stayed in the planning folder and are not in this repository. They stand unless the dev environment's deploy method or the mechanics say otherwise. The deploy and CI entries are superseded below; the Claude PR review and test-result snapshot entries are not set up.
+
+## 2026-11-28 Group backlog items into slices: one OpenSpec change and one PR per slice
+- Options considered: one OpenSpec change and PR per ticket; one per slice of related tickets.
+- Chosen because: the mechanics make the participant guide's step-by-step workflow a recommendation, not a requirement, and the per-ticket loop (propose, verify, apply, review, archive, PR) costs time in a three-day build. Reviews, tests, the AI log entry and the ownership check stay per slice, and every commit keeps its own ticket key. Product owner decision.
+- Slices: AIM-1 | AIM-2 + AIM-3 | AIM-4 + AIM-5 + AIM-6 | AIM-7 + AIM-8 | AIM-9 | AIM-10.
+- Trade-off accepted: bigger PRs and bigger ownership checks per slice.
+
+## 2026-11-28 CI with GitHub Actions on PRs and merges to main (supersedes "CI on GitHub-hosted runners, tiered")
+- Options considered: no CI, relying on local runs; the tiered fast/integration/e2e plan from before the materials; one verify job plus a secrets job.
+- Chosen because: the Port Kit's reference stack names GitHub Actions with "CI runs only the jobs a diff touches", and a check on every PR shows the tests are repeatable. One `verify` job runs lint, typecheck, test and build (changed packages on PRs, everything on merges) against a Postgres service container; a `secrets` job runs gitleaks. Settings come from `.env.example`, so no repository secrets are needed.
+- Trade-off accepted: the free plan doesn't enforce rulesets, so a red check warns but doesn't block a merge. CI caught one problem the local run missed in AIM-1: an API e2e hook timeout from bcrypt seeding on slower runners.
 
 ## 2026-11-27 Staff sign-in: API-issued JWT in an httpOnly console cookie (ADR-002)
 - Options considered: an opaque session stored by the API; a JWT the browser holds and sends itself; a JWT the console's server keeps in an httpOnly cookie and forwards as a bearer header; Auth.js in the Next.js apps.
@@ -49,7 +60,7 @@ The five entries from "Deploy to dev by pushing a version tag" downwards were ma
 - Chosen because: the challenge only has a dev environment; tags make each deploy deliberate, map releases to slices, give a one-step rollback and mark the submitted version.
 - Trade-off accepted: one extra step per deploy. If the participant guide prescribes another deploy method, it wins. Details: `docs/delivery/engineering-setup.md` §6.
 
-## 2026-11-27 CI on GitHub-hosted runners, tiered to stay within 2,000 minutes
+## 2026-11-27 CI on GitHub-hosted runners, tiered to stay within 2,000 minutes (superseded: see "CI with GitHub Actions on PRs and merges to main")
 - Options considered: my Mac as a self-hosted runner; GitHub-hosted runners.
 - Chosen because: clean, isolated, always-on runs prove repeatable tests; expected usage is about 490 of 2,000 minutes with timeouts, cancel-on-new-push and tiered jobs.
 - Trade-off accepted: minute budget to watch. Self-hosted only if the dev environment can't be reached from GitHub. Details: `docs/delivery/engineering-setup.md` §3, §5.
