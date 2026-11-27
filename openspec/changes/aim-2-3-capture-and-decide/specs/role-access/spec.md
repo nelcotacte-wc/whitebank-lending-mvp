@@ -1,0 +1,39 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Roles are checked on the server for every endpoint
+The system SHALL let a user call an endpoint only when the user's role is one the endpoint allows and the session was issued for the console that endpoint serves. Otherwise it SHALL answer 403 with code `ROLE_NOT_ALLOWED`, return no data from the endpoint, and change nothing.
+
+#### Scenario: Each staff role reaches the staff console's landing data
+- **GIVEN** staff console sessions for a loan officer, an approver, loan operations and a loan operations supervisor
+- **WHEN** each requests the staff console's landing data
+- **THEN** each gets 200 with their own name and role
+
+#### Scenario: Staff role is refused the admin console's data
+- **GIVEN** Paolo Tan has a staff console session
+- **WHEN** he requests the admin console's landing data
+- **THEN** the response is 403 with code `ROLE_NOT_ALLOWED` and contains no admin data
+
+#### Scenario: Tenant administrator is refused the staff console's data
+- **GIVEN** Leo Santiago has an admin console session
+- **WHEN** he requests the staff console's landing data
+- **THEN** the response is 403 with code `ROLE_NOT_ALLOWED`
+
+#### Scenario: Every role against every endpoint
+- **GIVEN** a session for each seeded user on the console their role uses
+- **WHEN** each calls every non-public endpoint with a valid request
+- **THEN** each call the endpoint allows for the user's role passes the role check: it answers 200 or 201, or the record-level answer its own spec defines (such as 403 for a case outside the role's view)
+- **AND** every other call returns 403 `ROLE_NOT_ALLOWED`, per this table:
+
+| Endpoint | Public | Console | Roles allowed |
+|---|---|---|---|
+| `POST /api/auth/sign-in` | yes | — | — |
+| `GET /api/health` | yes | — | — |
+| `GET /api/backoffice/home` | no | staff console | loan officer, approver, loan operations, loan operations supervisor |
+| `GET /api/admin/home` | no | admin console | tenant administrator |
+| `GET /api/applications/form-options` | no | staff console | loan officer |
+| `POST /api/applications` | no | staff console | loan officer |
+| `GET /api/applications` | no | staff console | loan officer, approver, loan operations, loan operations supervisor |
+| `GET /api/applications/:id` | no | staff console | loan officer, approver, loan operations, loan operations supervisor |
+| `GET /api/applications/:id/decision-record/replay` | no | staff console | loan officer, approver, loan operations, loan operations supervisor |
