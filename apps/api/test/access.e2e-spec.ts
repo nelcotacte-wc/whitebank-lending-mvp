@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { SEED_IDS } from '@whitebank-lending-mvp/base';
-import { Role } from '@whitebank-lending-mvp/core';
+import { ConsentType, Role } from '@whitebank-lending-mvp/core';
 import { DataSource } from 'typeorm';
 import { expectProblem } from './support/problem';
 import {
@@ -295,6 +296,32 @@ describe('role-access: roles are checked on the server for every endpoint', () =
     expect(response.body.upcoming.length).toBeGreaterThan(0);
   });
 
+  it('the loan officer gets "Case list" and "New application" as available links, and "Case list" is no longer upcoming', async () => {
+    const response = await get(BACKOFFICE_HOME, await sessionFor(STAFF.paolo));
+
+    expect(response.body.available).toEqual([
+      { key: 'case-list', label: 'Case list', href: '/cases' },
+      { key: 'new-application', label: 'New application', href: '/applications/new' },
+    ]);
+    const upcoming = response.body.upcoming as { key: string }[];
+    expect(upcoming.map((feature) => feature.key)).not.toContain('case-list');
+  });
+
+  it.each([STAFF.rina, STAFF.ben, STAFF.marco, STAFF.ella])(
+    'the other staff roles get only "Case list" as an available link: $name',
+    async (user) => {
+      const response = await get(BACKOFFICE_HOME, await sessionFor(user));
+
+      expect(response.body.available).toEqual([{ key: 'case-list', label: 'Case list', href: '/cases' }]);
+    },
+  );
+
+  it('the tenant administrator gets no available links', async () => {
+    const response = await get(ADMIN_HOME, await sessionFor(STAFF.leo));
+
+    expect(response.body.available).toEqual([]);
+  });
+
   it('Tenant administrator reaches the admin console\'s landing data with their own name and role', async () => {
     const response = await get(ADMIN_HOME, await sessionFor(STAFF.leo));
 
@@ -352,6 +379,156 @@ describe('role-access: roles are checked on the server for every endpoint', () =
 
     it('covers all six seeded users against both non-public endpoints', () => {
       expect(cases).toHaveLength(12);
+    });
+  });
+
+  describe('Every role against the application endpoints', () => {
+    const ENDPOINT_REFUSAL = /cannot use this/;
+    const RECORD_REFUSAL = /can't open this case at its current stage/;
+    const ALL_STAFF = [STAFF.paolo, STAFF.rina, STAFF.ben, STAFF.marco, STAFF.ella];
+    const CONSENTS = [ConsentType.CreditBureauCheck, ConsentType.DataProcessing, ConsentType.TermsAndConditions];
+
+    /** A new application for Maria Santos (seed applicant), valid for the loan officer. */
+    const mariaBody = (): object => ({
+      applicantId: SEED_IDS.applicants.mariaSantos,
+      amount: '150000.00',
+      tenorMonths: 24,
+      declaredMonthlyIncome: '85000.00',
+      verifiedMonthlyIncome: '85000.00',
+      consents: CONSENTS,
+    });
+
+    let caseId: string;
+
+    beforeAll(async () => {
+      // Joel Reyes' application is REFERRED: only the loan officer's view holds it.
+      const paolo = await sessionFor(STAFF.paolo);
+      const created = await testApp
+        .http()
+        .post('/api/applications')
+        .set(bearer(paolo))
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          applicantId: SEED_IDS.applicants.joelReyes,
+          amount: '200000.00',
+          tenorMonths: 24,
+          declaredMonthlyIncome: '40000.00',
+          verifiedMonthlyIncome: '40000.00',
+          consents: CONSENTS,
+        });
+      if (created.status !== 201 || created.body.status !== 'REFERRED') {
+        throw new Error(`Set-up case was not created as REFERRED: ${created.status} ${JSON.stringify(created.body).slice(0, 200)}`);
+      }
+      caseId = created.body.id as string;
+    });
+
+    function call(endpoint: string, token: string) {
+      switch (endpoint) {
+        case 'GET /api/applications/form-options':
+          return get('/api/applications/form-options', token);
+        case 'POST /api/applications':
+          return testApp.http().post('/api/applications').set(bearer(token)).set('Idempotency-Key', randomUUID()).send(mariaBody());
+        case 'GET /api/applications':
+          return get('/api/applications', token);
+        case 'GET /api/applications/:id':
+          return get(`/api/applications/${caseId}`, token);
+        case 'GET /api/applications/:id/decision-record/replay':
+          return get(`/api/applications/${caseId}/decision-record/replay`, token);
+        default:
+          throw new Error(`Unknown endpoint ${endpoint}`);
+      }
+    }
+
+    const LOAN_OFFICER_ONLY = ['loan_officer'];
+    const ANY_STAFF = ['loan_officer', 'approver', 'loan_operations', 'loan_operations_supervisor'];
+    /** `answers` is the record-level answer for an allowed role that is not the loan officer, where the case is outside its view. */
+    const APPLICATION_TABLE = [
+      { endpoint: 'GET /api/applications/form-options', allowed: LOAN_OFFICER_ONLY, status: 200, outsideView: false },
+      { endpoint: 'POST /api/applications', allowed: LOAN_OFFICER_ONLY, status: 201, outsideView: false },
+      { endpoint: 'GET /api/applications', allowed: ANY_STAFF, status: 200, outsideView: false },
+      { endpoint: 'GET /api/applications/:id', allowed: ANY_STAFF, status: 200, outsideView: true },
+      { endpoint: 'GET /api/applications/:id/decision-record/replay', allowed: ANY_STAFF, status: 200, outsideView: true },
+    ] as const;
+
+    const applicationCases = APPLICATION_TABLE.flatMap((row) =>
+      [...ALL_STAFF, STAFF.leo].map((user) => {
+        const roleAllowed = (row.allowed as readonly string[]).includes(user.role);
+        const refusedByRecord = roleAllowed && row.outsideView && user.role !== 'loan_officer';
+        return {
+          endpoint: row.endpoint,
+          user,
+          expected: !roleAllowed || refusedByRecord ? 403 : row.status,
+          refusal: !roleAllowed ? ('endpoint' as const) : refusedByRecord ? ('record' as const) : null,
+        };
+      }),
+    );
+
+    it.each(applicationCases)(
+      '$user.name ($user.role) calling $endpoint gets $expected',
+      async ({ endpoint, user, expected, refusal }) => {
+        const response = await call(endpoint, await sessionFor(user));
+
+        if (refusal === null) {
+          expect(response.status).toBe(expected);
+          return;
+        }
+        const body = expectProblem(response, 403, 'ROLE_NOT_ALLOWED');
+        expect(body.detail).toMatch(refusal === 'endpoint' ? ENDPOINT_REFUSAL : RECORD_REFUSAL);
+        expect(JSON.stringify(response.body)).not.toMatch(/Joel Reyes|SYN-0002|"score"|"reasons"/);
+      },
+    );
+
+    it('covers five endpoints against the five staff users and the tenant administrator', () => {
+      expect(applicationCases).toHaveLength(30);
+    });
+
+    it.each(ANY_STAFF.map((role) => ALL_STAFF.find((user) => user.role === role)!))(
+      'the list call passes the role check and answers 200 with an array: $name',
+      async (user) => {
+        const response = await get('/api/applications', await sessionFor(user));
+
+        expect(response.status).toBe(200);
+        expect(Array.isArray(response.body)).toBe(true);
+      },
+    );
+
+    it('the list holds the REFERRED case for the loan officer and nothing for the other staff roles', async () => {
+      const officer = (await get('/api/applications', await sessionFor(STAFF.paolo))).body as { id: string }[];
+      const approver = (await get('/api/applications', await sessionFor(STAFF.rina))).body as { id: string }[];
+
+      expect(officer.map((row) => row.id)).toContain(caseId);
+      expect(approver.map((row) => row.id)).not.toContain(caseId);
+    });
+
+    it.each([
+      ['form-options', () => '/api/applications/form-options'],
+      ['the list', () => '/api/applications'],
+      ['a case', () => `/api/applications/${caseId}`],
+      ['the replay', () => `/api/applications/${caseId}/decision-record/replay`],
+    ])('the tenant administrator is refused %s by the endpoint, not by the record', async (_label, path) => {
+      const response = await get(path(), await sessionFor(STAFF.leo));
+
+      const body = expectProblem(response, 403, 'ROLE_NOT_ALLOWED');
+      expect(body.detail).toMatch(ENDPOINT_REFUSAL);
+    });
+
+    it('an approver refused by POST creates no case: the loan officer\'s list is unchanged', async () => {
+      const paolo = await sessionFor(STAFF.paolo);
+      const before = (await get('/api/applications', paolo)).body as unknown[];
+
+      const refused = await call('POST /api/applications', await sessionFor(STAFF.rina));
+      const after = (await get('/api/applications', paolo)).body as unknown[];
+
+      expectProblem(refused, 403, 'ROLE_NOT_ALLOWED');
+      expect(after).toHaveLength(before.length);
+    });
+
+    it.each(APPLICATION_TABLE.map((row) => row.endpoint))('no session is 401 on %s', async (endpoint) => {
+      const [method, path] = endpoint.split(' ') as ['GET' | 'POST', string];
+      const url = path.replace(':id', caseId);
+      const response = method === 'POST' ? await testApp.http().post(url).send(mariaBody()) : await get(url);
+
+      expectProblem(response, 401, 'AUTHENTICATION_REQUIRED');
     });
   });
 
