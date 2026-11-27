@@ -28,6 +28,7 @@
     "@nestjs/core": "^11",
     "@nestjs/jwt": "^11",
     "@nestjs/typeorm": "^11",
+    "@whitebank-lending-mvp/contracts": "workspace:*",
     "@whitebank-lending-mvp/core": "workspace:*",
     "bcryptjs": "^3.0.3",
     "class-validator": "^0.15.1",
