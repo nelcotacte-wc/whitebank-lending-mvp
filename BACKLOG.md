@@ -112,9 +112,9 @@ An item is done only when all of these hold, on top of its own Scenarios:
 ## Deliverables (Must)
 
 ## AIM-21 Product and technical design notes
-- Status: backlog
+- Status: in-progress
 - Priority: Must
-- Story: As the product engineer, I want 4–6 pages of design notes written from the frozen code, so that the panel understands the scope, design and trade-offs without a long report.
+- Story: As the product engineer, I want the solution architecture written first in `docs/architecture/` and then 4–6 pages of design notes finalised from the frozen code, so that every slice builds against one agreed design and the panel understands the scope, design and trade-offs without a long report.
 - Proves: deliverable 2's seven sections (problem and scope with success criteria, assumptions and deferrals; one referred journey across roles with testable acceptance criteria; system diagram with UI, backend, data store, decision logic and simulated bureau and core; lifecycle diagram; security boundaries and where each check is enforced; three technical decisions with alternatives, trade-offs, risks and what would change them; limitations and next steps); interest and rounding documented (standard 2); concurrency limitations documented (standard 5); code, tests and notes agree.
 - PRD: none
 - Change: none (document)
