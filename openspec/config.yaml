@@ -1,0 +1,29 @@
+schema: spec-driven
+
+context: |
+  WhiteBank Lending MVP: a staff web app that takes one personal loan from
+  application through automated decision, referral review, approval and booking
+  into a simulated core banking service, for WhiteBank (a Philippine bank).
+  Stack: Node 22, NestJS 11, TypeScript 5, TypeORM 0.3 on PostgreSQL 15+,
+  class-validator, Swagger, @nestjs/throttler, decimal.js, RFC 9457 errors, Jest;
+  Next.js 16, React 19, Tailwind CSS 4, shadcn/ui, react-hook-form with Zod, Vitest;
+  pnpm 9 workspaces and Turborepo.
+  Agent guide: AGENTS.md. Binding decisions: docs/adr/. Work items: BACKLOG.md (AIM-<n>).
+  Layout: apps/api (NestJS bootstrap, adapters), apps/backoffice (staff console),
+  apps/admin (admin console), apps/web (customer site), packages/core (shared
+  decorators, DTOs, guards, utils), packages/contracts (port interfaces),
+  packages/base (feature modules and migrations), packages/ui (shared React components).
+  Every external service (credit bureau, KYC/AML, core banking, e-signature,
+  disbursement) is simulated behind a port. Money is exact (integer centavos or decimal).
+
+rules:
+  proposal:
+    - Reference the ticket key (AIM-<n>).
+    - Name the modules that change and why.
+  specs:
+    - Every requirement is a "### Requirement:" block with at least one
+      "#### Scenario:" written as GIVEN / WHEN / THEN.
+    - Specs describe observable behavior, never implementation.
+  tasks:
+    - Interfaces and contracts first, then implementation, tests, docs.
+    - Every Scenario has a task that tests it.

@@ -1,0 +1,58 @@
+# WhiteBank Lending MVP - Agent Guide
+
+## Source of truth
+Specs in openspec/specs/** win over code. Read the relevant spec before
+changing behavior. Non-trivial changes need openspec/changes/<id>/
+(proposal, tasks, spec deltas) before any code is written.
+Work items live in BACKLOG.md with keys AIM-<n>. Binding decisions are in docs/adr/.
+
+## Where to edit
+| Change | Location |
+|---|---|
+| API bootstrap, env, module wiring | apps/api/src/ |
+| Adapter for a simulated external service (bureau, KYC/AML, core banking, e-signature, disbursement) | apps/api/src/adapters/<service>/ |
+| Feature module: domain logic, entities, services | packages/base/src/<feature>/ |
+| Database migration | packages/base/src/migrations/ |
+| Shared decorators, DTOs, guards, utils | packages/core/src/ |
+| Port interface for an external system | packages/contracts/src/ |
+| Staff console page: queues, cases, approvals, booking | apps/backoffice/app/ |
+| Admin console page: settings, users, roles, simulated services | apps/admin/app/ |
+| Customer-facing page | apps/web/app/ |
+| Shared React component | packages/ui/src/ |
+
+Packages are named @whitebank-lending-mvp/<name> and depend on each other with "workspace:*".
+Run one app with `pnpm --filter @whitebank-lending-mvp/<app> dev`.
+Run the OpenSpec CLI with `pnpm exec openspec …`, never npx. Keep specs flat: one folder per capability at openspec/specs/<capability>/spec.md.
+
+## Working process
+1. Read the spec and the module's code.
+2. Propose (/opsx:propose). Verify with the proposal-verifier agent.
+3. Implement strictly per tasks.md. No drive-by refactors.
+4. Every Scenario gets a test. Docs change in the same PR.
+5. /spec-review, manual test, /code-review until each is clean.
+6. Write the item's entry in docs/ai-evidence/log.md (task and context, what Claude produced, how it was verified, what was corrected). The human does the ownership check and commits. BACKLOG.md "Definition of done" applies to every item.
+
+## Non-negotiables
+- Business rules, role permissions, maker-checker and authority limits are enforced in the API and the database. The UI only reflects them. Users can view and act only on cases their role allows.
+- The user who prepares an override or a booking can never approve it. Compare user ids on the server, in the same transaction.
+- Money is exact: integer centavos or a decimal type, never floating point. JSON carries amounts as strings or integer centavos. The interest and rounding rule is written in an ADR and tested.
+- Every automated decision stores its inputs, rule set or scorecard version and outcome, so it can be reproduced. Decision records are never updated.
+- Every state change appends a case history entry (who, role, when, from, to, reason) in the same transaction. History is never updated or deleted.
+- Submit, approve, book and disburse are idempotent: an idempotency key plus database uniqueness. Concurrent actions on one case use a row lock or version column; the loser gets a clear conflict error.
+- Every external service is a simulation behind its own interface in packages/contracts, with a way to trigger an outage or timeout. Never call a real provider, free trial or vendor sandbox. Label simulated results in the UI and the decision record.
+- Consequential actions (approve, decline, book, disburse) ask for confirmation first. Approved, referred, declined and pending states read clearly, and errors say what happened and what to do. Screens work at phone and desktop width.
+- Simulated services, assumptions, limitations and incomplete functionality are labelled, never hidden.
+- Synthetic data only. No real names, IDs, account numbers or bank records.
+- Never log secrets, tokens or personal data.
+- Web app only. Claude is the only AI tool used on this project.
+- Tests cover successful behavior, invalid input and unauthorized actions. Never skip, delete or weaken a test to go green.
+
+## Commits and PRs
+- Commits: Conventional Commits with a scope and the ticket key, e.g. `feat(booking): [AIM-4] block a second booking for the same application`
+- PR title: `[AIM-n] <what the slice delivers, sentence case>`, e.g. `[AIM-4] Book an approved loan into core`
+- One logical change per commit, one commit per layer.
+- Agents never stage, commit, push, approve or merge. A human does.
+
+## Output requirements
+State the specs relied on, the change folder, the tasks done,
+and any spec gaps found.
