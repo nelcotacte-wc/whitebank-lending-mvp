@@ -1,0 +1,55 @@
+# Decisions
+
+One entry per product or technical decision. Newest first. Binding technical decisions with numbered rules are ADRs in `docs/adr/`.
+
+The five entries from "Deploy to dev by pushing a version tag" downwards were made before the challenge materials were released; their detail notes (`engineering-setup.md`) stayed in the planning folder and are not in this repository. They stand unless the dev environment's deploy method or the mechanics say otherwise, and none of them is set up yet.
+
+## 2026-11-27 Setup committed directly on main, no setup branch
+- Options considered: a `chore/AIM-0-repo-setup` branch with an init PR; commits straight on `main`.
+- Chosen because: the repository was empty and the setup is tooling and docs only, with no behavior to review against a spec. Product owner decision.
+- Trade-off accepted: no PR review record for AIM-0; the AI evidence log entry and the human ownership check stand in for it. Feature items still go through the kit's PR flow.
+
+## 2026-11-27 OpenSpec stays on the release line that generates the kit's /opsx commands
+- Options considered: the latest OpenSpec major, which generates skills in `.agents/skills/` and no `/opsx:*` commands; the earlier major line, which generates `openspec/` plus `.claude/commands/opsx/` exactly as the Port Kit describes.
+- Chosen because: the kit names no version but describes the `/opsx:*` layout, and the generated skills call the `openspec` CLI installed on the machine, which is on the same line. The version range is in `package.json` and the exact version in `pnpm-lock.yaml`; the working rules (run through `pnpm exec`, flat specs) are in AGENTS.md.
+- Trade-off accepted: newer OpenSpec features are not used. Moving to the newer major is a separate decision: it changes the commands and needs the machine's CLI upgraded at the same time.
+
+## 2026-11-27 Ten thin Must items instead of the five delivery slices (approved by the product owner)
+- Options considered: keep the five slices in mvp-definition §8 as AIM-1…AIM-5; split them into ten items, each one OpenSpec change and one PR.
+- Chosen because: each item is small enough to propose, test and review in one pass and still runs end to end; offer acceptance and e-signature had no slice of its own; disbursement is split from booking so the open net-or-gross question (A-2) doesn't hold up booking.
+- Trade-off accepted: more changes and PRs to manage, and the keys in BACKLOG.md replace the AIM-1…AIM-5 keys in mvp-definition §8 (§8 AIM-2 becomes AIM-2–3, AIM-3 becomes AIM-4–5, AIM-4 becomes AIM-6–8, AIM-5 becomes AIM-9–10).
+
+## 2026-11-27 Disclosure statement stays Should (approved by the product owner)
+- Options considered: Must, as part of offer acceptance; Should, after the Must list.
+- Chosen because: mvp-definition lists it as Should and the mechanics don't require it; acceptance and booking work without it.
+- Trade-off accepted: the PRD's built-in compliance principle and the pre-booking checklist (CMP-002, BKG-001) are only partly shown until AIM-11 lands. It is the first Should.
+
+## 2026-11-27 Deploy to dev by pushing a version tag; no production branch
+- Options considered: feature → main → `prd` branch; feature → main with auto-deploy on merge; feature → main → tag deploys.
+- Chosen because: the challenge only has a dev environment; tags make each deploy deliberate, map releases to slices, give a one-step rollback and mark the submitted version.
+- Trade-off accepted: one extra step per deploy. If the participant guide prescribes another deploy method, it wins. Details: `docs/delivery/engineering-setup.md` §6.
+
+## 2026-11-27 CI on GitHub-hosted runners, tiered to stay within 2,000 minutes
+- Options considered: my Mac as a self-hosted runner; GitHub-hosted runners.
+- Chosen because: clean, isolated, always-on runs prove repeatable tests; expected usage is about 490 of 2,000 minutes with timeouts, cancel-on-new-push and tiered jobs.
+- Trade-off accepted: minute budget to watch. Self-hosted only if the dev environment can't be reached from GitHub. Details: `docs/delivery/engineering-setup.md` §3, §5.
+
+## 2026-11-27 Claude reviews PRs as an advisory reviewer
+- Options considered: no automated review; Claude review as a required gate; Claude review as advice.
+- Chosen because: it adds automation and AI evidence while CI tests stay the gate and I make the call on every comment (human accountability).
+- Trade-off accepted: Claude usage per review, limited by triggering only on open/ready/`@claude`. Details: `docs/delivery/engineering-setup.md` §4.
+
+## 2026-11-27 Test results: CI artifacts while building, a committed snapshot at freeze
+- Options considered: commit every report; CI artifacts only; artifacts plus a snapshot.
+- Chosen because: artifacts expire and need repo access, while the snapshot with a traceability table ties acceptance criteria to tests for the judges.
+- Trade-off accepted: one manual snapshot step at freeze. Details: `docs/delivery/engineering-setup.md` §2.
+
+## 2026-11-27 BACKLOG.md instead of Jira and AIO Tests
+- Options considered: Jira + AIO Tests (likely free at one user); BACKLOG.md in the repo.
+- Chosen because: no extra links for the judges to access, no overhead in a weekend, and no risk from their built-in AI features (Claude is the only permitted AI tool).
+- Trade-off accepted: no board UI. Can revisit if time allows. Details: `docs/delivery/engineering-setup.md` §1.
+
+<!-- ## YYYY-MM-DD <decision>
+- Options considered: ...
+- Chosen because: ...
+- Trade-off accepted: ... -->
