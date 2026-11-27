@@ -1,0 +1,159 @@
+# role-access Specification
+
+## Purpose
+
+Decides on the server what a signed-in staff user may reach: every endpoint needs a valid session unless it is declared public, and each endpoint and console page is open only to the roles it names.
+
+## Requirements
+
+### Requirement: Every endpoint requires a valid session unless declared public
+The system SHALL refuse any request to a non-public endpoint that has no session with 401 and code `AUTHENTICATION_REQUIRED`. It SHALL refuse a session it cannot verify (bad signature, wrong issuer, unknown console) with 401 and code `SESSION_INVALID`. Only sign-in, the health check and, outside production, the API documentation SHALL be public.
+
+#### Scenario: Request without a session
+- **WHEN** a request to the staff console's landing data has no session
+- **THEN** the response is 401 with code `AUTHENTICATION_REQUIRED`
+
+#### Scenario: Tampered session
+- **GIVEN** a session issued to Paolo Tan whose content was changed to the role "approver"
+- **WHEN** it is used to request the staff console's landing data
+- **THEN** the response is 401 with code `SESSION_INVALID`
+
+#### Scenario: Unusable Authorization header
+- **WHEN** a request to the staff console's landing data has an `Authorization` header that is not a bearer token, such as `Basic …`, an empty `Bearer` or a value that is not a token
+- **THEN** the response is 401 with code `SESSION_INVALID`
+- **AND** a request with no `Authorization` header at all still gets `AUTHENTICATION_REQUIRED`
+
+#### Scenario: Session signed with another key
+- **GIVEN** a well-formed session signed with a key the system does not use
+- **WHEN** it is used on any non-public endpoint
+- **THEN** the response is 401 with code `SESSION_INVALID`
+
+#### Scenario: Public endpoints need no session
+- **WHEN** the health check or sign-in is called without a session
+- **THEN** neither answers 401
+
+#### Scenario: API documentation is public only outside production
+- **GIVEN** the API runs outside production
+- **WHEN** the API documentation at `/api/docs` is opened without a session
+- **THEN** it is shown
+- **AND** when the API runs in production, `/api/docs` answers 404 `NOT_FOUND`
+
+#### Scenario: No endpoint is left without an access rule
+- **GIVEN** every endpoint the API exposes
+- **WHEN** the access rules are inspected
+- **THEN** each endpoint is either declared public or names the roles allowed to call it
+
+### Requirement: Roles are checked on the server for every endpoint
+The system SHALL let a user call an endpoint only when the user's role is one the endpoint allows and the session was issued for the console that endpoint serves. Otherwise it SHALL answer 403 with code `ROLE_NOT_ALLOWED`, return no data from the endpoint, and change nothing.
+
+#### Scenario: Each staff role reaches the staff console's landing data
+- **GIVEN** staff console sessions for a loan officer, an approver, loan operations and a loan operations supervisor
+- **WHEN** each requests the staff console's landing data
+- **THEN** each gets 200 with their own name and role
+
+#### Scenario: Staff role is refused the admin console's data
+- **GIVEN** Paolo Tan has a staff console session
+- **WHEN** he requests the admin console's landing data
+- **THEN** the response is 403 with code `ROLE_NOT_ALLOWED` and contains no admin data
+
+#### Scenario: Tenant administrator is refused the staff console's data
+- **GIVEN** Leo Santiago has an admin console session
+- **WHEN** he requests the staff console's landing data
+- **THEN** the response is 403 with code `ROLE_NOT_ALLOWED`
+
+#### Scenario: Every role against every endpoint
+- **GIVEN** a session for each seeded user on the console their role uses
+- **WHEN** each calls every non-public endpoint
+- **THEN** each call returns 200 when the endpoint allows the user's role and 403 `ROLE_NOT_ALLOWED` otherwise, per this table:
+
+| Endpoint | Public | Console | Roles allowed |
+|---|---|---|---|
+| `POST /api/auth/sign-in` | yes | — | — |
+| `GET /api/health` | yes | — | — |
+| `GET /api/backoffice/home` | no | staff console | loan officer, approver, loan operations, loan operations supervisor |
+| `GET /api/admin/home` | no | admin console | tenant administrator |
+
+### Requirement: The current role and status are checked on every request
+The system SHALL check, on every request, that the session's user still exists, is still active and still has the role the session was issued for. If any of these no longer holds, the request SHALL be refused with 401 and code `SESSION_INVALID`, even before the session's expiry time.
+
+#### Scenario: User deactivated during a session
+- **GIVEN** Paolo Tan has a valid staff console session
+- **AND** his account is then deactivated
+- **WHEN** he requests the staff console's landing data with that session
+- **THEN** the response is 401 with code `SESSION_INVALID`
+
+#### Scenario: Role changed during a session
+- **GIVEN** Ben Castro has a valid staff console session as an approver
+- **AND** his role is then changed to loan officer
+- **WHEN** he requests the staff console's landing data with that session
+- **THEN** the response is 401 with code `SESSION_INVALID`
+
+#### Scenario: Console says the session ended
+- **GIVEN** Paolo Tan's staff console session is refused with `SESSION_INVALID`
+- **WHEN** he opens the staff console landing page
+- **THEN** he is taken to the sign-in page with the message "Your session ended. Sign in again."
+
+### Requirement: Each role lands on a console page that shows who is signed in
+After sign-in, the system SHALL show the user the landing page of their console, with the user's display name and role label. Features that arrive in later items SHALL be labelled as not built yet. The page SHALL work at phone width (360 px) and desktop width (1280 px).
+
+#### Scenario: Loan officer lands on the staff console
+- **GIVEN** Paolo Tan signs in to the staff console
+- **WHEN** sign-in succeeds
+- **THEN** he sees the staff console landing page showing "Paolo Tan" and "Loan officer", with a "Sign out" control
+
+#### Scenario: Tenant administrator lands on the admin console
+- **GIVEN** Leo Santiago signs in to the admin console
+- **WHEN** sign-in succeeds
+- **THEN** he sees the admin console landing page showing "Leo Santiago" and "Tenant administrator"
+
+#### Scenario: Not-yet-built features are labelled
+- **WHEN** any signed-in user views their landing page
+- **THEN** each feature planned for a later item appears as "Not built yet", with no working link
+
+#### Scenario: Landing page at phone width
+- **GIVEN** a 360 px wide screen
+- **WHEN** a signed-in user views their landing page
+- **THEN** the name, role and "Sign out" are visible without horizontal scrolling
+
+### Requirement: A user cannot open another role's console pages
+The system SHALL show a console page only when the API allows the signed-in user to read that page's data. A user without a session SHALL be taken to that console's sign-in page. A user whose role may not use the page SHALL see a "not allowed" view that names their role, shows none of the page's data and offers a way back.
+
+#### Scenario: Signed-out user opens a console page
+- **GIVEN** no one is signed in to the staff console in this browser
+- **WHEN** the staff console landing page is opened
+- **THEN** the staff console sign-in page is shown instead
+
+#### Scenario: Loan officer opens the admin console
+- **GIVEN** Paolo Tan is signed in to the staff console only
+- **WHEN** he opens the admin console landing page
+- **THEN** he is shown the admin console sign-in page
+- **AND** signing in there with his credentials is refused with a message pointing him to the staff console
+
+#### Scenario: API unavailable while opening a console page
+- **GIVEN** Paolo Tan is signed in to the staff console
+- **AND** the API cannot be reached or does not answer within 10 seconds
+- **WHEN** he opens the staff console landing page
+- **THEN** he sees "The service is not reachable. Try again shortly.", a "Try again" control, and none of the page's data
+- **AND** he stays signed in: his session cookie is kept and he is not sent to the sign-in page
+
+#### Scenario: Unexpected error on a console page
+- **GIVEN** a signed-in user
+- **AND** the API answers the landing data with 500 `INTERNAL_ERROR` and a request id
+- **WHEN** the landing page is opened
+- **THEN** it shows the API's message, the request id labelled "Request id", a "Try again" control and none of the page's data
+
+#### Scenario: Page whose data the API refuses
+- **GIVEN** a signed-in user whose role the API refuses for a page's data
+- **WHEN** that page is opened
+- **THEN** a "not allowed" view names the user's role and shows none of the page's data
+
+### Requirement: Responses carry hardening headers
+Console pages SHALL refuse to be shown inside a frame on any site, and neither the consoles nor the API SHALL name their server software in a response header.
+
+#### Scenario: Console pages cannot be framed
+- **WHEN** any console page, including the sign-in page, is requested
+- **THEN** the response carries `Content-Security-Policy` with `frame-ancestors 'none'` and `X-Frame-Options: DENY`
+
+#### Scenario: Responses do not name the server software
+- **WHEN** any API endpoint or console page is requested
+- **THEN** the response has no `X-Powered-By` header
