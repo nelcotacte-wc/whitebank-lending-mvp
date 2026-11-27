@@ -28,12 +28,12 @@ An item is done only when all of these hold, on top of its own Scenarios:
 ## Must
 
 ## AIM-1 Walking skeleton: seeded staff sign in to a console that runs with one command
-- Status: backlog
+- Status: in-progress
 - Priority: Must
 - Story: As a seeded staff user (loan officer, approver, loan operations, loan operations supervisor, tenant administrator), I want to sign in and land on a console that knows my role, so that every later feature starts from a running app with role checks on the server.
-- Proves: capability 1 (test sign-in for at least the three required roles, backend-enforced roles, a user cannot open or call anything outside their role); the whole stack (database, API, web apps, seed) runs locally from a clean clone with one Docker Compose command on the reference stack, since no dev environment is provided (A-21); synthetic seed data (staff, applicants, product, rule set v1). Open: sign-in mechanism (new dependency).
+- Proves: capability 1 (test sign-in for at least the three required roles, backend-enforced roles, a user cannot open or call anything outside their role); the whole stack (database, API, web apps, seed) runs locally from a clean clone with one Docker Compose command on the reference stack, since no dev environment is provided (A-21); synthetic seed data (staff, applicants, product, rule set v1). Sign-in: ADR-002.
 - PRD: LND-PLT-001, LND-NFR-007
-- Change:
+- Change: openspec/changes/aim-1-walking-skeleton
 
 ## AIM-2 Loan officer creates and submits an application
 - Status: backlog

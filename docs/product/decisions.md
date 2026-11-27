@@ -4,6 +4,11 @@ One entry per product or technical decision. Newest first. Binding technical dec
 
 The five entries from "Deploy to dev by pushing a version tag" downwards were made before the challenge materials were released; their detail notes (`engineering-setup.md`) stayed in the planning folder and are not in this repository. They stand unless the dev environment's deploy method or the mechanics say otherwise, and none of them is set up yet.
 
+## 2026-11-27 Staff sign-in: API-issued JWT in an httpOnly console cookie (ADR-002)
+- Options considered: an opaque session stored by the API; a JWT the browser holds and sends itself; a JWT the console's server keeps in an httpOnly cookie and forwards as a bearer header; Auth.js in the Next.js apps.
+- Chosen because: the product owner picked `@nestjs/jwt` and `bcryptjs` without passport. Keeping the token on the console's server means page scripts can never read it, and the API needs no CORS or CSRF handling. Re-reading the user on each request means role changes and deactivation apply at once, without refresh tokens.
+- Trade-off accepted: a token can't be revoked before it expires (at most 60 minutes); sign-in is throttled per email, so a known email can be locked out for 60 seconds; the throttle is in memory, so one API instance only. Rules in `docs/adr/002-staff-sign-in-and-sessions.md`.
+
 ## 2026-11-27 Run locally with Docker Compose; no dev environment (supersedes "deploy to dev by version tag")
 - Options considered: wait for a dev environment; host the app somewhere ourselves; run the whole stack locally with Docker Compose.
 - Chosen because: the instructor confirmed no dev environment is provided; hosting it ourselves would add an external service the materials don't ask for; one Docker Compose command from a clean clone keeps the reference stack and is repeatable for anyone (A-21).
