@@ -1,0 +1,5 @@
+@import 'tailwindcss';
+@import '@whitebank-lending-mvp/ui/styles.css';
+
+/* The ui package sits behind a symlink in node_modules, which Tailwind does not scan on its own. */
+@source '../../../packages/ui/src';
