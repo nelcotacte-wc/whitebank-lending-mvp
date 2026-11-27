@@ -25,12 +25,13 @@ Run one app with `pnpm --filter @whitebank-lending-mvp/<app> dev`.
 Run the OpenSpec CLI with `pnpm exec openspec …`, never npx. Keep specs flat: one folder per capability at openspec/specs/<capability>/spec.md.
 
 ## Working process
-1. Read the spec and the module's code.
-2. Propose (/opsx:propose). Verify with the proposal-verifier agent.
-3. Implement strictly per tasks.md. No drive-by refactors.
-4. Every Scenario gets a test. Docs change in the same PR.
-5. /spec-review, manual test, /code-review until each is clean.
+1. Read the spec and the module's code; the explorer agent finds what a change would touch.
+2. Propose (/opsx:propose). Verify with the proposal-verifier agent; no code before APPROVE.
+3. Implement strictly per tasks.md. No drive-by refactors. Delegate each task group to the agent in its tag: backend-dev (apps/api, packages/base, core, contracts), frontend-dev (apps/backoffice, admin, web, packages/ui), implementer (workspace, Docker, scripts). One group at a time; the main session coordinates.
+4. Every Scenario gets a test: the qa-tester agent writes tests from the spec Scenarios only, after each group. Docs change in the same PR (documenter agent).
+5. /spec-review, manual test, then code review in fresh context: the reviewer agent runs /code-review; add the security-reviewer agent when the change touches sign-in, roles, money, records, config or dependencies, and the design-reviewer agent when it changes UI. The web-e2e agent covers the browser journeys after UI slices. Repeat until each is clean.
 6. Write the item's entry in docs/ai-evidence/log.md (task and context, what Claude produced, how it was verified, what was corrected). The human does the ownership check and commits. BACKLOG.md "Definition of done" applies to every item.
+The product-analyst agent updates BACKLOG.md when scope changes.
 
 ## Non-negotiables
 - Business rules, role permissions, maker-checker and authority limits are enforced in the API and the database. The UI only reflects them. Users can view and act only on cases their role allows.
