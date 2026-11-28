@@ -340,6 +340,11 @@ export function toCaseActions(role: Role, status: ApplicationStatus, offer: Offe
     decide: role === Role.Approver && status === ApplicationStatus.Recommended,
     prepareOffer: offerable && !offer.offerPrepared && offer.hasTermsToOffer,
     acceptOffer: offerable && offer.offerPrepared,
+    // TODO(AIM-7/AIM-8, group 4 onward): the booking actions are computed with the booking API; false until then.
+    submitBooking: false,
+    checkBooking: false,
+    retryBooking: false,
+    retryDisbursement: false,
   };
 }
 
@@ -519,5 +524,10 @@ export function toDetail(parts: {
     pricing: parts.pricing,
     offer: parts.offer,
     acceptance: parts.acceptance,
+    // TODO(AIM-7/AIM-8, group 4 onward): read from the booking tables and the core; null until then.
+    booking: null,
+    loanAccount: null,
+    disbursement: null,
+    recordsAgree: null,
   };
 }
