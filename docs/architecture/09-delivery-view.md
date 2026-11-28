@@ -4,9 +4,9 @@ Part of the [solution architecture](README.md). Section numbers (§n) are the sa
 
 ## 13. Delivery view
 
-The only place in this file that names tickets and branches. "Main" is `main` at 2f07ce2: slice 2 (AIM-2, AIM-3) merged by PR #3, this architecture by PR #5, slice 4a (AIM-7, AIM-8, core side) by PR #6, slice 3 (AIM-4, AIM-5, AIM-6, `openspec/changes/archive/2026-11-28-aim-4-5-6-recommend-approve-accept`) by PR #7, and AIM-25 (`openspec/changes/archive/2026-11-28-aim-25-api-versioning`) by PR #8. "Branch 7-8 booking" is `feat/AIM-7-8-lending-booking`, slice 4b: based on main at 2f07ce2, change `aim-7-8-booking-and-disbursement` open (about half its tasks done at 76bb4a6), not archived, not pushed. ADR-003 (booking and disbursement) exists only on that branch.
+The only place in this file that names tickets and branches. "Main" is `main` at 2f07ce2: slice 2 (AIM-2, AIM-3) merged by PR #3, this architecture by PR #5, slice 4a (AIM-7, AIM-8, core side) by PR #6, slice 3 (AIM-4, AIM-5, AIM-6, `openspec/changes/archive/2026-11-28-aim-4-5-6-recommend-approve-accept`) by PR #7, and AIM-25 (`openspec/changes/archive/2026-11-28-aim-25-api-versioning`) by PR #8.
 
-States: **Built (main)** is merged. **In progress (branch 7-8 booking)** has commits on its branch, change not archived. **Planned** has an item but no commits yet.
+States: **Built (main)** is merged. **Planned** has an item but nothing merged yet.
 
 Main specs on `main`: slice 2 added `application-lifecycle`, `loan-applications`, `automated-decision` and `simulated-services`. Slice 4a added `repayment-schedule`, `simulated-core-banking` and `simulated-disbursement`, and scoped the three fault modes in `simulated-services` to the bureau and KYC/AML, with core banking's fourth mode in a requirement of its own. Slice 3 added `referral-recommendation`, `credit-approval`, `loan-offer` and `simulated-e-signature`, and updated `application-lifecycle` (six new moves) and `role-access` (four new endpoints). AIM-25 added `api-versioning` and restated `role-access`, `api-errors` and `local-stack` at `/api/v1` paths. ADR-004 (offer figures come from the core) landed with slice 3, ADR-005 (API versioning, with its 2026-11-28 amendment) with AIM-25; both Accepted.
 
@@ -31,10 +31,10 @@ Main specs on `main`: slice 2 added `application-lifecycle`, `loan-applications`
 | `DisbursementPort`, simulated disbursement up to the principal (§4) | AIM-8 | Built (main) |
 | `core_sim` schema: accounts, schedule lines, disbursements, key ledger; unique keys, amount-within-principal trigger, tenant-tied foreign key, append-only triggers, SELECT and INSERT only for the app login (§5, §9) | AIM-7, AIM-8 | Built (main) |
 | Core and disbursement fault modes on the one fault switch, incl. timeout after commit; deadline checks at the start and before the write; visible-ASCII references (§4, §8c, §12) | AIM-7, AIM-8 | Built (main) |
-| Booking maker-checker, keys, BOOKING_FAILED, account reference, records-agree check against the stored offer, booking deadline (§6, §8) | AIM-7, AIM-8 (slice 4b) | In progress (branch 7-8 booking): booking tables and submit for check built, the check not yet. Until it is archived: deadline carried from 4a (G-14); compares money, not dates (ADR-004 R5, G-21) |
-| Payout under the booking check (§6) | AIM-8 (slice 4b) | In progress (branch 7-8 booking): the destination on the port and the simulated payout built, the lending-side payout not yet. Until it is archived: trigger (G-5) and destination (G-24) still open |
+| Booking maker-checker, keys, BOOKING_FAILED, account reference, records-agree check against the stored offer, booking deadline (§6, §8) | AIM-7, AIM-8 (slice 4b) | Planned; deadline carried from 4a (G-14); compares money, not dates (ADR-004 R5, G-21) |
+| Payout under the booking check (§6) | AIM-8 (slice 4b) | Planned; trigger (G-5) and destination (G-24) still open |
 | Admin fault switch, booking exception view, failure demo (§2, §8c, §8d) | AIM-9 | Planned |
-| Browser journeys F1, F2, failure (§8) | AIM-10 | Planned (branch `test/AIM-10-browser-harness` exists with no commits) |
+| Browser journeys F1, F2, failure (§8) | AIM-10 | Planned |
 | Versioned API: business endpoints under `/api/v1` with Nest URI versioning, default version 1; health and docs unversioned; an unversioned or unknown-version path is a 404 problem detail with no fallback; route audit at every version; `instance` carries the versioned path; one shared base path (`API_V1_BASE_PATH`) for both consoles and the API tests (§3, §9, §11; ADR-005) | AIM-25 | Built (main, PR #8). Its security review opened G-39 and G-40; its manual test found G-41 |
 | Case-sensitive, strict API routing (§9; ADR-005 amendment) | AIM-26 (Should) | Planned, not required; closes G-39 |
 | Disclosure from the stored offer (§6; ADR-004 R6) | AIM-11 (Should) | Planned, not required |

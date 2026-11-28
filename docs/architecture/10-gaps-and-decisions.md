@@ -60,7 +60,7 @@ A closed gap keeps its row and number; its recommendation starts with **Closed**
 
 | Proposal | Covers | Before |
 |---|---|---|
-| ADR-003 Booking and disbursement: key created by the maker; one check covers booking and payout; BOOKING_FAILED with a cause and who retries; core deadline and whether the port signal is required; version vs row lock; net or gross | G-4, G-5, G-11, G-14 | Written and Accepted on branch 7-8 booking (`feat/AIM-7-8-lending-booking`, not merged); its gaps stay open until slice 4b is archived |
+| ADR-003 Booking and disbursement: key created by the maker; one check covers booking and payout; BOOKING_FAILED with a cause and who retries; core deadline and whether the port signal is required; version vs row lock; net or gross | G-4, G-5, G-11, G-14 | Proposing slice 4b |
 | ADR-004 Offer figures come from the core: quote reused, offer stored as returned, explicit step, auto-approved terms, money compared and not dates, disclosure from the stored offer | G-1, G-2, G-12, G-21 | Done: written and Accepted 2026-11-28 (`docs/adr/004-offer-figures-come-from-the-core.md`); lands with branch 4-5-6 |
 | ADR-001: move the R4 change into a dated amendment section | G-6 | Done in slice 4a (2026-11-28 amendments, R4 and R8) |
 | ADR-002: mark Accepted | G-15 | Now |
