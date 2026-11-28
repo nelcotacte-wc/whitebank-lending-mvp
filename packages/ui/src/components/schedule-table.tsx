@@ -15,6 +15,7 @@ export interface ScheduleTableProps {
 }
 
 const DEFAULT_CAPTION = 'Repayment schedule';
+const EMPTY_TEXT = 'No instalments were returned by the simulated core banking service.';
 
 /**
  * The repayment schedule, every line's due date, instalment, principal part and interest part, read from what the
@@ -22,6 +23,16 @@ const DEFAULT_CAPTION = 'Repayment schedule';
  * 768 px up, so no line needs horizontal scrolling at 360 px.
  */
 export function ScheduleTable({ lines, provider, caption = DEFAULT_CAPTION, className }: ScheduleTableProps) {
+  if (lines.length === 0) {
+    return (
+      <div className={cn('flex min-w-0 flex-col gap-3', className)}>
+        <SimulatedNote>{provider}</SimulatedNote>
+        <p role="status" className="break-words text-sm">
+          {EMPTY_TEXT}
+        </p>
+      </div>
+    );
+  }
   return (
     <div className={cn('flex min-w-0 flex-col gap-3', className)}>
       <SimulatedNote>{provider}</SimulatedNote>

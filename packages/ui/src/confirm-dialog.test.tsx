@@ -163,3 +163,37 @@ describe('ConfirmDialog', () => {
     expect(screen.getByRole('button', { name: 'Return' })).toHaveFocus();
   });
 });
+
+describe('ConfirmDialog while pending', () => {
+  it('disables Confirm and shows the pending label, and enables it again when the request is over', () => {
+    const onConfirm = vi.fn();
+    const props = { open: true, title: 'Send this?', confirmLabel: 'Yes, send', onConfirm, onCancel: vi.fn() };
+    const { rerender } = render(
+      <ConfirmDialog {...props} pending pendingLabel="Sending…">
+        <p>Body</p>
+      </ConfirmDialog>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Sending…' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Yes, send' })).not.toBeInTheDocument();
+
+    rerender(
+      <ConfirmDialog {...props} pending={false}>
+        <p>Body</p>
+      </ConfirmDialog>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Yes, send' })).toBeEnabled();
+  });
+
+  it('keeps Cancel usable while pending', () => {
+    render(
+      <ConfirmDialog open pending title="Send this?" confirmLabel="Yes, send" onConfirm={vi.fn()} onCancel={vi.fn()}>
+        <p>Body</p>
+      </ConfirmDialog>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Working…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  });
+});

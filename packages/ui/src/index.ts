@@ -15,6 +15,7 @@ export {
   INITIAL_APPLICATION_FORM_STATE,
   isApplicationFormField,
 } from './components/application-form-schema';
+export { BookingFigures, type BookingFiguresOffer, type BookingFiguresProps } from './components/booking-figures';
 export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog';
 export { Fact, FactList, type FactListProps, type FactProps } from './components/fact-list';
 export { formatCalendarDate } from './components/format-date';
@@ -35,6 +36,7 @@ export { ScheduleTable, type ScheduleTableProps } from './components/schedule-ta
 export { ScoreBreakdown, type ScoreBreakdownProps } from './components/score-breakdown';
 export { SimulatedBadge, type SimulatedBadgeProps } from './components/simulated-badge';
 export { SimulatedNote, type SimulatedNoteProps } from './components/simulated-note';
+export { SyntheticBadge, type SyntheticBadgeProps } from './components/synthetic-badge';
 export { StatusPill, type StatusPillProps } from './components/status-pill';
 export { ErrorView, type ErrorViewProps } from './components/error-view';
 export { LandingView, type LandingViewProps } from './components/landing-view';

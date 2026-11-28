@@ -69,6 +69,14 @@ describe('ScheduleTable', () => {
     expect(within(screen.getByRole('table')).getByText('n/a')).toBeVisible();
   });
 
+  it('says no instalments were returned, with the Simulated label, instead of an empty table', () => {
+    render(<ScheduleTable lines={[]} provider={PROVIDER} />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('No instalments were returned by the simulated core banking service.');
+    expect(screen.getByText('Simulated')).toBeVisible();
+    expect(screen.queryByRole('table', { hidden: true })).not.toBeInTheDocument();
+  });
+
   it('names the schedule "Repayment schedule" when no caption is given', () => {
     render(<ScheduleTable lines={[FIRST]} provider={PROVIDER} />);
 

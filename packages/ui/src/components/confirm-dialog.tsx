@@ -11,6 +11,10 @@ export interface ConfirmDialogProps {
   readonly children: ReactNode;
   readonly confirmLabel: string;
   readonly cancelLabel?: string;
+  /** True while the confirmed request is in flight: Confirm is disabled and shows `pendingLabel`, so it cannot send twice. */
+  readonly pending?: boolean;
+  /** Confirm's text while `pending`. */
+  readonly pendingLabel?: string;
   /** Called when Confirm is pressed. The owner sends the request and closes the dialog. */
   readonly onConfirm: () => void;
   /** Called for Cancel, for Esc and for a click on the backdrop. Nothing was sent. */
@@ -28,6 +32,8 @@ export function ConfirmDialog({
   children,
   confirmLabel,
   cancelLabel = 'Cancel',
+  pending = false,
+  pendingLabel = 'Working…',
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -84,8 +90,8 @@ export function ConfirmDialog({
             <Button ref={cancelRef} type="button" variant="outline" onClick={onCancel}>
               {cancelLabel}
             </Button>
-            <Button type="button" onClick={onConfirm}>
-              {confirmLabel}
+            <Button type="button" disabled={pending} onClick={onConfirm}>
+              {pending ? pendingLabel : confirmLabel}
             </Button>
           </div>
         </div>
