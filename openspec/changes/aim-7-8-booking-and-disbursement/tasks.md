@@ -428,7 +428,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
 ## 10. Docs and backlog [documenter, product-analyst]
 
-- [ ] 10.1 [documenter] In the README:
+- [x] 10.1 [documenter] In the README:
   - list the four endpoints and the booking-exceptions view;
   - add `SELF_CHECK_NOT_ALLOWED` (403) and `RETRY_NOT_AVAILABLE` (409) to the list of problem
     codes and the per-code table;
@@ -450,7 +450,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
 ## 11. End-to-end check [backend-dev]
 
-- [ ] 11.1 Run these through the API on a clean database with the Compose stack:
+- [x] 11.1 Run these through the API on a clean database with the Compose stack:
   - **F1:** Maria Santos, from OFFER_ACCEPTED to DISBURSED.
   - **F2:** Joel Reyes, from OFFER_ACCEPTED to DISBURSED.
   - **§8c:** core in `timeout_after_commit`, check, BOOKING_FAILED, core back to normal, Marco
