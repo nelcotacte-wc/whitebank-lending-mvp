@@ -1,4 +1,4 @@
-import { ProblemCode } from '@whitebank-lending-mvp/core/api';
+import { API_V1_BASE_PATH, ProblemCode } from '@whitebank-lending-mvp/core/api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const cookieStore = vi.hoisted(() => ({ get: vi.fn() }));
@@ -68,7 +68,7 @@ describe('getConsoleHome', () => {
     await expect(getConsoleHome()).resolves.toEqual(HOME);
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe('http://api.test:3000/api/backoffice/home');
+    expect(url).toBe(`http://api.test:3000${API_V1_BASE_PATH}/backoffice/home`);
     expect(init?.method).toBe('GET');
     expect(init?.headers).toMatchObject({ Authorization: 'Bearer jwt-token' });
   });
@@ -82,8 +82,8 @@ describe('getConsoleHome', () => {
     await getConsoleHome();
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      'http://localhost:3000/api/backoffice/home',
-      'http://api.test:3000/api/backoffice/home',
+      `http://localhost:3000${API_V1_BASE_PATH}/backoffice/home`,
+      `http://api.test:3000${API_V1_BASE_PATH}/backoffice/home`,
     ]);
   });
 
@@ -159,7 +159,7 @@ describe('signIn', () => {
     await expect(signIn({ email: 'paolo.tan@whitebank.test', password: 'pw' })).resolves.toEqual(SESSION);
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe('http://api.test:3000/api/auth/sign-in');
+    expect(url).toBe(`http://api.test:3000${API_V1_BASE_PATH}/auth/sign-in`);
     expect(init?.method).toBe('POST');
     expect(JSON.parse(init?.body as string)).toEqual({ email: 'paolo.tan@whitebank.test', password: 'pw', console: 'backoffice' });
     expect(init?.headers).not.toHaveProperty('Authorization');
@@ -336,7 +336,7 @@ describe('submitApplication', () => {
 
     expect(result).toEqual({ detail: DETAIL, replayed: false });
     const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe('http://api.test:3000/api/applications');
+    expect(url).toBe(`http://api.test:3000${API_V1_BASE_PATH}/applications`);
     expect(init?.method).toBe('POST');
     expect(init?.headers).toMatchObject({ Authorization: 'Bearer jwt-token', 'Idempotency-Key': KEY });
     expect(JSON.parse(init?.body as string)).toEqual(REQUEST);
@@ -473,7 +473,7 @@ describe('getApplicationFormOptions', () => {
     await expect(getApplicationFormOptions()).resolves.toEqual(OPTIONS);
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe('http://api.test:3000/api/applications/form-options');
+    expect(url).toBe(`http://api.test:3000${API_V1_BASE_PATH}/applications/form-options`);
     expect(init?.headers).toMatchObject({ Authorization: 'Bearer jwt-token' });
   });
 
@@ -503,7 +503,7 @@ describe('listApplications', () => {
 
     expect(result.map((row) => row.id)).toEqual([CASE_ID, CASE_ID_2]);
     expect(result[0]?.amount).toBe('189119.88');
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://api.test:3000/api/applications');
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`http://api.test:3000${API_V1_BASE_PATH}/applications`);
   });
 
   it('rejects a list holding a case id that is not a UUID', async () => {
@@ -536,7 +536,7 @@ describe('getApplication', () => {
     const result = await getApplication(CASE_ID);
 
     expect(result.decision.services[0]).toMatchObject({ simulated: true, serviceName: 'Credit bureau' });
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(`http://api.test:3000/api/applications/${CASE_ID}`);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`http://api.test:3000${API_V1_BASE_PATH}/applications/${CASE_ID}`);
   });
 
   it('accepts a decision that was not scored', async () => {
@@ -565,7 +565,7 @@ describe('getApplication', () => {
 
     await getApplication('../admin/home');
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://api.test:3000/api/applications/..%2Fadmin%2Fhome');
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`http://api.test:3000${API_V1_BASE_PATH}/applications/..%2Fadmin%2Fhome`);
   });
 
   it('maps a 403 for a case outside the role view, keeping the detail', async () => {
@@ -601,7 +601,7 @@ describe('getDecisionReplay', () => {
     fetchMock.mockResolvedValue(jsonResponse(200, MATCH));
 
     await expect(getDecisionReplay(CASE_ID)).resolves.toEqual(MATCH);
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(`http://api.test:3000/api/applications/${CASE_ID}/decision-record/replay`);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`http://api.test:3000${API_V1_BASE_PATH}/applications/${CASE_ID}/decision-record/replay`);
   });
 
   it('accepts a record that cannot be replayed, with no replayed snapshot', async () => {
@@ -732,7 +732,7 @@ describe('recommendApplication', () => {
     const result = await recommendApplication(CASE_ID, BODY, KEY);
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe(`http://api.test:3000/api/applications/${CASE_ID}/recommendation`);
+    expect(url).toBe(`http://api.test:3000${API_V1_BASE_PATH}/applications/${CASE_ID}/recommendation`);
     expect(init?.method).toBe('POST');
     expect(init?.headers).toMatchObject({ Authorization: 'Bearer jwt-token', 'Idempotency-Key': KEY });
     expect(JSON.parse(init?.body as string)).toEqual(BODY);
@@ -770,7 +770,7 @@ describe('decideApplication', () => {
     const result = await decideApplication(CASE_ID, { version: 4, decision: 'approve' }, KEY);
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe(`http://api.test:3000/api/applications/${CASE_ID}/approval-decision`);
+    expect(url).toBe(`http://api.test:3000${API_V1_BASE_PATH}/applications/${CASE_ID}/approval-decision`);
     expect(init?.headers).toMatchObject({ 'Idempotency-Key': KEY });
     expect(JSON.parse(init?.body as string)).toEqual({ version: 4, decision: 'approve' });
     expect(result.status).toBe('APPROVED');
@@ -886,7 +886,7 @@ describe('prepareOffer', () => {
     const result = await prepareOffer(CASE_ID);
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe(`http://api.test:3000/api/applications/${CASE_ID}/offer`);
+    expect(url).toBe(`http://api.test:3000${API_V1_BASE_PATH}/applications/${CASE_ID}/offer`);
     expect(init?.method).toBe('POST');
     expect(init?.headers).toMatchObject({ Authorization: 'Bearer jwt-token' });
     expect(init?.body).toBeUndefined();
@@ -930,7 +930,7 @@ describe('acceptOffer', () => {
     const result = await acceptOffer(CASE_ID, BODY, KEY);
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe(`http://api.test:3000/api/applications/${CASE_ID}/offer-acceptance`);
+    expect(url).toBe(`http://api.test:3000${API_V1_BASE_PATH}/applications/${CASE_ID}/offer-acceptance`);
     expect(init?.method).toBe('POST');
     expect(init?.headers).toMatchObject({ Authorization: 'Bearer jwt-token', 'Idempotency-Key': KEY });
     expect(JSON.parse(init?.body as string)).toEqual(BODY);
