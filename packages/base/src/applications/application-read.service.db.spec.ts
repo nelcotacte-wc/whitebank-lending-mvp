@@ -422,6 +422,67 @@ describe('ApplicationReadService (loan-applications and automated-decision specs
     });
   });
 
+  describe('listBookingExceptions (loan-booking: Loan operations finds failed bookings in the booking exceptions list)', () => {
+    async function casesIn(statuses: readonly string[]): Promise<Record<string, string>> {
+      const ids: Record<string, string> = {};
+      // One open case per applicant, so each case is for another seeded applicant.
+      const applicantIds = Object.values(SEED_IDS.applicants);
+      for (const [index, status] of statuses.entries()) {
+        const created = await decideCase({ ...joel(), applicantId: applicantIds[index] ?? SEED_IDS.applicants.joelReyes });
+        await setStatus(created.id, status);
+        ids[status] = created.id;
+      }
+      return ids;
+    }
+
+    it('lists the BOOKING_FAILED and BOOKED cases only, for loan operations and the supervisor, newest first', async () => {
+      const ids = await casesIn(['BOOKING_FAILED', 'BOOKING_PENDING_CHECK', 'BOOKED', 'DISBURSED']);
+
+      for (const user of [marco, ella]) {
+        const rows = await service.listBookingExceptions(user);
+        expect(rows.map((row) => row.id)).toEqual([ids['BOOKED'], ids['BOOKING_FAILED']]);
+      }
+    });
+
+    it('words a BOOKED case with no payout attempt as "Booked, payout not started" with no cause', async () => {
+      const ids = await casesIn(['BOOKED']);
+
+      const [row] = await service.listBookingExceptions(marco);
+
+      expect(row).toMatchObject({ id: ids['BOOKED'], status: 'BOOKED', bookingException: { kind: 'payout_not_started', label: 'Booked, payout not started', cause: null } });
+    });
+
+    it('labels a BOOKING_FAILED row "Booking failed"', async () => {
+      const ids = await casesIn(['BOOKING_FAILED']);
+
+      const [row] = await service.listBookingExceptions(ella);
+
+      expect(row).toMatchObject({ id: ids['BOOKING_FAILED'], status: 'BOOKING_FAILED', bookingException: { kind: 'booking_failed', label: 'Booking failed' } });
+    });
+
+    it('lists the exceptions within the loan officer view too, and nothing for the approver or the tenant administrator', async () => {
+      const ids = await casesIn(['BOOKING_FAILED', 'RECOMMENDED', 'DISBURSED']);
+
+      expect((await service.listBookingExceptions(paolo)).map((row) => row.id)).toEqual([ids['BOOKING_FAILED']]);
+      expect(await service.listBookingExceptions(rina)).toEqual([]);
+      expect(await service.listBookingExceptions(leo)).toEqual([]);
+    });
+
+    it('does not list another tenant\'s cases', async () => {
+      await casesIn(['BOOKING_FAILED']);
+
+      expect(await service.listBookingExceptions({ ...marco, tenantId: '00000000-0000-4000-8000-0000000000ff' })).toEqual([]);
+    });
+
+    it('leaves the plain list unchanged: no bookingException on its rows', async () => {
+      await casesIn(['BOOKED']);
+
+      const [row] = await service.list(marco);
+
+      expect(row).not.toHaveProperty('bookingException');
+    });
+  });
+
   describe('getDetail (design D8: 404 versus 403)', () => {
     it('is 404 for an unknown id', async () => {
       await expect(service.getDetail(paolo, '00000000-0000-4000-8000-0000000000aa')).rejects.toBeInstanceOf(NotFoundError);

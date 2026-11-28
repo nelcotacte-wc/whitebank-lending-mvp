@@ -8,7 +8,7 @@ import type {
   MoneyDecimal,
   ServiceUnavailableCause,
 } from '@whitebank-lending-mvp/core';
-import { type EntityManager, Repository } from 'typeorm';
+import { type EntityManager, In, Repository } from 'typeorm';
 import { BookingAttempt, type BookingAttemptStatus } from './booking-attempt.entity';
 
 /** UNIQUE (booking_id, sequence): a violation can only come from a concurrent attempt (design D7). */
@@ -89,6 +89,14 @@ export class BookingAttemptsRepository {
   /** Oldest first. */
   listForBooking(bookingId: string, manager?: EntityManager): Promise<BookingAttempt[]> {
     return this.repository(manager).find({ where: { bookingId }, order: { sequence: 'ASC' } });
+  }
+
+  /** The attempts of several applications of one tenant, oldest first within each application (the booking exceptions list). */
+  listForApplications(tenantId: string, applicationIds: readonly string[]): Promise<BookingAttempt[]> {
+    if (applicationIds.length === 0) {
+      return Promise.resolve([]);
+    }
+    return this.attempts.find({ where: { tenantId, applicationId: In([...applicationIds]) }, order: { applicationId: 'ASC', sequence: 'ASC' } });
   }
 
   /** The booking's newest attempt of a kind, if any. */

@@ -446,7 +446,7 @@ describe('toCaseActions: checkBooking (loan-booking spec)', () => {
   });
 });
 
-describe('toDetail: loanAccount, disbursement and the fields that come later (loan-disbursement spec)', () => {
+describe('toDetail: loanAccount, disbursement and recordsAgree (loan-disbursement spec)', () => {
   const application = {
     id: 'a-1',
     reference: 'APP-1',
@@ -475,7 +475,7 @@ describe('toDetail: loanAccount, disbursement and the fields that come later (lo
     booking: null,
   };
 
-  it('carries the loan account and the disbursement it is given, and keeps records-agree and the retries for task 7.1 and group 6', () => {
+  it('carries the loan account, the disbursement and the records-agree view it is given', () => {
     const loanAccount = { status: 'unavailable', cause: 'outage', accountNumber: 'SIM-LA-000001' } as const;
     const disbursement = {
       reference: 'SIM-DB-000001',
@@ -488,18 +488,77 @@ describe('toDetail: loanAccount, disbursement and the fields that come later (lo
       simulated: true,
     } as const;
 
-    const detail = toDetail({ ...base, loanAccount, disbursement });
+    const agrees = { agrees: true, differingFields: [], text: 'Agrees' } as const;
+    const recordsAgree = { decisionAndOffer: agrees, offerAndLoanAccount: null, payoutAndLoanAccount: agrees } as const;
+
+    const detail = toDetail({ ...base, loanAccount, disbursement, recordsAgree });
 
     expect(detail.loanAccount).toEqual(loanAccount);
     expect(detail.disbursement).toEqual(disbursement);
-    expect(detail.recordsAgree).toBeNull();
+    expect(detail.recordsAgree).toEqual(recordsAgree);
     expect(detail.actions).toMatchObject({ retryBooking: false, retryDisbursement: false });
   });
 
   it('carries null for both when the case has neither', () => {
-    const detail = toDetail({ ...base, loanAccount: null, disbursement: null });
+    const detail = toDetail({ ...base, loanAccount: null, disbursement: null, recordsAgree: null });
 
     expect(detail.loanAccount).toBeNull();
     expect(detail.disbursement).toBeNull();
+    expect(detail.recordsAgree).toBeNull();
+  });
+});
+
+describe('toCaseActions: retryBooking and retryDisbursement (loan-booking and loan-disbursement specs)', () => {
+  const attempt = (sequence: number, kind: 'book' | 'disburse', outcome: 'succeeded' | 'unavailable' | 'rejected' | 'mismatch') => ({
+    sequence,
+    kind,
+    outcome,
+    unavailableCause: outcome === 'unavailable' ? ('outage' as const) : null,
+    rejectionCode: outcome === 'rejected' ? 'ALREADY_BOOKED' : null,
+    mismatchFields: outcome === 'mismatch' ? ['interest'] : null,
+  });
+  const actions = (role: Role, status: ApplicationStatus, attempts: ReturnType<typeof attempt>[]) =>
+    toCaseActions(role, status, WITH_OFFER, true, null, attempts);
+
+  it('offers the booking retry to loan operations on a BOOKING_FAILED case whose latest book attempt was unavailable', () => {
+    expect(actions(Role.LoanOperations, ApplicationStatus.BookingFailed, [attempt(1, 'book', 'unavailable')]).retryBooking).toBe(true);
+  });
+
+  it.each(['rejected', 'mismatch'] as const)('does not offer the booking retry when the latest book attempt was %s', (outcome) => {
+    expect(actions(Role.LoanOperations, ApplicationStatus.BookingFailed, [attempt(1, 'book', outcome)]).retryBooking).toBe(false);
+  });
+
+  it('reads the latest book attempt, not the first: a later refusal ends the retry', () => {
+    const attempts = [attempt(1, 'book', 'unavailable'), attempt(2, 'book', 'rejected')];
+    expect(actions(Role.LoanOperations, ApplicationStatus.BookingFailed, attempts).retryBooking).toBe(false);
+  });
+
+  it('offers no booking retry on any other status', () => {
+    expect(actions(Role.LoanOperations, ApplicationStatus.BookingPendingCheck, [attempt(1, 'book', 'unavailable')]).retryBooking).toBe(false);
+    expect(actions(Role.LoanOperations, ApplicationStatus.Booked, [attempt(1, 'book', 'succeeded')]).retryBooking).toBe(false);
+  });
+
+  it('offers the payout retry to loan operations on a BOOKED case with no payout attempt', () => {
+    expect(actions(Role.LoanOperations, ApplicationStatus.Booked, [attempt(1, 'book', 'succeeded')]).retryDisbursement).toBe(true);
+  });
+
+  it('offers the payout retry when the latest payout attempt was unavailable, even after an earlier one', () => {
+    const attempts = [attempt(1, 'book', 'succeeded'), attempt(2, 'disburse', 'unavailable'), attempt(3, 'disburse', 'unavailable')];
+    expect(actions(Role.LoanOperations, ApplicationStatus.Booked, attempts).retryDisbursement).toBe(true);
+  });
+
+  it.each(['rejected', 'mismatch'] as const)('does not offer the payout retry when the latest payout attempt was %s', (outcome) => {
+    const attempts = [attempt(1, 'book', 'succeeded'), attempt(2, 'disburse', outcome)];
+    expect(actions(Role.LoanOperations, ApplicationStatus.Booked, attempts).retryDisbursement).toBe(false);
+  });
+
+  it('offers no payout retry on any other status', () => {
+    expect(actions(Role.LoanOperations, ApplicationStatus.Disbursed, [attempt(1, 'book', 'succeeded'), attempt(2, 'disburse', 'succeeded')]).retryDisbursement).toBe(false);
+    expect(actions(Role.LoanOperations, ApplicationStatus.BookingFailed, []).retryDisbursement).toBe(false);
+  });
+
+  it.each([Role.LoanOperationsSupervisor, Role.LoanOfficer, Role.Approver, Role.TenantAdmin])('offers neither retry to %s', (role) => {
+    expect(actions(role, ApplicationStatus.BookingFailed, [attempt(1, 'book', 'unavailable')]).retryBooking).toBe(false);
+    expect(actions(role, ApplicationStatus.Booked, [attempt(1, 'book', 'succeeded')]).retryDisbursement).toBe(false);
   });
 });

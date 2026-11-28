@@ -6,6 +6,8 @@ import {
   type ApplicationSummary,
   ApplicationStatus,
   type ApproverDecisionView,
+  type BookingExceptionRow,
+  type BookingExceptionView,
   type BookingView,
   type CaseEventActorView,
   type CaseEventChangesView,
@@ -21,6 +23,7 @@ import {
   type OfferDifferenceView,
   type OfferView,
   type ReasonInstance,
+  type RecordsAgreeView,
   type RecommendationView,
   renderReason,
   REVIEW_MESSAGES,
@@ -34,6 +37,7 @@ import {
 } from '@whitebank-lending-mvp/core';
 import type { Applicant } from '../applicants/applicant.entity';
 import type { CaseEvent } from '../application-lifecycle/case-event.entity';
+import { type AttemptSummary, canRetryBooking, canRetryDisbursement } from '../booking/booking-read-rules';
 import type { DecisionRecord } from '../decisioning/decision-record.entity';
 import type { DecisionEvaluation, DecisionInput, StoredDecision, Unavailable } from '../decisioning/engine/types';
 import type { OfferAcceptance } from '../offers/offer-acceptance.entity';
@@ -338,7 +342,8 @@ export interface BookingActionState {
  * RECOMMENDED one, and the loan officer's `prepareOffer` (an AUTO_APPROVED or
  * APPROVED case with terms and no offer) and `acceptOffer` (the same statuses,
  * with an offer), and loan operations' `submitBooking` (an OFFER_ACCEPTED case with no booking
- * yet), and the supervisor's `checkBooking` (a BOOKING_PENDING_CHECK case whose maker is someone else). The record-level refusals (the recommender deciding, an
+ * yet), the supervisor's `checkBooking` (a BOOKING_PENDING_CHECK case whose maker is someone else), and loan operations'
+ * `retryBooking` and `retryDisbursement` (a latest attempt that got no answer). The record-level refusals (the recommender deciding, an
  * authority that does not cover the case) stay with the API and the viewer's
  * authority.
  */
@@ -348,6 +353,7 @@ export function toCaseActions(
   offer: OfferActionState,
   bookingSubmitted = false,
   booking: BookingActionState | null = null,
+  attempts: readonly AttemptSummary[] = [],
 ): CaseActions {
   const offerable =
     role === Role.LoanOfficer && (status === ApplicationStatus.AutoApproved || status === ApplicationStatus.Approved);
@@ -363,9 +369,9 @@ export function toCaseActions(
       status === ApplicationStatus.BookingPendingCheck &&
       booking !== null &&
       booking.makerId !== booking.viewerId,
-    // TODO(AIM-7/AIM-8, group 6): the retries are computed with their API; false until then.
-    retryBooking: false,
-    retryDisbursement: false,
+    // Only loan operations retries, and only an attempt that got no answer (`unavailable`); the retry endpoints decide the same.
+    retryBooking: canRetryBooking(role, status, attempts),
+    retryDisbursement: canRetryDisbursement(role, status, attempts),
   };
 }
 
@@ -494,6 +500,16 @@ export function toSummary(
   };
 }
 
+/** A summary row of the booking exceptions list: the case summary and why it is listed. */
+export function toBookingExceptionRow(
+  application: Application,
+  applicant: Pick<Applicant, 'fullName' | 'customerRef'>,
+  decision: Pick<DecisionRecord, 'grade' | 'evaluation'> | undefined,
+  bookingException: BookingExceptionView,
+): BookingExceptionRow {
+  return { ...toSummary(application, applicant, decision), bookingException };
+}
+
 export function toDetail(parts: {
   readonly application: Application;
   readonly applicant: Pick<Applicant, 'id' | 'fullName' | 'customerRef'>;
@@ -521,6 +537,8 @@ export function toDetail(parts: {
   readonly loanAccount: LoanAccountView | null;
   /** Null until a payout succeeded. */
   readonly disbursement: DisbursementView | null;
+  /** Null unless the case is BOOKED or DISBURSED. */
+  readonly recordsAgree: RecordsAgreeView | null;
 }): ApplicationDetail {
   const { application, applicant } = parts;
   const applicantView: ApplicationApplicantView = {
@@ -554,7 +572,6 @@ export function toDetail(parts: {
     booking: parts.booking,
     loanAccount: parts.loanAccount,
     disbursement: parts.disbursement,
-    // TODO(AIM-7/AIM-8, task 7.1): built from the comparison functions; null until then.
-    recordsAgree: null,
+    recordsAgree: parts.recordsAgree,
   };
 }

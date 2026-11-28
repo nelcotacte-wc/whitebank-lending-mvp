@@ -1,7 +1,7 @@
 import type { Disbursement, LoanAccount, ScheduleLine } from '@whitebank-lending-mvp/contracts';
 import { type MismatchField, toDecimal } from '@whitebank-lending-mvp/core';
 import { Offer } from '../offers/offer.entity';
-import { compareBookedAccount, comparePayout } from './booking-comparison';
+import { compareApprovedTerms, compareBookedAccount, comparePayout, comparePayoutRecord } from './booking-comparison';
 
 // F2: 120000.00 over 12 months at 1.6% a month add-on, 2% fee. Interest 23040.00, total 143040.00,
 // every instalment 11920.00 = 10000.00 principal + 1920.00 interest.
@@ -184,5 +184,44 @@ describe('comparePayout (design D6)', () => {
 
   it('ignores the reference and the payout time', () => {
     expect(comparePayout(EXPECTED, disbursement({ reference: 'SIM-DB-999999', disbursedAt: '2031-01-01T00:00:00.000Z' }))).toEqual([]);
+  });
+});
+
+describe('compareApprovedTerms (loan-disbursement: decision or approved terms against the offer)', () => {
+  it('reports nothing when the offer carries the terms, comparing the amount by value', () => {
+    expect(compareApprovedTerms({ amount: '120000.0', tenorMonths: TENOR }, offerF2())).toEqual([]);
+    expect(compareApprovedTerms({ amount: toDecimal('120000'), tenorMonths: TENOR }, offerF2())).toEqual([]);
+  });
+
+  it('reports amount, then tenorMonths, when they differ', () => {
+    expect(compareApprovedTerms({ amount: '120000.01', tenorMonths: TENOR }, offerF2())).toEqual(['amount']);
+    expect(compareApprovedTerms({ amount: '120000.00', tenorMonths: 24 }, offerF2())).toEqual(['tenorMonths']);
+    expect(compareApprovedTerms({ amount: '100000.00', tenorMonths: 24 }, offerF2())).toEqual(['amount', 'tenorMonths']);
+  });
+});
+
+describe('comparePayoutRecord (loan-disbursement: payout against the loan account)', () => {
+  const account = { principal: '120000.00', processingFee: '2400.00' };
+
+  it('agrees for a payout of principal minus fee that stored no differing field', () => {
+    expect(comparePayoutRecord({ mismatchFields: null, disbursedAmount: toDecimal('117600.00') }, account)).toEqual([]);
+  });
+
+  it('reports amount for a payout of another amount, even by a centavo', () => {
+    expect(comparePayoutRecord({ mismatchFields: ['amount'], disbursedAmount: toDecimal('117600.01') }, account)).toEqual(['amount']);
+  });
+
+  it('checks the amount against the account read now, when a payout stored no differing field', () => {
+    expect(comparePayoutRecord({ mismatchFields: null, disbursedAmount: toDecimal('117600.01') }, account)).toEqual(['amount']);
+  });
+
+  it('carries the stored fields forward when the account could not be read, in the order amount, accountNumber, destination', () => {
+    const payout = { mismatchFields: ['destination', 'accountNumber', 'amount'], disbursedAmount: toDecimal('1.00') };
+
+    expect(comparePayoutRecord(payout, null)).toEqual(['amount', 'accountNumber', 'destination']);
+  });
+
+  it('does not report a stored field that is not a payout field', () => {
+    expect(comparePayoutRecord({ mismatchFields: ['interest'], disbursedAmount: null }, null)).toEqual([]);
   });
 });
