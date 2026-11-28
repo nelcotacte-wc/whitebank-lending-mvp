@@ -295,7 +295,7 @@ No journey runs in this group: slice 3's stack owns ports 3000–3002, and the e
     - mark its saved-session list "kept in step" with `helpers/users.ts`
   - **`harness/preflight.harness.ts`:** assert the new `waitForStack` wording, including the last status.
   - **`journeys/sign-in.spec.ts`:** use `SAVED_SESSION_USERS`.
-- [ ] 11.3 [human, then web-e2e] After the human commits and rebases onto main (`2e82a62`, AIM-25), reset the e2e stack (ask first), then rerun:
+- [x] 11.3 [human, then web-e2e] After the human commits and rebases onto main (`2e82a62`, AIM-25), reset the e2e stack (ask first), then rerun:
   - the full `e2e` run and `check-evidence.mjs e2e`
   - `selfcheck`
   - the workspace check (`TEST_DB_NAME=whitebank_test_aim10`)

@@ -241,6 +241,14 @@ When a task runs `pnpm turbo run lint typecheck test build`, it sets `TEST_DB_NA
 
 The test databases are created on the Postgres the README names (port 5433), which during this work is the e2e stack's own.
 
+*Correction, found in the run after the rebase (task 11.3):* Turbo 2 runs tasks in strict env mode and drops variables `turbo.json` doesn't declare. So `TEST_DB_NAME` set on `pnpm turbo run test` never reached the Jest suites. They used their default databases (`whitebank_test` for `apps/api`, `whitebank_test_base` for `packages/base`) on whichever Postgres answers on port 5433.
+
+In that run, slice 4b's lane had migrated `whitebank_test` on the e2e Postgres with its own migrations, so 40 `apps/api` tests failed on a constraint this branch doesn't have. The isolated database names only take effect when each package runs outside turbo:
+- `TEST_DB_NAME=whitebank_test_aim10_api pnpm --filter @whitebank-lending-mvp/api test`
+- `TEST_DB_NAME=whitebank_test_aim10_base pnpm --filter @whitebank-lending-mvp/base test`
+
+The lasting fix belongs to the workspace, not this change: declare `TEST_DB_NAME` in `turbo.json`, and/or give each lane's tests its own Postgres port.
+
 ## Risks / Trade-offs
 
 - [A rerun without a reset fails at the fresh-stack check] → That's by design. The message gives the exact reset command (D3).
