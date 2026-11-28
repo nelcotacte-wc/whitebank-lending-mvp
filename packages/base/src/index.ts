@@ -1,6 +1,7 @@
 export * from './applicants';
 export * from './application-lifecycle';
 export * from './applications';
+export * from './booking';
 export * from './consoles';
 export * from './database';
 export * from './decisioning';

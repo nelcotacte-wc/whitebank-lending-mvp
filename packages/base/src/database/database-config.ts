@@ -3,6 +3,10 @@ import { Applicant } from '../applicants/applicant.entity';
 import { CaseEvent } from '../application-lifecycle/case-event.entity';
 import { ApplicationConsent } from '../applications/application-consent.entity';
 import { Application } from '../applications/application.entity';
+import { BookingAttempt } from '../booking/booking-attempt.entity';
+import { BookingCheck } from '../booking/booking-check.entity';
+import { BookingRequestOutcome } from '../booking/booking-request-outcome.entity';
+import { Booking } from '../booking/booking.entity';
 import { DecisionRecord } from '../decisioning/decision-record.entity';
 import { MIGRATIONS } from '../migrations';
 import { OfferAcceptance } from '../offers/offer-acceptance.entity';
@@ -42,6 +46,10 @@ export const ENTITIES = [
   ApprovalDecision,
   Offer,
   OfferAcceptance,
+  Booking,
+  BookingCheck,
+  BookingRequestOutcome,
+  BookingAttempt,
 ];
 
 /** TypeORM options shared by the API and the prepare-database command. */
