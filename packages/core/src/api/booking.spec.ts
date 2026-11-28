@@ -1,5 +1,7 @@
 import {
+  BOOKING_EXCEPTION_LABELS,
   BOOKING_MESSAGES,
+  bookingAttemptCauseText,
   mismatchFieldLabel,
   mismatchFieldsText,
   recordsComparisonText,
@@ -85,5 +87,29 @@ describe('booking request and result types', () => {
       payout: 'completed by another request',
     };
     expect(result.payout).toBe('completed by another request');
+  });
+});
+
+// loan-booking and loan-disbursement: the booking exceptions list words each row as the case page does.
+describe('booking exception wording', () => {
+  it('words the three exceptions as the specs do', () => {
+    expect(BOOKING_EXCEPTION_LABELS).toEqual({
+      booking_failed: 'Booking failed',
+      payout_failed: 'Booked, not yet disbursed',
+      payout_not_started: 'Booked, payout not started',
+    });
+  });
+
+  it.each([
+    [{ outcome: 'unavailable', unavailableCause: 'timeout', rejectionCode: null, mismatchFields: [] }, 'timeout'],
+    [{ outcome: 'unavailable', unavailableCause: 'outage', rejectionCode: null, mismatchFields: [] }, 'outage'],
+    [{ outcome: 'rejected', unavailableCause: null, rejectionCode: 'ALREADY_BOOKED', mismatchFields: [] }, 'rejected (ALREADY_BOOKED)'],
+    [{ outcome: 'mismatch', unavailableCause: null, rejectionCode: null, mismatchFields: ['interest', 'schedule.36.principalPart'] }, 'mismatch (interest, instalment 36, principal part)'],
+  ] as const)('words the cause of %j as "%s"', (attempt, text) => {
+    expect(bookingAttemptCauseText({ ...attempt, mismatchFields: [...attempt.mismatchFields] })).toBe(text);
+  });
+
+  it('words the invalid view message from the views the API has', () => {
+    expect(BOOKING_MESSAGES.listViewInvalid).toBe('The view must be one of: booking-exceptions.');
   });
 });

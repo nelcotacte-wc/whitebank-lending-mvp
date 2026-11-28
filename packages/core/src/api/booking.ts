@@ -1,5 +1,5 @@
 import type { ApplicationStatus } from './application-status';
-import type { ServiceUnavailableCause } from './applications';
+import type { ApplicationSummary, ServiceUnavailableCause } from './applications';
 import type { OfferScheduleLineView, ReviewActorView } from './review';
 
 // Framework-free types and wording for booking, the booking check, the payout
@@ -284,6 +284,76 @@ export function recordsComparisonText(differingFields: readonly string[]): strin
 }
 
 // ---------------------------------------------------------------------------
+// Booking exceptions (GET /api/v1/applications?view=booking-exceptions)
+// ---------------------------------------------------------------------------
+
+/** The case-list views the API accepts besides the plain role view. */
+export const APPLICATION_LIST_VIEWS = ['booking-exceptions'] as const;
+export type ApplicationListView = (typeof APPLICATION_LIST_VIEWS)[number];
+
+/**
+ * Why a case is in the booking exceptions list: a booking that failed, a booked case whose payout failed,
+ * or a booked case whose payout was never started.
+ */
+export const BookingExceptionKind = {
+  BookingFailed: 'booking_failed',
+  PayoutFailed: 'payout_failed',
+  PayoutNotStarted: 'payout_not_started',
+} as const;
+export type BookingExceptionKind = (typeof BookingExceptionKind)[keyof typeof BookingExceptionKind];
+
+/** The row and case page wording of each exception, defined once so the two never differ. */
+export const BOOKING_EXCEPTION_LABELS: Readonly<Record<BookingExceptionKind, string>> = {
+  booking_failed: 'Booking failed',
+  payout_failed: 'Booked, not yet disbursed',
+  payout_not_started: 'Booked, payout not started',
+};
+
+/** The attempt's fields that name a failed attempt's cause. */
+export interface BookingAttemptCause {
+  readonly outcome: BookingAttemptOutcome;
+  readonly unavailableCause: ServiceUnavailableCause | null;
+  readonly rejectionCode: string | null;
+  readonly mismatchFields: readonly string[];
+}
+
+/**
+ * A failed attempt's cause in one phrase: "outage" or "timeout" for no answer, "rejected (ALREADY_BOOKED)"
+ * for a refusal, "mismatch (interest, instalment 3, principal part)" for an answer that differs.
+ */
+export function bookingAttemptCauseText(attempt: BookingAttemptCause): string {
+  switch (attempt.outcome) {
+    case BookingAttemptOutcome.Unavailable:
+      return attempt.unavailableCause ?? 'unavailable';
+    case BookingAttemptOutcome.Rejected:
+      return attempt.rejectionCode === null ? 'rejected' : `rejected (${attempt.rejectionCode})`;
+    case BookingAttemptOutcome.Mismatch:
+      return attempt.mismatchFields.length === 0 ? 'mismatch' : `mismatch (${mismatchFieldsText(attempt.mismatchFields)})`;
+    case BookingAttemptOutcome.Succeeded:
+      return 'succeeded';
+  }
+}
+
+/** The latest failed attempt behind an exception, with its cause in staff words. */
+export interface BookingExceptionCauseView extends BookingAttemptCause {
+  readonly text: string;
+}
+
+/** What a booking exceptions row adds to a case summary. */
+export interface BookingExceptionView {
+  readonly kind: BookingExceptionKind;
+  /** One of BOOKING_EXCEPTION_LABELS: the words the case page uses for the same state. */
+  readonly label: string;
+  /** The latest failed attempt of the kind (book for a failed booking, payout for a failed payout); null when no payout was started. */
+  readonly cause: BookingExceptionCauseView | null;
+}
+
+/** One row of GET /api/v1/applications?view=booking-exceptions: the case summary and why it is listed. */
+export interface BookingExceptionRow extends ApplicationSummary {
+  readonly bookingException: BookingExceptionView;
+}
+
+// ---------------------------------------------------------------------------
 // Messages
 // ---------------------------------------------------------------------------
 
@@ -296,6 +366,8 @@ export const BOOKING_MESSAGES = {
   /** The detail of RETRY_NOT_AVAILABLE: names the cause and says to escalate. */
   retryNotAvailable: (cause: RetryBlockingCause): string =>
     `The latest attempt ended with the cause "${cause}". Retrying will not help. Escalate this case.`,
+  /** The 422 message for a `view` other than APPLICATION_LIST_VIEWS. */
+  listViewInvalid: `The view must be one of: ${APPLICATION_LIST_VIEWS.join(', ')}.`,
   /** The loan account panel when the core could not be read. */
   loanAccountUnavailable: (cause: ServiceUnavailableCause, accountNumber: string): string =>
     `Loan account details are unavailable right now: core banking (simulated) is unavailable (${cause}). The account ${accountNumber} is booked.`,
