@@ -79,7 +79,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
 ## 2. Simulated disbursement destination (AIM-8) [backend-dev]
 
-- [ ] 2.1 Make these changes in `apps/api/src/adapters/disbursement/` and `core-sim/` (design
+- [x] 2.1 Make these changes in `apps/api/src/adapters/disbursement/` and `core-sim/` (design
   D10):
   - validate `destinationAccount` against `^[0-9]{10,16}$` in `invalid-disburse-fields.ts`;
   - include it in `fingerprintDisburse`;
@@ -88,7 +88,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
   Update 4a's existing disbursement tests to send a destination. Verify: those tests pass with
   only the added field.
-- [ ] 2.2 [qa-tester] Write tests for these Scenarios. Verify they pass:
+- [x] 2.2 [qa-tester] Write tests for these Scenarios. Verify they pass:
   - simulated-disbursement › "Disbursing net proceeds", "Disbursing gross proceeds", "The
     destination account is stored", "A replay returns the destination account"
   - simulated-disbursement › "Account number with a control character", "Destination account
