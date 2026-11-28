@@ -319,8 +319,12 @@ account-read call has a deadline, and a test asserts it.
 The product owner decided in the second proposal review that a repeat of submit, check, booking
 retry or payout retry, with the same key, action, body and user, returns the original result
 with 200 and changes nothing, as loan-applications submit does.
-- The result is rebuilt from the append-only records that request wrote, so it is exactly what
-  the first response said. The console re-reads the case separately.
+- The result is rebuilt from the append-only records that request wrote. Once that request has
+  finished, it is exactly what the first response said. A repeat that arrives while the first
+  request is still running (for example, while a check is paying out) returns what that request
+  has recorded so far. The product owner accepted this on 2026-11-28, rather than a 409 "in
+  progress" answer, because a stopped request and a running one leave the same records. The
+  console re-reads the case separately.
 - The same key with another action, body or user gets 409 `IDEMPOTENCY_KEY_REUSED`.
 
 This replaced "replays as slice 3 does" in R3, which returned the case as it is at the time of
