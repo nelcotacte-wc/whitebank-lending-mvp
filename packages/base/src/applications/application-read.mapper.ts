@@ -14,8 +14,10 @@ import {
   type CasePricingView,
   type ConsentView,
   type DecisionView,
+  type DisbursementView,
   formatAmount,
   formatAmountOrNull,
+  type LoanAccountView,
   type OfferDifferenceView,
   type OfferView,
   type ReasonInstance,
@@ -324,17 +326,29 @@ export interface OfferActionState {
   readonly hasTermsToOffer: boolean;
 }
 
+/** The booking and the viewer, for the actions that depend on who made the booking: maker is not checker. */
+export interface BookingActionState {
+  readonly makerId: string;
+  readonly viewerId: string;
+}
+
 /**
  * What the API would accept now from this viewer, by role and status: the loan
  * officer's `recommend` on a REFERRED case, the approver's `decide` on a
  * RECOMMENDED one, and the loan officer's `prepareOffer` (an AUTO_APPROVED or
  * APPROVED case with terms and no offer) and `acceptOffer` (the same statuses,
  * with an offer), and loan operations' `submitBooking` (an OFFER_ACCEPTED case with no booking
- * yet). The record-level refusals (the recommender deciding, an
+ * yet), and the supervisor's `checkBooking` (a BOOKING_PENDING_CHECK case whose maker is someone else). The record-level refusals (the recommender deciding, an
  * authority that does not cover the case) stay with the API and the viewer's
  * authority.
  */
-export function toCaseActions(role: Role, status: ApplicationStatus, offer: OfferActionState, bookingSubmitted = false): CaseActions {
+export function toCaseActions(
+  role: Role,
+  status: ApplicationStatus,
+  offer: OfferActionState,
+  bookingSubmitted = false,
+  booking: BookingActionState | null = null,
+): CaseActions {
   const offerable =
     role === Role.LoanOfficer && (status === ApplicationStatus.AutoApproved || status === ApplicationStatus.Approved);
   return {
@@ -343,8 +357,13 @@ export function toCaseActions(role: Role, status: ApplicationStatus, offer: Offe
     prepareOffer: offerable && !offer.offerPrepared && offer.hasTermsToOffer,
     acceptOffer: offerable && offer.offerPrepared,
     submitBooking: role === Role.LoanOperations && status === ApplicationStatus.OfferAccepted && !bookingSubmitted,
-    // TODO(AIM-7/AIM-8, group 5 onward): the check and the retries are computed with their API; false until then.
-    checkBooking: false,
+    // A supervisor other than the maker can check a booking that is waiting for it. Without the booking, the maker is unknown, so no.
+    checkBooking:
+      role === Role.LoanOperationsSupervisor &&
+      status === ApplicationStatus.BookingPendingCheck &&
+      booking !== null &&
+      booking.makerId !== booking.viewerId,
+    // TODO(AIM-7/AIM-8, group 6): the retries are computed with their API; false until then.
     retryBooking: false,
     retryDisbursement: false,
   };
@@ -498,6 +517,10 @@ export function toDetail(parts: {
   readonly acceptance: AcceptanceView | null;
   /** Null until loan operations submits the booking. */
   readonly booking: BookingView | null;
+  /** Null unless an account number is stored for the case (design D9). */
+  readonly loanAccount: LoanAccountView | null;
+  /** Null until a payout succeeded. */
+  readonly disbursement: DisbursementView | null;
 }): ApplicationDetail {
   const { application, applicant } = parts;
   const applicantView: ApplicationApplicantView = {
@@ -529,9 +552,9 @@ export function toDetail(parts: {
     offer: parts.offer,
     acceptance: parts.acceptance,
     booking: parts.booking,
-    // TODO(AIM-7/AIM-8, group 5 onward): read from the core and the payout attempts; null until then.
-    loanAccount: null,
-    disbursement: null,
+    loanAccount: parts.loanAccount,
+    disbursement: parts.disbursement,
+    // TODO(AIM-7/AIM-8, task 7.1): built from the comparison functions; null until then.
     recordsAgree: null,
   };
 }

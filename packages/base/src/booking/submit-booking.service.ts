@@ -30,7 +30,6 @@ import {
   BOOKING_OFFER_CONSTRAINT,
   BookingsRepository,
 } from './bookings.repository';
-import { assertValidDestinationAccount } from './destination-account';
 import { submitBookingFingerprint } from './submit-booking-fingerprint';
 
 /** What a submit answers: the original result, and whether it is a replay (the controller sets the header). */
@@ -59,15 +58,14 @@ export class SubmitBookingService {
 
   /**
    * Check order (the first failure answers): the key (replay or reuse, across all three key columns), the
-   * case in the caller's tenant and view and the caller's role, its version, its status, then the
-   * destination. The body's `version` is validated before this is called.
+   * case in the caller's tenant and view and the caller's role, its version, then its status. The body
+   * (`version` and the 10 to 16 digit `destinationAccount`) is validated at the boundary before this is called.
    *
    * @throws IdempotencyKeyReusedError (409) when the key was used by another user, action, case or body.
    * @throws NotFoundError (404) for an unknown case or one in another tenant.
    * @throws RoleNotAllowedError (403) when the caller is not loan operations or the case is outside their view.
    * @throws ConcurrentUpdateError (409) when the case version is not `request.version`, or another move won.
    * @throws InvalidStatusTransitionError (409) when the case is at the current version but not OFFER_ACCEPTED.
-   * @throws ValidationFailedError (422) when the destination is not 10 to 16 digits.
    */
   async submit(
     principal: Principal,
@@ -82,7 +80,6 @@ export class SubmitBookingService {
     }
 
     const application = await this.loadSubmittable(principal, applicationId, request);
-    assertValidDestinationAccount(request.destinationAccount);
     const acceptance = await this.acceptances.findByApplicationId(application.id);
     if (!acceptance) {
       // A case is OFFER_ACCEPTED only with an acceptance stored in the same transaction, so this is a defect.

@@ -1,11 +1,11 @@
-import { REVIEW_MESSAGES, type SubmitBookingRequest } from '@whitebank-lending-mvp/core';
-import { Allow, IsDefined, IsInt, Min } from 'class-validator';
+import { BOOKING_MESSAGES, REVIEW_MESSAGES, type SubmitBookingRequest } from '@whitebank-lending-mvp/core';
+import { IsDefined, IsInt, IsString, Matches, Min } from 'class-validator';
 
 /**
- * POST /api/applications/:id/booking body. `version` is checked here. `destinationAccount` is only
- * allowed through: its 10 to 16 digit rule is applied by the service after the version and status
- * checks (design D3 step 3), so a stale page or a wrong status is answered before a bad destination.
- * Unknown fields are refused by the global pipe (422).
+ * POST /api/v1/applications/:id/booking body. `version` is the case version the page was rendered from.
+ * `destinationAccount` is a synthetic settlement account: 10 to 16 digits and nothing else (the same
+ * rule as the database CHECK on bookings). A missing, non-string or malformed value is a 422 field error
+ * before any business check, and the value is not echoed back. Unknown fields are refused by the global pipe (422).
  */
 export class SubmitBookingDto implements SubmitBookingRequest {
   @IsDefined({ message: REVIEW_MESSAGES.versionRequired })
@@ -13,6 +13,7 @@ export class SubmitBookingDto implements SubmitBookingRequest {
   @Min(1, { message: REVIEW_MESSAGES.versionInvalid })
   declare readonly version: number;
 
-  @Allow()
+  @IsString({ message: BOOKING_MESSAGES.destinationAccountInvalid })
+  @Matches(/^[0-9]{10,16}$/, { message: BOOKING_MESSAGES.destinationAccountInvalid })
   declare readonly destinationAccount: string;
 }

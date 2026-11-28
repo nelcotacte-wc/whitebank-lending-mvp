@@ -1,4 +1,4 @@
-import type { CreditBureauReport, KycAmlResult } from '@whitebank-lending-mvp/contracts';
+import type { CoreBankingPort, CreditBureauReport, KycAmlResult } from '@whitebank-lending-mvp/contracts';
 import {
   ApplicationStatus,
   CONSENT_CHANNEL_LABELS,
@@ -21,6 +21,7 @@ import { BookingCheck } from '../booking/booking-check.entity';
 import { BookingChecksRepository } from '../booking/booking-checks.repository';
 import { Booking } from '../booking/booking.entity';
 import { BookingsRepository } from '../booking/bookings.repository';
+import { LoanAccountReader } from '../booking/loan-account-reader';
 import { DecisionRecord } from '../decisioning/decision-record.entity';
 import { DecisionRecordsRepository } from '../decisioning/decision-records.repository';
 import { decide, ENGINE_VERSION, toStoredParts } from '../decisioning/engine';
@@ -56,6 +57,10 @@ import { ApplicationConsentsRepository } from './application-consents.repository
 import { ApplicationReadService } from './application-read.service';
 import { Application } from './application.entity';
 import { ApplicationsRepository } from './applications.repository';
+
+const NO_CORE = {
+  findLoanAccount: () => Promise.reject(new Error('The core must not be read for a case with no booked account')),
+} as unknown as CoreBankingPort;
 
 const NO_TIMEOUT_MARKER = 'unused';
 void NO_TIMEOUT_MARKER;
@@ -151,6 +156,8 @@ describe('ApplicationReadService (loan-applications and automated-decision specs
       new BookingsRepository(dataSource.getRepository(Booking)),
       new BookingChecksRepository(dataSource.getRepository(BookingCheck)),
       new BookingAttemptsRepository(dataSource.getRepository(BookingAttempt)),
+      // No case here is booked, so the core is never asked; a call would be a defect.
+      new LoanAccountReader(NO_CORE, 1000),
     );
   });
 
@@ -571,6 +578,16 @@ describe('ApplicationReadService (loan-applications and automated-decision specs
 
       expect(detail.status).toBe('RECOMMENDED');
       expect(detail.reference).toMatch(/^APP-\d+$/);
+    });
+
+    it('shows no loan account and no disbursement for a case with no booking, without asking the core', async () => {
+      const { id } = await decideCase(joel());
+
+      const detail = await service.getDetail(paolo, id);
+
+      expect(detail.loanAccount).toBeNull();
+      expect(detail.disbursement).toBeNull();
+      expect(detail.recordsAgree).toBeNull();
     });
 
     it('shows the referred case as Paolo Tan sees it (the case page contents)', async () => {

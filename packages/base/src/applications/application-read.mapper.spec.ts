@@ -1,4 +1,4 @@
-import { ApplicationStatus, RecommendDecision, ReviewReasonCode, Role, toDecimal } from '@whitebank-lending-mvp/core';
+import { ApplicationStatus, type DecisionView, RecommendDecision, ReviewReasonCode, Role, toDecimal } from '@whitebank-lending-mvp/core';
 import type { CaseEvent } from '../application-lifecycle/case-event.entity';
 import type { OfferAcceptance } from '../offers/offer-acceptance.entity';
 import type { Offer } from '../offers/offer.entity';
@@ -12,11 +12,13 @@ import {
   toCaseActions,
   toCaseEventView,
   toChangesView,
+  toDetail,
   toOfferView,
   toPricingView,
   toRecommendationView,
   UNKNOWN_STAFF_NAME,
 } from './application-read.mapper';
+import type { Application } from './application.entity';
 
 function event(overrides: Partial<CaseEvent>): CaseEvent {
   return {
@@ -413,5 +415,91 @@ describe('toCaseActions: submitBooking (loan-booking spec)', () => {
 
   it.each([Role.LoanOperationsSupervisor, Role.LoanOfficer, Role.Approver, Role.TenantAdmin])('does not offer it to %s', (role) => {
     expect(toCaseActions(role, ApplicationStatus.OfferAccepted, WITH_OFFER).submitBooking).toBe(false);
+  });
+});
+
+describe('toCaseActions: checkBooking (loan-booking spec)', () => {
+  const byOther = { makerId: 'u-3', viewerId: 'u-5' };
+
+  it('offers the check to a supervisor other than the maker on a BOOKING_PENDING_CHECK case', () => {
+    expect(toCaseActions(Role.LoanOperationsSupervisor, ApplicationStatus.BookingPendingCheck, WITH_OFFER, true, byOther).checkBooking).toBe(true);
+  });
+
+  it('does not offer it to the maker, even in the supervisor role', () => {
+    const maker = { makerId: 'u-3', viewerId: 'u-3' };
+    expect(toCaseActions(Role.LoanOperationsSupervisor, ApplicationStatus.BookingPendingCheck, WITH_OFFER, true, maker).checkBooking).toBe(false);
+  });
+
+  it('does not offer it when the booking is unknown', () => {
+    expect(toCaseActions(Role.LoanOperationsSupervisor, ApplicationStatus.BookingPendingCheck, WITH_OFFER, true).checkBooking).toBe(false);
+  });
+
+  it.each([ApplicationStatus.OfferAccepted, ApplicationStatus.BookingFailed, ApplicationStatus.Booked, ApplicationStatus.Disbursed])(
+    'does not offer it on a %s case',
+    (status) => {
+      expect(toCaseActions(Role.LoanOperationsSupervisor, status, WITH_OFFER, true, byOther).checkBooking).toBe(false);
+    },
+  );
+
+  it.each([Role.LoanOperations, Role.LoanOfficer, Role.Approver, Role.TenantAdmin])('does not offer it to %s', (role) => {
+    expect(toCaseActions(role, ApplicationStatus.BookingPendingCheck, WITH_OFFER, true, byOther).checkBooking).toBe(false);
+  });
+});
+
+describe('toDetail: loanAccount, disbursement and the fields that come later (loan-disbursement spec)', () => {
+  const application = {
+    id: 'a-1',
+    reference: 'APP-1',
+    status: 'DISBURSED',
+    version: 9,
+    amount: toDecimal('150000'),
+    tenorMonths: 24,
+    declaredMonthlyIncome: toDecimal('50000'),
+    verifiedMonthlyIncome: toDecimal('50000'),
+    createdAt: new Date('2026-11-28T01:00:00.000Z'),
+  } as unknown as Application;
+  const base = {
+    application,
+    applicant: { id: 'p-1', fullName: 'Maria Santos', customerRef: 'SYN-0001' },
+    decision: { inputs: { ageYears: 34 } } as unknown as DecisionView,
+    consents: [],
+    events: [],
+    productLabel: 'Personal loan v1',
+    recommendations: [],
+    approverDecisions: [],
+    viewerAuthority: null,
+    actions: toCaseActions(Role.LoanOperations, ApplicationStatus.Disbursed, { offerPrepared: true, hasTermsToOffer: true }),
+    pricing: null,
+    offer: null,
+    acceptance: null,
+    booking: null,
+  };
+
+  it('carries the loan account and the disbursement it is given, and keeps records-agree and the retries for task 7.1 and group 6', () => {
+    const loanAccount = { status: 'unavailable', cause: 'outage', accountNumber: 'SIM-LA-000001' } as const;
+    const disbursement = {
+      reference: 'SIM-DB-000001',
+      accountNumber: 'SIM-LA-000001',
+      netAmount: '147000.00',
+      processingFeeDeducted: '3000.00',
+      destinationAccount: '100200300401',
+      disbursedAt: '2026-12-01T10:05:00.000Z',
+      provider: 'Simulated disbursement',
+      simulated: true,
+    } as const;
+
+    const detail = toDetail({ ...base, loanAccount, disbursement });
+
+    expect(detail.loanAccount).toEqual(loanAccount);
+    expect(detail.disbursement).toEqual(disbursement);
+    expect(detail.recordsAgree).toBeNull();
+    expect(detail.actions).toMatchObject({ retryBooking: false, retryDisbursement: false });
+  });
+
+  it('carries null for both when the case has neither', () => {
+    const detail = toDetail({ ...base, loanAccount: null, disbursement: null });
+
+    expect(detail.loanAccount).toBeNull();
+    expect(detail.disbursement).toBeNull();
   });
 });

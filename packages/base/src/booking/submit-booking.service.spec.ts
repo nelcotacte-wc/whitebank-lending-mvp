@@ -7,7 +7,6 @@ import {
   type Principal,
   Role,
   RoleNotAllowedError,
-  ValidationFailedError,
 } from '@whitebank-lending-mvp/core';
 import { QueryFailedError } from 'typeorm';
 import { BOOKING_APPLICATION_CONSTRAINT, BOOKING_IDEMPOTENCY_CONSTRAINT } from './bookings.repository';
@@ -197,19 +196,19 @@ describe('SubmitBookingService.submit (loan-booking spec)', () => {
     await expect(setup({ application: null }).service.submit(marco, APPLICATION_ID, request, KEY)).rejects.toBeInstanceOf(NotFoundError);
   });
 
-  it('refuses a stale version with CONCURRENT_UPDATE, before the status and the destination (Submit from a stale page)', async () => {
+  it('refuses a stale version with CONCURRENT_UPDATE, before the status (Submit from a stale page)', async () => {
     const { service, bookings } = setup({ version: 4, status: ApplicationStatus.BookingFailed });
 
-    await expect(service.submit(marco, APPLICATION_ID, { version: 3, destinationAccount: 'bad' }, KEY)).rejects.toBeInstanceOf(ConcurrentUpdateError);
+    await expect(service.submit(marco, APPLICATION_ID, { version: 3, destinationAccount: request.destinationAccount }, KEY)).rejects.toBeInstanceOf(ConcurrentUpdateError);
     expect(bookings.record).not.toHaveBeenCalled();
   });
 
   it.each([ApplicationStatus.BookingPendingCheck, ApplicationStatus.BookingFailed, ApplicationStatus.Booked, ApplicationStatus.Disbursed])(
-    'refuses a %s case at the current version with INVALID_STATUS_TRANSITION, before the destination',
+    'refuses a %s case at the current version with INVALID_STATUS_TRANSITION',
     async (status) => {
       const { service, bookings } = setup({ status });
 
-      await expect(service.submit(marco, APPLICATION_ID, { version: 4, destinationAccount: 'bad' }, KEY)).rejects.toBeInstanceOf(InvalidStatusTransitionError);
+      await expect(service.submit(marco, APPLICATION_ID, request, KEY)).rejects.toBeInstanceOf(InvalidStatusTransitionError);
       expect(bookings.record).not.toHaveBeenCalled();
     },
   );
@@ -220,18 +219,7 @@ describe('SubmitBookingService.submit (loan-booking spec)', () => {
     await expect(service.submit(marco, APPLICATION_ID, request, KEY)).rejects.toBeInstanceOf(RoleNotAllowedError);
   });
 
-  it.each(['100200300', '10020030040100000', '10020030040A', '1002-0030-0401', undefined, 100200300401])(
-    'refuses the destination %p with 422 and stores nothing',
-    async (destinationAccount) => {
-      const { service, bookings, lifecycle } = setup();
-
-      await expect(service.submit(marco, APPLICATION_ID, { version: 4, destinationAccount } as never, KEY)).rejects.toBeInstanceOf(ValidationFailedError);
-      expect(bookings.record).not.toHaveBeenCalled();
-      expect(lifecycle.move).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each(['1002003004', '1002003004010000'])('accepts the destination %s on the limit', async (destinationAccount) => {
+  it.each(['1002003004', '1002003004010000'])('stores the destination %s on the limit as sent', async (destinationAccount) => {
     const { service, bookings } = setup();
 
     await service.submit(marco, APPLICATION_ID, { version: 4, destinationAccount }, KEY);

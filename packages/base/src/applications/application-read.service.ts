@@ -20,8 +20,9 @@ import { Applicant } from '../applicants/applicant.entity';
 import { CaseEventsRepository } from '../application-lifecycle/case-events.repository';
 import { BookingAttemptsRepository } from '../booking/booking-attempts.repository';
 import { BookingChecksRepository } from '../booking/booking-checks.repository';
-import { toBookingView } from '../booking/booking-view';
+import { storedAccountNumber, toBookingView, toDisbursementView } from '../booking/booking-view';
 import { BookingsRepository } from '../booking/bookings.repository';
+import { LoanAccountReader } from '../booking/loan-account-reader';
 import { DecisionRecord } from '../decisioning/decision-record.entity';
 import { DecisionRecordsRepository } from '../decisioning/decision-records.repository';
 import { replay } from '../decisioning/engine/replay';
@@ -89,6 +90,7 @@ export class ApplicationReadService {
     private readonly bookings: BookingsRepository,
     private readonly bookingChecks: BookingChecksRepository,
     private readonly bookingAttempts: BookingAttemptsRepository,
+    private readonly loanAccounts: LoanAccountReader,
   ) {}
 
   /** The seeded applicants and the newest personal loan version's limits, for the application form. */
@@ -226,6 +228,9 @@ export class ApplicationReadService {
       ...(bookingCheck ? [bookingCheck.checkerId] : []),
       ...bookingAttempts.map((attempt) => attempt.triggeredBy),
     ]);
+    const accountNumber = storedAccountNumber(application.status, bookingAttempts);
+    // The core is asked last and with a deadline; an outage or a timeout is an answer, so the case still loads (design D9).
+    const loanAccount = accountNumber === null ? null : await this.loanAccounts.read(application.tenantId, accountNumber);
     const viewerAuthority = await this.viewerAuthority(principal, decision, recommendations[0] ?? null);
     const recommendedTerms = recommendedTermsOf(decision);
     return toDetail({
@@ -241,11 +246,13 @@ export class ApplicationReadService {
       actions: toCaseActions(principal.role, application.status, {
         offerPrepared: offer !== null,
         hasTermsToOffer: hasTermsToOffer(application.status, decision),
-      }, booking !== null),
+      }, booking !== null, booking ? { makerId: booking.makerId, viewerId: principal.userId } : null),
       pricing: await this.pricing(product, decision),
       offer: offer ? toOfferView(offer, offerDifference(offer, application, recommendedTerms), staffNames) : null,
       acceptance: acceptance ? toAcceptanceView(acceptance, applicant.fullName, staffNames) : null,
       booking: booking ? toBookingView(booking, bookingStaff, bookingCheck, bookingAttempts) : null,
+      loanAccount,
+      disbursement: booking ? toDisbursementView(booking, bookingAttempts) : null,
     });
   }
 
