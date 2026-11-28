@@ -144,6 +144,18 @@ export function postCheck(testApp: TestApp, token: string, id: string, body: unk
   return Promise.resolve(key === null ? call.send(body as object) : call.set('Idempotency-Key', key).send(body as object));
 }
 
+/** POST /applications/:id/booking/retry. The body is sent as given; a null key sends no Idempotency-Key header. */
+export function postBookingRetry(testApp: TestApp, token: string, id: string, body: unknown, key: string | null = randomUUID()): Promise<Response> {
+  const call = testApp.http().post(apiPath(`/applications/${id}/booking/retry`)).set(bearer(token));
+  return Promise.resolve(key === null ? call.send(body as object) : call.set('Idempotency-Key', key).send(body as object));
+}
+
+/** POST /applications/:id/disbursement/retry. The body is sent as given; a null key sends no Idempotency-Key header. */
+export function postPayoutRetry(testApp: TestApp, token: string, id: string, body: unknown, key: string | null = randomUUID()): Promise<Response> {
+  const call = testApp.http().post(apiPath(`/applications/${id}/disbursement/retry`)).set(bearer(token));
+  return Promise.resolve(key === null ? call.send(body as object) : call.set('Idempotency-Key', key).send(body as object));
+}
+
 /** The body of a check (and of the retries): the case version the page was rendered from. */
 export const checkBody = (version: number): Record<string, unknown> => ({ version });
 
