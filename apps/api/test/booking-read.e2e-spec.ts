@@ -304,6 +304,39 @@ describe('loan-disbursement: the case page shows the disbursement', () => {
     expect(centavos(read.disbursement!.netAmount) + centavos(read.disbursement!.processingFeeDeducted)).toBe(centavos(principal));
   });
 
+  it('F2 schedule on the case read: line 36 falls due three years after the booking day and carries the rounding remainder to the centavo', async () => {
+    const joel = await joelPending();
+    await disbursedBy(joel);
+
+    const read = await readCase(testApp, tokens.marco, joel.id);
+
+    expect(read.loanAccount?.status).toBe('available');
+    const account = read.loanAccount?.status === 'available' ? read.loanAccount.account : undefined;
+    // The test clock reads 2026-11-27, so the booking day's schedule runs from that value date.
+    expect(account?.valueDate).toBe('2026-11-27');
+    expect(account?.schedule).toHaveLength(36);
+    expect(account?.schedule.find((line) => line.instalmentNumber === 36)).toEqual({
+      instalmentNumber: 36,
+      dueDate: '2029-11-27',
+      instalment: '5253.45',
+      principalPart: '3333.45',
+      interestPart: '1920.00',
+    });
+  });
+
+  it('F1 schedule on the case read: an instalment of 8050.00 is a principal part of 6250.00 plus an interest part of 1800.00', async () => {
+    const maria = await mariaPending();
+    await disbursedBy(maria);
+
+    const read = await readCase(testApp, tokens.marco, maria.id);
+
+    const account = read.loanAccount?.status === 'available' ? read.loanAccount.account : undefined;
+    expect(account?.schedule).toHaveLength(24);
+    const line = account?.schedule.find((candidate) => candidate.instalmentNumber === 12);
+    expect(line).toMatchObject({ instalment: '8050.00', principalPart: '6250.00', interestPart: '1800.00' });
+    expect(centavos(line!.principalPart) + centavos(line!.interestPart)).toBe(centavos(line!.instalment));
+  });
+
   it('a case that has not been paid out shows no disbursement and lists its payout attempts with their cause', async () => {
     const maria = await mariaPending();
     await bookedAfterPayoutOutage(maria);

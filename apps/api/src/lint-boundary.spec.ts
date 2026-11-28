@@ -12,11 +12,9 @@ import { promisify } from 'node:util';
 const run = promisify(execFile);
 const repoRoot = path.resolve(__dirname, '../../..');
 
-const probe = [
-  "import { ProcessedKey } from '../adapters/core-sim/processed-key.entity';",
-  'export const probe = ProcessedKey;',
-  '',
-].join('\n');
+function probeFor(specifier: string): string {
+  return [`import { Internal } from '${specifier}';`, 'export const probe = Internal;', ''].join('\n');
+}
 
 const lintScript = `
 const { ESLint } = require('eslint');
@@ -43,8 +41,8 @@ interface LintMessage {
   message: string;
 }
 
-async function boundaryErrors(filePath: string): Promise<string[]> {
-  const { stdout } = await run(process.execPath, ['-e', lintScript, probe, path.join(repoRoot, filePath)], {
+async function boundaryErrors(filePath: string, specifier: string): Promise<string[]> {
+  const { stdout } = await run(process.execPath, ['-e', lintScript, probeFor(specifier), path.join(repoRoot, filePath)], {
     cwd: repoRoot,
     maxBuffer: 10 * 1024 * 1024,
   });
@@ -55,13 +53,21 @@ async function boundaryErrors(filePath: string): Promise<string[]> {
 }
 
 describe('simulated core import boundary (G-16)', () => {
-  it('rejects a core-sim entity import from lending code', async () => {
-    const errors = await boundaryErrors('apps/api/src/applications/boundary-probe.ts');
+  it.each([
+    ['core-sim', '../adapters/core-sim/processed-key.entity'],
+    ['core-banking', '../adapters/core-banking/loan-account.entity'],
+    ['disbursement', '../adapters/disbursement/disbursement.entity'],
+  ])('rejects a %s internal import from lending code', async (_adapter, specifier) => {
+    const errors = await boundaryErrors('apps/api/src/applications/boundary-probe.ts', specifier);
     expect(errors).toHaveLength(1);
   });
 
-  it('allows the same import inside the adapters', async () => {
-    const errors = await boundaryErrors('apps/api/src/adapters/boundary-probe.ts');
+  it.each([
+    ['core-sim', '../adapters/core-sim/processed-key.entity'],
+    ['core-banking', '../adapters/core-banking/loan-account.entity'],
+    ['disbursement', '../adapters/disbursement/disbursement.entity'],
+  ])('allows the same %s import inside the adapters', async (_adapter, specifier) => {
+    const errors = await boundaryErrors('apps/api/src/adapters/boundary-probe.ts', specifier);
     expect(errors).toEqual([]);
   });
 });

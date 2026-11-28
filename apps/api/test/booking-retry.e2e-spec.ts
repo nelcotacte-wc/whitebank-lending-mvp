@@ -236,6 +236,20 @@ const corePayouts = (id: string): Promise<CorePayoutRow[]> =>
 const storedBookingKeys = async (id: string): Promise<{ booking_key: string; disbursement_key: string }> =>
   (await rows<{ booking_key: string; disbursement_key: string }>('SELECT booking_key, disbursement_key FROM bookings WHERE application_id = $1', [id]))[0]!;
 
+/**
+ * Both requests are waiting on the held row, not still reading. pg_stat_activity cuts the retry's long application
+ * SELECT before its locking clause, so the statement text cannot be told apart here; the wait event can: only a write or
+ * a locking read waits on another transaction's row lock ("transactionid", or "tuple" when queued behind a waiter),
+ * and a plain read never does.
+ */
+async function expectParkedOnTheRowLock(): Promise<void> {
+  const waits = await rows<{ wait_event: string }>(
+    `SELECT wait_event FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()`,
+  );
+  expect(waits.length).toBeGreaterThanOrEqual(2);
+  expect(waits.filter((wait) => !['transactionid', 'tuple'].includes(wait.wait_event))).toEqual([]);
+}
+
 /** Spies on every call to the simulated core and the payout service, starting from zero calls. */
 function watchServices(): {
   expectNone: () => void;
@@ -869,6 +883,7 @@ describe('loan-booking: concurrent retries on one case have one winner', () => {
       const first = postBookingRetry(testApp, tokens.marco, maria.id, checkBody(6));
       const second = postBookingRetry(testApp, tokens.marco, maria.id, checkBody(6));
       await barrier.untilBlocked(2);
+      await expectParkedOnTheRowLock();
       await barrier.release();
       responses = await Promise.all([first, second]);
     } finally {
@@ -1233,6 +1248,21 @@ describe('loan-disbursement: only loan operations retries a payout, and only whe
     expect(await snapshot(maria.id)).toEqual(before);
   });
 
+  it('Stale page on retry: a payout retry sending version 6 for a case already DISBURSED at version 7 is 409 and sends nothing', async () => {
+    const maria = await mariaPending();
+    await bookedAfterPayoutOutage(maria);
+    const disbursed = await postPayoutRetry(testApp, tokens.marco, maria.id, checkBody(6));
+    expect(resultOf(disbursed)).toMatchObject({ status: 'DISBURSED', version: 7 });
+    const before = await snapshot(maria.id);
+    const watch = watchServices();
+
+    const response = await postPayoutRetry(testApp, tokens.marco, maria.id, checkBody(6));
+
+    expectProblem(response, 409, 'CONCURRENT_UPDATE');
+    watch.expectNone();
+    expect(await snapshot(maria.id)).toEqual(before);
+  });
+
   it('a role refusal comes before a stale-version refusal', async () => {
     const maria = await mariaPending();
     await bookedAfterPayoutOutage(maria);
@@ -1449,6 +1479,7 @@ describe('loan-disbursement: two payout retries from one version have one winner
       const first = postPayoutRetry(testApp, tokens.marco, maria.id, checkBody(6));
       const second = postPayoutRetry(testApp, tokens.marco, maria.id, checkBody(6));
       await barrier.untilBlocked(2);
+      await expectParkedOnTheRowLock();
       await barrier.release();
       responses = await Promise.all([first, second]);
     } finally {

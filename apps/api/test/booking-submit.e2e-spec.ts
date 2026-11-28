@@ -267,7 +267,7 @@ describe('loan-booking: the payout destination is a synthetic account number of 
 
     const response = await postBooking(testApp, tokens.marco, maria.id, bookingBody(maria.version, destination));
 
-    expectFieldError(expectProblem(response, 422, 'VALIDATION_FAILED'), 'destinationAccount');
+    expectFieldError(expectProblem(response, 422, 'VALIDATION_FAILED'), 'destinationAccount', DESTINATION_MESSAGE);
     expect(await storedCase(testApp, maria.id)).toEqual(before);
   });
 
@@ -618,6 +618,7 @@ describe('role-access: the booking submit', () => {
     ['Leo Santiago (admin console)', 'leo', 403],
   ] as const)('Every role against every endpoint, POST /booking: %s gets %s', async (_label, who, expected) => {
     // A body with no destination: loan operations passes the role check and is stopped by validation, so no case is booked.
+    // The two allowed roles (marco, nina) therefore get 422, not 2xx: same precedent as access.e2e's role matrix.
     const maria = await mariaOfferAccepted(testApp, tokens);
     const before = await storedCase(testApp, maria.id);
 
@@ -854,7 +855,9 @@ describe('application-lifecycle: the transition table and refused moves', () => 
 
     const error = await attemptMove(id, ApplicationStatus.OfferAccepted, 'BOOKING_PENDING_CHECK', system, 4);
 
+    // The lifecycle refuses a system actor with a plain Error (it has no HTTP code): an internal misuse, not a role refusal.
     expect(error).toBeInstanceOf(Error);
+    expect(error).toMatchObject({ message: 'The system cannot make a move reserved for staff' });
     expect(await storedCase(testApp, id)).toEqual(before);
   });
 });
