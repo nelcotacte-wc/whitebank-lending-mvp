@@ -1,0 +1,109 @@
+# Architecture: Lifecycle and decisioning
+
+Part of the [solution architecture](README.md). Section numbers (§n) are the same in every file; the README maps each to its file.
+
+## 6. Application lifecycle
+
+**Answers:** LND-WF-001 (stages), WF-005 (maker-checker on approval, override, booking, disbursement), WF-009 (counter-offer), WF-011 (history), WF-012 (withdrawal, expiry, cancellation), LND-BKG-001, BKG-004, BKG-005, LND-CMP-002, CMP-005; PRD flows F1, F2; mechanics cap. 1, 4, 5, std. 4–6.
+
+**Design:** one status machine for the personal loan. A status changes only through a transition table that names the actor and the guard; the move, its guard and its history entry share one transaction, and each move states the record version it starts from.
+
+```mermaid
+stateDiagram-v2
+  [*] --> DRAFT : loan officer captures
+  DRAFT --> SUBMITTED : loan officer submits, idempotency key
+  SUBMITTED --> AUTO_APPROVED : system, decision record
+  SUBMITTED --> AUTO_DECLINED : system, decision record
+  SUBMITTED --> REFERRED : system, decision record
+  REFERRED --> INFO_REQUESTED : loan officer asks borrower
+  INFO_REQUESTED --> REFERRED : information received
+  REFERRED --> RECOMMENDED : loan officer, reason if it differs
+  RECOMMENDED --> APPROVED : approver, not the recommender, within authority
+  RECOMMENDED --> DECLINED : approver, reason
+  RECOMMENDED --> REFERRED : approver returns, reason
+  AUTO_APPROVED --> OFFER_ACCEPTED : loan officer records acceptance and signature
+  APPROVED --> OFFER_ACCEPTED : loan officer records acceptance and signature
+  OFFER_ACCEPTED --> BOOKING_PENDING_CHECK : loan operations submits, key created
+  BOOKING_PENDING_CHECK --> BOOKED : supervisor, not the maker, core account created
+  BOOKING_PENDING_CHECK --> BOOKING_FAILED : system records cause
+  BOOKING_FAILED --> BOOKED : loan operations retries with the same key
+  BOOKED --> DISBURSED : system pays out under the same check
+  DRAFT --> WITHDRAWN : loan officer, reason
+  REFERRED --> WITHDRAWN : loan officer, reason
+  OFFER_ACCEPTED --> WITHDRAWN : loan officer, reason
+  AUTO_DECLINED --> [*]
+  DECLINED --> [*]
+  WITHDRAWN --> [*]
+  DISBURSED --> [*]
+
+  classDef deferred fill:#ffffff,stroke:#999999,stroke-dasharray:2 4,color:#666666
+  class INFO_REQUESTED,WITHDRAWN deferred
+```
+
+Dotted states are designed but Deferred in the MVP (G-22). Withdrawal is drawn from three statuses for readability; the design allows it from every status before BOOKING_PENDING_CHECK.
+
+| Move | Actor | Guard | PRD | MVP |
+|---|---|---|---|---|
+| capture, submit | loan officer | product limits; three consents; one open application per applicant and product; idempotency key | INT-005–007, CMP-001 | In scope; capture and submit in one request (A-29) |
+| SUBMITTED → outcome | system | knockouts, score, bands, triggers (§7); decision record in the same transaction | DEC-*, AIS-004 | In scope. The PRD's "checks" stage happens inside this one request (G-10) |
+| REFERRED ⇄ INFO_REQUESTED | loan officer; borrower answers | request recorded; answer recorded | WF-007, F2 | Deferred: the mechanics' review needs no borrower exchange |
+| REFERRED → RECOMMENDED | loan officer | approve, decline or counter-offer; reason code and note when the decision or terms differ from the automated recommendation | AIS-011, PRD 7.4 | In scope (cap. 4) |
+| RECOMMENDED → APPROVED | approver | approver id ≠ recommender id, compared in the transaction; the amount being approved and the grade within the approver's authority, else refused with `AUTHORITY_EXCEEDED`; the authority applied is stored | WF-004, WF-005, CMP-011 | In scope (cap. 1, 4). Escalation to committee Deferred (A-16) |
+| RECOMMENDED → DECLINED or back to REFERRED | approver | reason | PRD 7.4 | In scope |
+| → OFFER_ACCEPTED | loan officer for the borrower | offer figures from a core quote; simulated e-signature; disclosure acknowledged (Deferred) | WF-009, DOC-005, CMP-002, SS-002 | In scope except disclosure (G-2); acceptance by staff is MVP-only (A-15) |
+| → BOOKING_PENDING_CHECK | loan operations | pre-booking checklist: approved, accepted, signed; idempotency key created and stored | BKG-001, BKG-004 | In scope |
+| → BOOKED | loan operations supervisor | checker id ≠ maker id in the transaction; AML re-screen (Deferred); core creates account and schedule with the stored key; figures equal the offer | WF-005, BKG-002, BKG-004, CMP-005 | In scope except the re-screen (G-3) |
+| → BOOKING_FAILED | system | cause stored: unavailable (retry is safe) or rejected (retry will not help) | BKG-005 | In scope (cap. 6) |
+| BOOKING_FAILED → BOOKED | loan operations | cause is unavailable; same key and same request; the earlier check stands because the request is unchanged | BKG-004, BKG-005 | In scope (G-11) |
+| BOOKED → DISBURSED | system, under the supervisor's booking check | disbursement key; one per account; amount net or gross (G-4) | BKG-003, WF-005 | In scope (G-5) |
+| → WITHDRAWN | loan officer | reason; only before booking | WF-012 | Deferred: not required by the mechanics |
+| offer rejection, offer expiry | borrower, system | — | WF-009, WF-012 | Deferred: no borrower channel; expiry needs a clock |
+
+Refusals: a move not in the table → 409 `INVALID_STATUS_TRANSITION`; a wrong actor → 403 `ROLE_NOT_ALLOWED`; a stale version → 409 `CONCURRENT_UPDATE`. A refusal writes no history.
+
+One checker approval covers booking and disbursement: the supervisor checks one request that books the account and pays it out. That satisfies the PRD's rule that a supervisor checks bookings and disbursements (section 4, WF-005) without a second check on a payment whose amount the checked booking already fixes.
+
+**MVP scope:** personal loan only, so collateral, committee and documentation stages are Deferred; the PRD's configurable stages per product (WF-001) become one fixed machine (P1 partly deferred).
+
+---
+
+## 7. Decision pipeline
+
+**Answers:** PRD §7.1 pipeline, LND-DEC-002, DEC-005, DEC-006, DEC-007, LND-AIS-001, AIS-003, AIS-004, LND-NFR-005, NFR-011; mechanics cap. 3, std. 3.
+
+**Design:** gather data, then deterministic knockouts that nothing overrides, then a score, then bands and referral triggers. The engine is pure (no I/O), so the live decision and the replay run the same code. A missing input can refer a case, or decline it on the knockouts it can still evaluate; it never approves it.
+
+```mermaid
+flowchart LR
+  IN["Application inputs<br/>amount, tenor, incomes, age"]
+  SV["Service results<br/>bureau, KYC/AML, Simulated"]
+  KO{"Knockouts<br/>age, sanctions, existing default"}
+  SC["Scorecard version<br/>points, grade"]
+  BD{"Bands and triggers<br/>score band, above auto limit,<br/>thin file, DTI, income mismatch,<br/>service unavailable, identity not verified"}
+  AA["AUTO_APPROVED<br/>with recommended terms"]
+  RF["REFERRED<br/>with reason codes"]
+  AD["AUTO_DECLINED<br/>with reason codes"]
+  DR[("Decision record<br/>inputs, results, versions, outcome")]
+
+  IN --> KO
+  SV --> KO
+  KO -->|"any fails"| AD
+  KO -->|"all pass or not evaluable"| SC
+  SC -->|"below refer band"| AD
+  SC --> BD
+  SV -->|"bureau unavailable: no score"| BD
+  BD -->|"no trigger"| AA
+  BD -->|"any trigger"| RF
+  AA --> DR
+  RF --> DR
+  AD --> DR
+```
+
+| Element | Design | MVP |
+|---|---|---|
+| Model | Cold-start scorecard plus rules (AIS-004) | Scorecard v1, our own points (A-25); no trained model (mechanics) |
+| Outputs | Score, grade, reasons, recommended terms (AIS-001) | No probability of default |
+| Reason codes | Staff wording, plus borrower-safe wording for declines (DEC-007) | Staff wording only; borrower wording Deferred (no borrower channel) |
+| Recommended terms | Lower of the request and the income-supported amount (A-27) | In scope; what an auto-approved offer carries when they differ is G-12 |
+| Reproducibility | Stored inputs, service results, rule set, scorecard and engine versions; replay | In scope (NFR-011) |
+| Kill switch, shadow mode, model registry, test harness | PRD 7.5, AIS-007/008, DEC-004 | Deferred (mechanics: no production ML model, not the whole platform) |
