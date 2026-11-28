@@ -638,6 +638,12 @@ For a BOOKING_FAILED case, the case page SHALL show the latest cause's message (
 - **WHEN** Rina Aquino requests `GET /api/v1/applications?view=booking-exceptions`
 - **THEN** the response is 200 with an empty list
 
+#### Scenario: A loan officer sees the same rows through the API
+- **GIVEN** the same cases
+- **WHEN** Paolo Tan, a loan officer, whose case view covers every status, requests `GET /api/v1/applications?view=booking-exceptions`
+- **THEN** the response is 200 with the same rows Marco Bautista gets
+- **AND** the console shows the "Booking exceptions" tab only to loan operations and the supervisor
+
 #### Scenario: Booking exceptions filter in the console
 - **GIVEN** the same cases
 - **WHEN** Marco Bautista chooses "Booking exceptions" on the case list

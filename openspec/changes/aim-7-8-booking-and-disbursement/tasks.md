@@ -356,8 +356,8 @@ destination in the port and the simulator, and the loan account and disbursement
   - loan-disbursement › "Failed payout in the booking exceptions view", "Disbursed case leaves
     the exceptions view"
   - loan-booking › "Marco's booking exceptions", "The supervisor sees the same list", "An
-    approver sees none", "Booked cases in the exceptions tab" (API part: the list's rows and
-    labels)
+    approver sees none", "A loan officer sees the same rows through the API", "Booked cases in
+    the exceptions tab" (API part: the list's rows and labels)
   - the lines group 6 left for this group: the booking-exceptions list assertions in the retry
     Scenarios of `booking-retry.e2e-spec.ts` (for example "still lists her case, shown as
     'Booked, not yet disbursed'", "does not list it", "Booked, payout not started"), and the
