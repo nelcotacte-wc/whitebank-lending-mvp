@@ -4,6 +4,22 @@ One entry per product or technical decision. Newest first. Binding technical dec
 
 The five entries from "Deploy to dev by pushing a version tag" downwards were made before the challenge materials were released; their detail notes (`engineering-setup.md`) stayed in the planning folder and are not in this repository. They stand unless the dev environment's deploy method or the mechanics say otherwise. The deploy and CI entries are superseded below; the Claude PR review and test-result snapshot entries are not set up.
 
+## 2026-11-28 F1 and F2 through offer acceptance stay in AIM-10 part 2
+- Options considered: add the browser F1 and F2 journeys through OFFER_ACCEPTED to part 1 now; keep them in part 2, with booking, disbursement and failure-and-retry, once slice 4b is on main.
+- Chosen because: slice 3 merged (PR #7), so these journeys became possible, and the architect's gaps G-28 and G-29 place them in AIM-10. Part 1 is reviewed and clean, and part 2 can run each journey end to end through booking. Product owner decision: part 1 stays as reviewed.
+- Trade-off accepted: no browser proof of F1 and F2 past the automated decision until part 2.
+
+## 2026-11-28 Split AIM-10 into part 1 (harness, journeys to the decision) and part 2 (F2, booking, failure)
+- Options considered: wait until slices 3 and 4b are on main and deliver AIM-10 as one change and one PR; split it into part 1 now and part 2 later, each with its own change and PR.
+- Chosen because: slices 3 (AIM-4/5/6) and 4b (AIM-7/8 lending side) are in progress on other branches, and main already supports sign-in, capture, the automated decision and role refusals. Building the harness and those journeys now proves them in a real browser and takes the harness off the critical path. Product owner decision.
+- Parts: part 1 (`aim-10-browser-harness`) is the harness, the sign-in journeys, capture, the three automated outcomes, the decision record and replay check, unauthorized actions, duplicate submits, and phone-width fit. Part 2 (a later change, once slices 3 and 4b are on main) is F1 through offer acceptance, F2 (recommend, approve, offer acceptance), booking, disbursement and failure-and-retry. This replaces the AIM-10 slice in "Group backlog items into slices"; the other slices stand.
+- Trade-off accepted: two PRs for one slice, a deviation from the one-change-per-slice rule for this slice only; the video's F2 and failure journeys have no browser proof until part 2 merges.
+
+## 2026-11-28 Browser journeys use @playwright/test with Chromium only
+- Options considered: no browser tests, relying on jsdom; `@playwright/test` with Chromium only; `@playwright/test` with Chromium, Firefox and WebKit.
+- Chosen because: AIM-10 needs repeatable browser journeys at desktop and phone width, and the jsdom tests leave the real 360 px check to a browser. One browser keeps the install and the run short. The product owner approved `@playwright/test` as a dev dependency of `apps/e2e`, installed with pnpm, and the Chromium download, on 2026-11-28. Any other browser or package needs the product owner's approval first. This settles the open point on Playwright in AIM-10.
+- Trade-off accepted: no proof in Firefox or Safari; the Chromium download adds to the setup on a clean machine.
+
 ## 2026-11-28 Split the AIM-7 + AIM-8 slice into 4a (simulated core) and 4b (lending side)
 - Options considered: keep AIM-7 + AIM-8 as one OpenSpec change and one PR after slice 3; split it into slice 4a and slice 4b, each with its own change and PR.
 - Chosen because: the simulated core has no dependency on applications. Exact money, the schedule reconciliation and idempotency with a timeout after the core commits are the riskiest parts of booking, and building them now takes them off the critical path while slice 2 is in review. Product owner decision.
