@@ -209,6 +209,14 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - PRD: LND-WF-002, LND-WF-003
 - Change:
 
+## AIM-26 Route the API case-sensitively and strictly
+- Status: backlog
+- Priority: Should
+- Story: As the product engineer, I want the API to answer only its exact lower-case paths, so that a later edge, proxy or log rule that matches paths can't be bypassed by changing the letter case.
+- Proves: a hardened routing contract (a technical story, not one of the mvp-definition standards); case-sensitive (and, if chosen, strict) routing set on the Express instance before Nest creates its router, through a pre-configured Express adapter passed to `NestFactory.create` in `main.ts` and in the e2e test app; a mixed-case business path such as `/api/V1/backoffice/home` answers 404 as a problem detail; regression tests: mixed-case docs paths are 404 in production, a mixed-case sign-in answers 404 and never reaches the password check or the throttle, and a mixed-case admin home with a backoffice token cannot reach admin data. Binding note: ADR-005 amendment 2026-11-28 (`docs/adr/005-api-versioning.md`, "Amendments"), from the AIM-25 security review; Express's case-insensitive default predates AIM-25 and bypasses nothing in the app today, but fixing it is a behaviour change, so it was kept out of AIM-25.
+- PRD: none (engineering standard)
+- Change:
+
 ## Could
 
 ## AIM-18 AML re-screen before disbursement
