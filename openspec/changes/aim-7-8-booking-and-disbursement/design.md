@@ -271,6 +271,10 @@ INSERT and SELECT only. Amounts are `numeric(15,2)` (ADR-001 R1).
   A failed payout retry follows the same rule: no attempt is recorded if the case moved
   meanwhile, and the answer is 409 `CONCURRENT_UPDATE`.
 
+  The payout retry stores nothing under its key before its payout attempt, so its key's
+  advisory lock and the second cross-table lookup (D8) run at the start of the payout step's
+  own transaction, through a `beforeRecord` hook on the shared payout step.
+
   The retry is allowed when the latest payout attempt is `unavailable`, or when there is no
   payout attempt at all ("Booked, payout not started": the request stopped after transaction
   1).

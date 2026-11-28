@@ -265,7 +265,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
 ## 6. Retries (AIM-7 booking retry, AIM-8 payout retry) [backend-dev]
 
-- [ ] 6.1 Implement `POST /api/v1/applications/:id/booking/retry` per design D7:
+- [x] 6.1 Implement `POST /api/v1/applications/:id/booking/retry` per design D7:
   - the cross-table idempotency lookup with the action in the fingerprint (D8), then role
     and view, then pre-checks in D7's order: `CONCURRENT_UPDATE`, then
     `INVALID_STATUS_TRANSITION` (a DISBURSED case is refused here, before any call, recording
@@ -281,7 +281,7 @@ destination in the port and the simulator, and the loan account and disbursement
   - the attempt-sequence conflict handling and client-key replay.
 
   Verify: the route audit passes. Add the route's row to `ROLE_ACCESS_TABLE` in `apps/api/test/api-versioning.e2e-spec.ts` (AIM-25's guard that the OpenAPI document lists exactly the role-access table).
-- [ ] 6.2 Implement `POST /api/v1/applications/:id/disbursement/retry` per design D7:
+- [x] 6.2 Implement `POST /api/v1/applications/:id/disbursement/retry` per design D7:
   - allowed when the latest payout attempt is `unavailable`, or there is none ("Booked,
     payout not started");
   - the cross-table idempotency lookup with the action in the fingerprint (D8), then role and
@@ -296,7 +296,7 @@ destination in the port and the simulator, and the loan account and disbursement
     `CONCURRENT_UPDATE` and records nothing (D7).
 
   Verify: the route audit passes, and the README lists both retry endpoints (documenter). Add the route's row to `ROLE_ACCESS_TABLE` in `apps/api/test/api-versioning.e2e-spec.ts` (AIM-25's guard that the OpenAPI document lists exactly the role-access table).
-- [ ] 6.3 [qa-tester] Write API e2e tests. Verify these pass:
+- [x] 6.3 [qa-tester] Write API e2e tests. Verify these pass:
   - loan-booking › "Marco retries after an outage", "Timeout after commit, then a safe
     retry", "Retry during a continuing outage", "Retry that times out"
   - loan-booking › "Supervisor tries to retry", "Loan officer tries to retry", "Retrying a
