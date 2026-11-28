@@ -1,0 +1,11 @@
+# Override for the browser-journey stack (AIM-10, design D3). Own project name and
+# API image tag, so `down -v` here never touches another stack's data and building
+# the API here never replaces the image another stack would reuse.
+name: whitebank-lending-e2e
+
+services:
+  prepare-database:
+    image: whitebank-lending-e2e-api
+
+  api:
+    image: whitebank-lending-e2e-api

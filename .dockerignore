@@ -28,3 +28,8 @@ coverage
 openspec
 docs
 *.log
+
+# browser journey sessions and reports
+apps/e2e/.auth
+**/test-results
+**/playwright-report

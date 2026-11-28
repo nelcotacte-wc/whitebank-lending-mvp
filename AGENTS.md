@@ -20,6 +20,7 @@ Work items live in BACKLOG.md with keys AIM-<n>. Binding decisions are in docs/a
 | Customer-facing page | apps/web/app/ |
 | Shared React component | packages/ui/src/ |
 | A new API version or base path (consoles and API tests build paths from `API_V1_BASE_PATH`, never a hard-coded version; ADR-005) | packages/core/src/api/api-paths.ts |
+| Browser journey (Playwright) | apps/e2e/ |
 
 Packages are named @whitebank-lending-mvp/<name> and depend on each other with "workspace:*".
 Run one app with `pnpm --filter @whitebank-lending-mvp/<app> dev`.

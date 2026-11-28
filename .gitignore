@@ -18,6 +18,7 @@ coverage/
 playwright-report/
 test-results/
 blob-report/
+apps/e2e/.auth/
 
 # env files (keep the example)
 .env

@@ -1,0 +1,17 @@
+{
+  "name": "@whitebank-lending-mvp/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "test": "E2E_RUN=harness playwright test --project harness",
+    "e2e": "E2E_RUN=e2e playwright test --project desktop --project phone",
+    "selfcheck": "E2E_RUN=selfcheck E2E_SELFCHECK=1 playwright test --project selfcheck; node scripts/check-evidence.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}

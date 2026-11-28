@@ -102,12 +102,12 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Change:
 
 ## AIM-10 End-to-end journeys in the browser
-- Status: backlog
+- Status: in-progress
 - Priority: Must
 - Story: As a loan officer, approver or loan operations user, I want the F1, F2 and failure-and-retry journeys proven by repeatable browser tests, so that I can trust the system with real lending decisions.
-- Proves: capability 6 and deliverable 1's test list end to end (rule outcomes approve/refer/decline, out-of-limit amount, unauthorized action, authority breach, duplicate booking or safe retry); the video order F1, F2, failure or retry, then decision record, loan account and case history. Unit and integration tests ship with each item (definition of done); this item adds the browser journeys only. Open: Playwright (new dependency).
+- Proves: capability 6 and deliverable 1's test list end to end (rule outcomes approve/refer/decline, out-of-limit amount, unauthorized action, authority breach, duplicate booking or safe retry); the video order F1, F2, failure or retry, then decision record, loan account and case history. Unit and integration tests ship with each item (definition of done); this item adds the browser journeys only. Playwright (new dependency) approved by the product owner on 2026-11-28.
 - PRD: none beyond the items it exercises
-- Change:
+- Change: aim-10-browser-harness (part 1; part 2, with F1 and F2 through offer acceptance, booking, disbursement and failure-and-retry, to follow once slice 4b is on main)
 
 ## AIM-25 Version the staff API under /api/v1
 - Status: in-progress

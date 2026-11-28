@@ -91,4 +91,4 @@ Later assumptions (A-15 onwards) are in the assumptions log in `brief.md`.
 - A-2 Disbursement amount: net proceeds (recommended) or gross. Product owner to decide.
 - A-3 Prototype values (pricing, bands, limits) are used where the PRD gives none; the PRD says it was updated to match the prototype.
 - A-4 The Port Kit is the participant guide; OpenSpec stays on the release line that generates its /opsx commands (decisions.md).
-- Open: Playwright for e2e (new dependency). Settled: no dev environment is provided, so the app runs with Docker Compose (A-21); sign-in is a JWT issued by the API and kept in an httpOnly console cookie (ADR-002).
+- Settled: no dev environment is provided, so the app runs with Docker Compose (A-21); sign-in is a JWT issued by the API and kept in an httpOnly console cookie (ADR-002); Playwright for e2e, approved by the product owner on 2026-11-28 as a dev dependency of `apps/e2e` installed with pnpm, Chromium only (decisions.md).
