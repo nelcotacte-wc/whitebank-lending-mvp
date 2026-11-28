@@ -52,7 +52,7 @@ Every result from a simulated service SHALL be labelled as simulated, with the s
 - **THEN** each service result in it, and in its decision record, is marked as simulated with the service's name
 
 ### Requirement: Each simulated service can be switched to an outage or a timeout
-Each simulated service SHALL have its own fault mode: normal, outage or timeout. In outage, a call SHALL fail at once as unavailable. In timeout, a call SHALL get no answer within the service timeout and SHALL be treated as unavailable when the timeout passes. The mode SHALL be set for each service when the API starts, and SHALL default to normal.
+The simulated credit bureau and the simulated KYC/AML service SHALL each have their own fault mode: normal, outage or timeout. In outage, a call SHALL fail at once as unavailable. In timeout, a call SHALL get no answer within the service timeout and SHALL be treated as unavailable when the timeout passes. The mode SHALL be set for each service when the API starts, and SHALL default to normal.
 
 #### Scenario: Bureau in outage
 - **GIVEN** the API started with the credit bureau set to outage
@@ -71,7 +71,7 @@ Each simulated service SHALL have its own fault mode: normal, outage or timeout.
 - **THEN** both services answer normally
 
 ### Requirement: Fault mode and timeout settings are checked when the API starts
-In addition to the checks in local-stack's "Configuration is checked when the API starts", the API SHALL refuse to start when a service's fault mode is not normal, outage or timeout, or when the service timeout is not a whole number of milliseconds from 100 to 10000. The error SHALL name the variable and SHALL NOT print its value. When unset, the service timeout SHALL be 3000 milliseconds.
+In addition to the checks in local-stack's "Configuration is checked when the API starts", the API SHALL refuse to start when the credit bureau's or KYC/AML's fault mode is not normal, outage or timeout, or when the service timeout is not a whole number of milliseconds from 100 to 10000. The error SHALL name the variable and SHALL NOT print its value. When unset, the service timeout SHALL be 3000 milliseconds.
 
 #### Scenario: Unknown fault mode
 - **GIVEN** the credit bureau's fault mode is configured as "broken"
@@ -82,3 +82,16 @@ In addition to the checks in local-stack's "Configuration is checked when the AP
 - **GIVEN** the service timeout is configured as 50 milliseconds
 - **WHEN** the API starts
 - **THEN** it exits with an error that names the service timeout variable
+
+#### Scenario: Core banking's extra mode is not a bureau mode
+- **GIVEN** the credit bureau's fault mode is configured as "timeout_after_commit"
+- **WHEN** the API starts
+- **THEN** it exits with an error that names the credit bureau fault mode variable
+
+### Requirement: Core banking has a fourth fault mode
+The simulated core banking service SHALL accept the fault modes normal, outage, timeout and `timeout_after_commit`, in which it stores its result and then gives no answer (simulated-core-banking capability). The simulated disbursement service SHALL accept normal, outage and timeout (simulated-disbursement capability).
+
+#### Scenario: Core banking's extra mode is allowed
+- **GIVEN** the core banking fault mode is configured as "timeout_after_commit"
+- **WHEN** the API starts
+- **THEN** it starts, with the simulated core in mode `timeout_after_commit`
