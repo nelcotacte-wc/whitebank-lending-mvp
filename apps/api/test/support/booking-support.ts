@@ -138,6 +138,15 @@ export const bookingBody = (version: number, destinationAccount: unknown = DESTI
   destinationAccount,
 });
 
+/** POST /applications/:id/booking/check. The body is sent as given; a null key sends no Idempotency-Key header. */
+export function postCheck(testApp: TestApp, token: string, id: string, body: unknown, key: string | null = randomUUID()): Promise<Response> {
+  const call = testApp.http().post(apiPath(`/applications/${id}/booking/check`)).set(bearer(token));
+  return Promise.resolve(key === null ? call.send(body as object) : call.set('Idempotency-Key', key).send(body as object));
+}
+
+/** The body of a check (and of the retries): the case version the page was rendered from. */
+export const checkBody = (version: number): Record<string, unknown> => ({ version });
+
 // ---------------------------------------------------------------------------
 // What is stored, read as the owner
 // ---------------------------------------------------------------------------

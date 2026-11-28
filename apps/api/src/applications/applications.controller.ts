@@ -18,6 +18,8 @@ import {
   ApplicationReadService,
   ApproverDecisionDto,
   ApproverDecisionService,
+  BookingActionDto,
+  CheckBookingService,
   OfferAcceptanceService,
   OfferService,
   RecommendationService,
@@ -139,6 +141,18 @@ const SUBMIT_BOOKING_BODY: ApiBodyOptions = {
   },
 };
 
+/** OpenAPI description of the booking check body (and, later, the retries'). */
+const BOOKING_ACTION_BODY: ApiBodyOptions = {
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['version'],
+    properties: {
+      version: { type: 'integer', minimum: 1, description: 'The case version the page was rendered from.' },
+    },
+  },
+};
+
 interface HeaderResponse {
   status(code: number): unknown;
   setHeader(name: string, value: string): unknown;
@@ -161,6 +175,7 @@ export class ApplicationsController {
     private readonly offers: OfferService,
     private readonly offerAcceptance: OfferAcceptanceService,
     private readonly bookingSubmission: SubmitBookingService,
+    private readonly bookingCheck: CheckBookingService,
   ) {}
 
   /** The applicants and product limits the new-application form offers. */
@@ -407,6 +422,48 @@ export class ApplicationsController {
     @Res({ passthrough: true }) response: HeaderResponse,
   ): Promise<BookingActionResult> {
     const { result, replayed } = await this.bookingSubmission.submit(principal, id, body, idempotencyKey);
+    if (replayed) {
+      response.setHeader(IDEMPOTENT_REPLAYED_HEADER, 'true');
+    }
+    return result;
+  }
+
+  /**
+   * A loan operations supervisor, other than the maker, checks a BOOKING_PENDING_CHECK case: the simulated core
+   * opens the loan account, and when it is BOOKED the payout follows in the same request. 200 with
+   * `{ applicationId, status, version, outcome, payout? }` for every performed check, whether it ended
+   * DISBURSED, BOOKED with a failed payout, or BOOKING_FAILED; a replay of the same key answers the original
+   * result (then with `Idempotent-Replayed: true`).
+   */
+  @Post(':id/booking/check')
+  @HttpCode(HttpStatus.OK)
+  @Access({ console: Console.Backoffice, roles: [Role.LoanOperationsSupervisor] })
+  @ApiBody(BOOKING_ACTION_BODY)
+  @ApiHeader({
+    name: IDEMPOTENCY_KEY_HEADER,
+    required: true,
+    description: 'A UUID that identifies this check. Sending the same key and body again returns the original result.',
+  })
+  @ApiOkResponse({
+    description: `The check was performed: the status is DISBURSED, BOOKED (the payout failed or was completed by another request) or BOOKING_FAILED, and the outcome holds this request's attempts. A repeat of the same request answers the original result with header ${IDEMPOTENT_REPLAYED_HEADER}: true.`,
+  })
+  @ApiForbiddenResponse({
+    description: 'ROLE_NOT_ALLOWED: only a loan operations supervisor checks. SELF_CHECK_NOT_ALLOWED: you submitted this booking; a different user must check it.',
+  })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND: no case with this id in your tenant.' })
+  @ApiConflictResponse({
+    description:
+      'CONCURRENT_UPDATE: the case changed since the version sent, or another check won. INVALID_STATUS_TRANSITION: the case is not BOOKING_PENDING_CHECK. IDEMPOTENCY_KEY_REUSED: the key was used for a different request.',
+  })
+  @ApiUnprocessableEntityResponse({ description: 'VALIDATION_FAILED: unknown or malformed fields, or a missing or invalid Idempotency-Key.' })
+  async checkBooking(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidParamPipe) id: string,
+    @Body() body: BookingActionDto,
+    @IdempotencyKey() idempotencyKey: string,
+    @Res({ passthrough: true }) response: HeaderResponse,
+  ): Promise<BookingActionResult> {
+    const { result, replayed } = await this.bookingCheck.check(principal, id, body, idempotencyKey);
     if (replayed) {
       response.setHeader(IDEMPOTENT_REPLAYED_HEADER, 'true');
     }

@@ -26,15 +26,16 @@ import { PERSONAS, resetApplications } from './support/applications';
 import {
   type BookingTokens,
   bookingBody,
+  checkBody,
   coreSimRows,
   DESTINATION_F1,
   DESTINATION_F2,
-  forceStatus,
   holdApplicationRow,
   joelOfferAccepted,
   mariaAutoApprovedOnly,
   mariaOfferAccepted,
   postBooking,
+  postCheck,
   readCase,
   signInEveryoneWithFixtures,
   storedBookings,
@@ -370,10 +371,12 @@ describe('loan-booking: only loan operations submits a booking, from OFFER_ACCEP
   });
 
   it('Booking a case that is not OFFER_ACCEPTED: BOOKING_FAILED at version 6, sending the current version 6', async () => {
-    // No endpoint reaches BOOKING_FAILED until the check (task 5.2), so the status is set as the owner after a real submit.
+    // The real path to BOOKING_FAILED: Ella's check while core banking (simulated) is in outage.
     const { before, response } = await mariaSubmitted();
     expect(resultOf(response).version).toBe(before.version + 1);
-    await forceStatus(testApp, before.id, 'BOOKING_FAILED', 6);
+    testApp.app.get(SimulatedServiceFaults).setMode('core_banking', 'outage');
+    const failed = await postCheck(testApp, tokens.ella, before.id, checkBody(5));
+    expect(resultOf(failed)).toMatchObject({ status: 'BOOKING_FAILED', version: 6 });
     const stored = await storedCase(testApp, before.id);
     const booking = await storedBookings(testApp, before.id);
 
