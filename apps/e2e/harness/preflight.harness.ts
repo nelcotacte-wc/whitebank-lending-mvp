@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from '@playwright/test';
 import config from '../playwright.config';
-import { assertLoopback, E2E_START_COMMAND, stackUrls, waitForStack, type StackUrls } from './preflight';
+import { assertLoopback, E2E_START_COMMAND, stackUrls, stackWaitMs, waitForStack, type StackUrls } from './preflight';
 
 // These tests call the preflight functions directly. They never use `page`, `context` or
 // `browser`, so no browser starts and no stack is needed (browser-journeys: "Browser
@@ -278,6 +278,25 @@ test.describe('Console not running', () => {
     expect(((cause as TypeError).cause as NodeJS.ErrnoException).code).toBe('ECONNREFUSED');
   });
 
+  test.describe('how long setup waits for the stack', () => {
+    test('is 15 s when E2E_STACK_WAIT_MS is unset or empty', () => {
+      expect(stackWaitMs({})).toBe(15_000);
+      expect(stackWaitMs({ E2E_STACK_WAIT_MS: '' })).toBe(15_000);
+    });
+
+    test('is the whole number of milliseconds E2E_STACK_WAIT_MS gives', () => {
+      expect(stackWaitMs({ E2E_STACK_WAIT_MS: '2000' })).toBe(2000);
+    });
+
+    for (const bad of ['0', '-5', '1.5', 'abc', '2s']) {
+      test(`refuses E2E_STACK_WAIT_MS="${bad}", naming the variable`, () => {
+        expect(() => stackWaitMs({ E2E_STACK_WAIT_MS: bad })).toThrow(
+          'E2E_STACK_WAIT_MS must be a positive whole number of milliseconds.',
+        );
+      });
+    }
+  });
+
   test.describe('real refused connection, with the other two addresses answering from a local server', () => {
     let server: Server;
     let answering: string;
@@ -316,8 +335,10 @@ test.describe('Console not running', () => {
 
 const E2E_ROOT = join(import.meta.dirname, '..');
 const PLAYWRIGHT_BIN = join(E2E_ROOT, 'node_modules', '.bin', 'playwright');
-/** One spawned run may take this long before it is killed. A real run waits 15 s for the stack. */
-const SPAWN_LIMIT_MS = 30_000;
+/** One spawned run may take this long before it is killed. Generous, because a cold or busy CI runner starts Playwright slowly. */
+const SPAWN_LIMIT_MS = 60_000;
+/** The stack wait a spawned real run uses, so it never depends on setup's 15 s default. */
+const SPAWNED_STACK_WAIT_MS = '2000';
 /** Room for the server, the temp folder and the assertions around the spawns. */
 const TEST_MARGIN_MS = 15_000;
 const ONE_SPAWN_TEST_TIMEOUT_MS = SPAWN_LIMIT_MS + TEST_MARGIN_MS;
@@ -330,6 +351,8 @@ const execFileAsync = promisify(execFile);
 
 interface Spawned {
   readonly code: number;
+  /** True when the run was killed for going past SPAWN_LIMIT_MS. */
+  readonly killed: boolean;
   readonly stdout: string;
   readonly stderr: string;
 }
@@ -350,11 +373,12 @@ async function runPlaywright(args: readonly string[], env: Readonly<Record<strin
       timeout: SPAWN_LIMIT_MS,
       maxBuffer: SPAWN_MAX_OUTPUT_BYTES,
     });
-    return { code: 0, stdout, stderr };
+    return { code: 0, killed: false, stdout, stderr };
   } catch (error) {
-    const failure = error as { code?: unknown; stdout?: unknown; stderr?: unknown };
+    const failure = error as { code?: unknown; killed?: unknown; stdout?: unknown; stderr?: unknown };
     return {
       code: typeof failure.code === 'number' ? failure.code : -1,
+      killed: failure.killed === true,
       stdout: typeof failure.stdout === 'string' ? failure.stdout : '',
       stderr: typeof failure.stderr === 'string' ? failure.stderr : '',
     };
@@ -383,7 +407,8 @@ function jsonTests(suite: JsonSuite): ReportedTest[] {
 /** What a failed expectation about a spawned run should say: its exit code and the start of its stderr. */
 function describeRun(run: Spawned): string {
   const stderr = run.stderr.trim().slice(0, STDERR_SHOWN_CHARS);
-  return `exit code ${String(run.code)}, stderr: ${stderr === '' ? '(empty)' : stderr}`;
+  const ending = run.killed ? `killed after ${String(SPAWN_LIMIT_MS)} ms (spawn limit)` : `exit code ${String(run.code)}`;
+  return `${ending}, stderr: ${stderr === '' ? '(empty)' : stderr}`;
 }
 
 /** The suite of a `--reporter=json` run. Throws, with the exit code and stderr, when stdout is not a report. */
@@ -485,6 +510,7 @@ test.describe('Setup runs first and stops the run', () => {
         E2E_API_URL: answeringAddress,
         E2E_ADMIN_URL: answeringAddress,
         E2E_BACKOFFICE_URL: DEAD,
+        E2E_STACK_WAIT_MS: SPAWNED_STACK_WAIT_MS,
         // Empty: a run that tried to launch Chromium would fail on the missing executable instead.
         PLAYWRIGHT_BROWSERS_PATH: emptyBrowsers,
       });

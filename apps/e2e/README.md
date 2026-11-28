@@ -88,6 +88,7 @@ There is no Playwright `globalSetup`, so `pnpm test` never needs the stack. Runs
 | `E2E_BACKOFFICE_URL` | `http://localhost:3001` | staff console |
 | `E2E_ADMIN_URL` | `http://localhost:3002` | admin console |
 | `E2E_API_URL` | `http://localhost:3000` | the API's health check only |
+| `E2E_STACK_WAIT_MS` | `15000` | how long setup waits for the API and both consoles to answer, shared by all three; a positive whole number. The harness's spawned run sets a short value so it never depends on the default. |
 | `SEED_DEMO_PASSWORD` | from the repository's `.env.example` | the seeded users' password. Never printed. |
 | `E2E_RUN` | set by each script; `adhoc` when unset | `harness`, `e2e`, `selfcheck`, `adhoc` or `probe`: picks the output folders. `probe` is used by harness self-tests that spawn Playwright, so they never empty the `adhoc` or `e2e` folders. |
 | `E2E_SELFCHECK` | unset | `1` adds the `selfcheck` project |

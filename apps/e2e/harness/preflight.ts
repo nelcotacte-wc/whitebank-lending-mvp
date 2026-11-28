@@ -35,6 +35,24 @@ export const E2E_START_COMMAND =
 export const E2E_RESET_COMMAND =
   'docker compose -p whitebank-lending-e2e -f compose.yaml -f apps/e2e/compose.e2e.yaml down -v';
 
+const STACK_WAIT_ENV = 'E2E_STACK_WAIT_MS';
+
+/**
+ * How long setup waits for the stack to answer: E2E_STACK_WAIT_MS, or 15 s when unset.
+ * Throws, naming the variable, when it is not a positive whole number of milliseconds.
+ */
+export function stackWaitMs(env: NodeJS.ProcessEnv = process.env): number {
+  const value = env[STACK_WAIT_ENV];
+  if (value === undefined || value === '') {
+    return DEFAULT_STACK_TIMEOUT_MS;
+  }
+  const ms = Number(value);
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(ms) || ms <= 0) {
+    throw new Error(`${STACK_WAIT_ENV} must be a positive whole number of milliseconds.`);
+  }
+  return ms;
+}
+
 /** The addresses from E2E_API_URL, E2E_BACKOFFICE_URL and E2E_ADMIN_URL, or the localhost defaults. */
 export function stackUrls(env: NodeJS.ProcessEnv = process.env): StackUrls {
   const pick = (key: keyof StackUrls): string => {
