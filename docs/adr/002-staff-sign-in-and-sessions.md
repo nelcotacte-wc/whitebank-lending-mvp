@@ -1,6 +1,6 @@
 # ADR-002: Staff sign-in and sessions
 
-Status: Proposed (2026-11-27)
+Status: Accepted (2026-11-28; proposed 2026-11-27)
 
 ## Context
 Capability 1 needs test sign-in for seeded staff, with roles enforced on the backend
