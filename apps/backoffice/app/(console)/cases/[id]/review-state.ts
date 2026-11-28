@@ -28,5 +28,8 @@ export function fieldMessage(state: ReviewActionState, field: string): string | 
   return state.fieldErrors.find((error) => error.field === field)?.message;
 }
 
+/** The field the booking form shows; the booking check and the two retries have no field. */
+export const BOOKING_FIELDS = ['destinationAccount'] as const;
+
 /** The field the acceptance form shows; an error for any other field goes to the panel message. */
 export const ACCEPTANCE_FIELDS = ['borrowerAccepted'] as const;

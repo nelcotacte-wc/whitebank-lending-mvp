@@ -13,6 +13,7 @@ import {
   decideApplication,
   getDecisionReplay,
   listApplications,
+  listBookingExceptions,
   prepareOffer,
   recommendApplication,
   signIn,
@@ -804,6 +805,7 @@ const OFFER = {
   interest: '69120.00',
   totalOfPayments: '189120.00',
   processingFee: '2400.00',
+  netProceeds: '117600.00',
   regularInstalment: '5253.33',
   finalInstalment: '5253.45',
   instalmentCount: 36,
@@ -849,6 +851,7 @@ describe('getApplication with the offer and acceptance', () => {
       interest: '69120.00',
       totalOfPayments: '189120.00',
       processingFee: '2400.00',
+      netProceeds: '117600.00',
       regularInstalment: '5253.33',
       finalInstalment: '5253.45',
       monthlyAddOnRatePercent: '1.6000',
@@ -872,6 +875,16 @@ describe('getApplication with the offer and acceptance', () => {
 
     expect(result.offer).toBeNull();
     expect(result.acceptance).toBeNull();
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['a missing net proceeds', { netProceeds: undefined }],
+    ['a net proceeds that is a number', { netProceeds: 117600 }],
+    ['a net proceeds that is not a decimal', { netProceeds: '117,600.00' }],
+  ])('rejects an offer with %s', async (_name, change) => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...OFFERED, offer: { ...OFFER, ...change } }));
+
+    expect(await failureOf(getApplication(CASE_ID))).toMatchObject({ status: 502, code: ProblemCode.InternalError });
   });
 
   it('rejects an offer whose amount is a number', async () => {
@@ -961,5 +974,274 @@ describe('acceptOffer', () => {
     const result = await failureOf(acceptOffer(CASE_ID, BODY, KEY));
 
     expect(result.fieldErrors).toEqual([{ field: 'borrowerAccepted', message: 'Confirm that the borrower accepted the offer.' }]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Booking, loan account, disbursement, records agree and the booking exceptions list (AIM-7, AIM-8)
+// ---------------------------------------------------------------------------
+
+const MAKER = { displayName: 'Marco Bautista', roleLabel: 'Loan operations' };
+const CHECKER = { displayName: 'Ella Reyes', roleLabel: 'Loan operations supervisor' };
+
+const ATTEMPT = {
+  sequence: 1,
+  kind: 'book',
+  requestKind: 'check',
+  outcome: 'unavailable',
+  unavailableCause: 'timeout',
+  rejectionCode: null,
+  mismatchFields: [],
+  accountNumber: null,
+  netAmount: null,
+  processingFee: null,
+  disbursementReference: null,
+  disbursedAmount: null,
+  resultingStatus: 'BOOKING_FAILED',
+  resultingVersion: 7,
+  triggeredBy: CHECKER,
+  createdAt: '2026-11-28T03:00:00.000Z',
+};
+
+const BOOKING = {
+  id: '5b000000-0000-4000-8000-000000000001',
+  maker: MAKER,
+  checker: CHECKER,
+  destinationAccount: '100200300401',
+  createdAt: '2026-11-28T02:00:00.000Z',
+  checkedAt: '2026-11-28T03:00:00.000Z',
+  attempts: [ATTEMPT],
+  viewerIsMaker: false,
+  netProceeds: '147000.00',
+  processingFee: '3000.00',
+};
+
+const SCHEDULE_LINE = {
+  instalmentNumber: 1,
+  dueDate: '2026-12-28',
+  instalment: '8050.00',
+  principalPart: '6250.00',
+  interestPart: '1800.00',
+};
+
+const LOAN_ACCOUNT_AVAILABLE = {
+  status: 'available',
+  account: {
+    accountNumber: 'SIM-LA-000123',
+    principal: '150000.00',
+    tenorMonths: 24,
+    monthlyAddOnRatePercent: '1.2000',
+    processingFeeRatePercent: '2.0000',
+    interest: '43200.00',
+    totalOfPayments: '193200.00',
+    processingFee: '3000.00',
+    valueDate: '2026-11-28',
+    maturityDate: '2028-11-28',
+    schedule: [SCHEDULE_LINE],
+    provider: 'Simulated core banking',
+    simulated: true,
+  },
+};
+
+const LOAN_ACCOUNT_UNAVAILABLE = { status: 'unavailable', cause: 'outage', accountNumber: 'SIM-LA-000123' };
+
+const DISBURSEMENT = {
+  reference: 'SIM-DB-000456',
+  accountNumber: 'SIM-LA-000123',
+  netAmount: '147000.00',
+  processingFeeDeducted: '3000.00',
+  destinationAccount: '100200300401',
+  disbursedAt: '2026-11-28T03:00:05.000Z',
+  provider: 'Simulated disbursement',
+  simulated: true,
+};
+
+const AGREES = { agrees: true, differingFields: [], text: 'Agrees' };
+const RECORDS_AGREE = { decisionAndOffer: AGREES, offerAndLoanAccount: AGREES, payoutAndLoanAccount: AGREES };
+
+const BOOKED = {
+  ...DETAIL,
+  status: 'DISBURSED',
+  booking: BOOKING,
+  loanAccount: LOAN_ACCOUNT_AVAILABLE,
+  disbursement: DISBURSEMENT,
+  recordsAgree: RECORDS_AGREE,
+};
+
+describe('getApplication with the booking, loan account, disbursement and records agree', () => {
+  it('keeps each of them with its amounts as the decimal strings the API sent', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, BOOKED));
+
+    const result = await getApplication(CASE_ID);
+
+    expect(result.booking?.attempts[0]).toMatchObject({ kind: 'book', outcome: 'unavailable', unavailableCause: 'timeout' });
+    expect(result.loanAccount).toEqual(LOAN_ACCOUNT_AVAILABLE);
+    expect(result.disbursement?.netAmount).toBe('147000.00');
+    expect(result.recordsAgree).toEqual(RECORDS_AGREE);
+  });
+
+  it('accepts a loan account that could not be read, with its cause and the booked account number', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, { ...BOOKED, loanAccount: LOAN_ACCOUNT_UNAVAILABLE, recordsAgree: { ...RECORDS_AGREE, offerAndLoanAccount: null } }),
+    );
+
+    const result = await getApplication(CASE_ID);
+
+    expect(result.loanAccount).toEqual(LOAN_ACCOUNT_UNAVAILABLE);
+    expect(result.recordsAgree?.offerAndLoanAccount).toBeNull();
+  });
+
+  it('accepts a comparison that differs in a figure and in one schedule line part', async () => {
+    const differs = {
+      agrees: false,
+      differingFields: ['interest', 'schedule.36.principalPart'],
+      text: 'Differs: interest, instalment 36, principal part',
+    };
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...BOOKED, recordsAgree: { ...RECORDS_AGREE, offerAndLoanAccount: differs } }));
+
+    expect((await getApplication(CASE_ID)).recordsAgree?.offerAndLoanAccount).toEqual(differs);
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['a booking id that is not a UUID', { booking: { ...BOOKING, id: 'b1' } }],
+    ['a booking maker with no role label', { booking: { ...BOOKING, maker: { displayName: 'Marco Bautista' } } }],
+    ['a booking created time that is not an instant', { booking: { ...BOOKING, createdAt: 'yesterday' } }],
+    ['a booking attempts list that is not a list', { booking: { ...BOOKING, attempts: 'none' } }],
+    ['a booking with no viewerIsMaker', { booking: { ...BOOKING, viewerIsMaker: undefined } }],
+    ['a booking viewerIsMaker that is a string', { booking: { ...BOOKING, viewerIsMaker: 'true' } }],
+    ['a booking with no net proceeds', { booking: { ...BOOKING, netProceeds: undefined } }],
+    ['a booking net proceeds that is a number', { booking: { ...BOOKING, netProceeds: 147000 } }],
+    ['a booking net proceeds that is not a decimal', { booking: { ...BOOKING, netProceeds: '147,000.00' } }],
+    ['a booking with no processing fee', { booking: { ...BOOKING, processingFee: undefined } }],
+    ['a booking processing fee that is a number', { booking: { ...BOOKING, processingFee: 3000 } }],
+    ['a booking processing fee that is not a decimal', { booking: { ...BOOKING, processingFee: 'free' } }],
+    ['an attempt kind that is not book or disburse', { booking: { ...BOOKING, attempts: [{ ...ATTEMPT, kind: 'void' }] } }],
+    ['an attempt outcome that is unknown', { booking: { ...BOOKING, attempts: [{ ...ATTEMPT, outcome: 'maybe' }] } }],
+    ['an attempt unavailable cause that is unknown', { booking: { ...BOOKING, attempts: [{ ...ATTEMPT, unavailableCause: 'slow' }] } }],
+    ['an attempt net amount that is a number', { booking: { ...BOOKING, attempts: [{ ...ATTEMPT, netAmount: 147000 }] } }],
+    ['an attempt mismatch field that is not a known figure', { booking: { ...BOOKING, attempts: [{ ...ATTEMPT, mismatchFields: ['colour'] }] } }],
+    ['an attempt mismatch field on schedule line 0', { booking: { ...BOOKING, attempts: [{ ...ATTEMPT, mismatchFields: ['schedule.0.instalment'] }] } }],
+    ['an attempt resulting status that is unknown', { booking: { ...BOOKING, attempts: [{ ...ATTEMPT, resultingStatus: 'LOST' }] } }],
+  ])('rejects %s', async (_name, change) => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...BOOKED, ...change }));
+
+    expect(await failureOf(getApplication(CASE_ID))).toMatchObject({ status: 502, code: ProblemCode.InternalError });
+  });
+
+  it.each<[string, unknown]>([
+    ['a status that is neither available nor unavailable', { ...LOAN_ACCOUNT_UNAVAILABLE, status: 'pending' }],
+    ['an unavailable account with an unknown cause', { ...LOAN_ACCOUNT_UNAVAILABLE, cause: 'slow' }],
+    ['an unavailable account with no account number', { status: 'unavailable', cause: 'outage' }],
+    ['an available account with no account', { status: 'available' }],
+    ['an account principal that is a number', { ...LOAN_ACCOUNT_AVAILABLE, account: { ...LOAN_ACCOUNT_AVAILABLE.account, principal: 150000 } }],
+    ['an account rate that is not a decimal string', { ...LOAN_ACCOUNT_AVAILABLE, account: { ...LOAN_ACCOUNT_AVAILABLE.account, monthlyAddOnRatePercent: '1.2%' } }],
+    ['an account value date that is not a date', { ...LOAN_ACCOUNT_AVAILABLE, account: { ...LOAN_ACCOUNT_AVAILABLE.account, valueDate: '28/11/2026' } }],
+    ['an account tenor that is not a whole number', { ...LOAN_ACCOUNT_AVAILABLE, account: { ...LOAN_ACCOUNT_AVAILABLE.account, tenorMonths: 24.5 } }],
+    ['a schedule line whose instalment is a number', { ...LOAN_ACCOUNT_AVAILABLE, account: { ...LOAN_ACCOUNT_AVAILABLE.account, schedule: [{ ...SCHEDULE_LINE, instalment: 8050 }] } }],
+    ['a schedule line with no due date', { ...LOAN_ACCOUNT_AVAILABLE, account: { ...LOAN_ACCOUNT_AVAILABLE.account, schedule: [{ ...SCHEDULE_LINE, dueDate: undefined }] } }],
+    ['an account that is not marked simulated', { ...LOAN_ACCOUNT_AVAILABLE, account: { ...LOAN_ACCOUNT_AVAILABLE.account, simulated: false } }],
+  ])('rejects a loan account with %s', async (_name, loanAccount) => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...BOOKED, loanAccount }));
+
+    expect(await failureOf(getApplication(CASE_ID))).toMatchObject({ status: 502, code: ProblemCode.InternalError });
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['a net amount that is a number', { netAmount: 147000 }],
+    ['a fee deducted that is not a decimal string', { processingFeeDeducted: 'three thousand' }],
+    ['a missing reference', { reference: undefined }],
+    ['a destination that is a number', { destinationAccount: 100200300401 }],
+    ['a time that is not an instant', { disbursedAt: 'noon' }],
+    ['a payout that is not marked simulated', { simulated: false }],
+  ])('rejects a disbursement with %s', async (_name, change) => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...BOOKED, disbursement: { ...DISBURSEMENT, ...change } }));
+
+    expect(await failureOf(getApplication(CASE_ID))).toMatchObject({ status: 502, code: ProblemCode.InternalError });
+  });
+
+  it.each<[string, unknown]>([
+    ['a missing decision comparison', { offerAndLoanAccount: AGREES, payoutAndLoanAccount: AGREES }],
+    ['a comparison whose agrees is a string', { ...RECORDS_AGREE, decisionAndOffer: { ...AGREES, agrees: 'yes' } }],
+    ['a comparison with an unknown differing field', { ...RECORDS_AGREE, payoutAndLoanAccount: { agrees: false, differingFields: ['mood'], text: 'Differs: mood' } }],
+    ['a comparison with no text', { ...RECORDS_AGREE, offerAndLoanAccount: { agrees: true, differingFields: [] } }],
+    ['a comparison that is a string', { ...RECORDS_AGREE, offerAndLoanAccount: 'Agrees' }],
+  ])('rejects records agree with %s', async (_name, recordsAgree) => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...BOOKED, recordsAgree }));
+
+    expect(await failureOf(getApplication(CASE_ID))).toMatchObject({ status: 502, code: ProblemCode.InternalError });
+  });
+});
+
+describe('listBookingExceptions', () => {
+  const FAILED_ROW = {
+    ...SUMMARY,
+    status: 'BOOKING_FAILED',
+    bookingException: {
+      kind: 'booking_failed',
+      label: 'Booking failed',
+      cause: { outcome: 'unavailable', unavailableCause: 'timeout', rejectionCode: null, mismatchFields: [], text: 'timeout' },
+    },
+  };
+  const NOT_STARTED_ROW = {
+    ...SUMMARY,
+    id: CASE_ID_2,
+    status: 'BOOKED',
+    bookingException: { kind: 'payout_not_started', label: 'Booked, payout not started', cause: null },
+  };
+
+  it('asks for the booking-exceptions view with the bearer token and keeps each row in order', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, [FAILED_ROW, NOT_STARTED_ROW]));
+
+    const result = await listBookingExceptions();
+
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe(`http://api.test:3000${API_V1_BASE_PATH}/applications?view=booking-exceptions`);
+    expect(init?.headers).toMatchObject({ Authorization: 'Bearer jwt-token' });
+    expect(result.map((row) => row.bookingException.label)).toEqual(['Booking failed', 'Booked, payout not started']);
+    expect(result[0]?.bookingException.cause?.text).toBe('timeout');
+    expect(result[1]?.bookingException.cause).toBeNull();
+  });
+
+  it('returns an empty list for a role with no exceptions', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, []));
+
+    await expect(listBookingExceptions()).resolves.toEqual([]);
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['an exception kind that is unknown', { kind: 'lost' }],
+    ['no label', { label: undefined }],
+    ['a cause outcome that is unknown', { cause: { outcome: 'maybe', unavailableCause: null, rejectionCode: null, mismatchFields: [], text: 'x' } }],
+    ['a cause with no text', { cause: { outcome: 'unavailable', unavailableCause: 'outage', rejectionCode: null, mismatchFields: [] } }],
+    ['a cause unavailable cause that is unknown', { cause: { outcome: 'unavailable', unavailableCause: 'slow', rejectionCode: null, mismatchFields: [], text: 'x' } }],
+  ])('rejects a row with %s', async (_name, change) => {
+    fetchMock.mockResolvedValue(jsonResponse(200, [{ ...FAILED_ROW, bookingException: { ...FAILED_ROW.bookingException, ...change } }]));
+
+    expect(await failureOf(listBookingExceptions())).toMatchObject({ status: 502, code: ProblemCode.InternalError });
+  });
+
+  it('rejects a row with no booking exception', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, [SUMMARY]));
+
+    expect(await failureOf(listBookingExceptions())).toMatchObject({ status: 502, code: ProblemCode.InternalError });
+  });
+
+  it('rejects a row whose case id is not a UUID', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, [{ ...FAILED_ROW, id: 'c1' }]));
+
+    expect(await failureOf(listBookingExceptions())).toMatchObject({ status: 502, code: ProblemCode.InternalError });
+  });
+
+  it('maps a 403 body', async () => {
+    fetchMock.mockResolvedValue(problem(403, 'ROLE_NOT_ALLOWED', 'Your role (Tenant administrator) cannot use this.'));
+
+    expect(await failureOf(listBookingExceptions())).toMatchObject({ status: 403, code: ProblemCode.RoleNotAllowed });
+  });
+
+  it('refuses without calling the API when there is no session cookie', async () => {
+    cookieStore.get.mockReturnValue(undefined);
+
+    expect(await failureOf(listBookingExceptions())).toMatchObject({ status: 401 });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -86,6 +86,7 @@ const LOWER_OFFER: OfferView = {
   interest: '80640.00',
   totalOfPayments: '360640.00',
   processingFee: '5600.00',
+  netProceeds: '274400.00',
   regularInstalment: '15026.67',
   finalInstalment: '15026.59',
   differenceFromRequest: {

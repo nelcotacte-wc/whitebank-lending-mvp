@@ -1,13 +1,55 @@
-import { type ApplicationSummary, Role } from '@whitebank-lending-mvp/core/api';
+import { APPLICATION_LIST_VIEWS, type ApplicationSummary, type BookingExceptionRow, Role } from '@whitebank-lending-mvp/core/api';
 import { Button, Card, CardContent, Money, PrototypeLabel, StatusPill } from '@whitebank-lending-mvp/ui';
 import Link from 'next/link';
 import { NO_VALUE } from '../no-value';
+import { BookingExceptionsList } from './booking-exceptions-list';
 import { LINK_CLASS } from '../problem-view';
 
 export interface CaseListViewProps {
   readonly cases: readonly ApplicationSummary[];
   /** The signed-in role. It only words the empty state and offers "New application"; the API decided what is listed. */
   readonly role: Role;
+  /** When set, the "Booking exceptions" tab is chosen and these rows are listed instead of `cases`. */
+  readonly exceptions?: readonly BookingExceptionRow[] | undefined;
+}
+
+/** The roles that work booked cases, and so get the "Booking exceptions" tab. */
+export function seesBookingExceptions(role: Role): boolean {
+  return role === Role.LoanOperations || role === Role.LoanOperationsSupervisor;
+}
+
+const [BOOKING_EXCEPTIONS_VIEW] = APPLICATION_LIST_VIEWS;
+export const BOOKING_EXCEPTIONS_HREF = `/cases?view=${BOOKING_EXCEPTIONS_VIEW}`;
+
+const TAB_CLASS =
+  'inline-flex min-h-touch items-center border-b-2 px-3 font-medium focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
+
+/** Two links, not client-side tabs: each view is its own page load, so the API alone decides what is listed. */
+function ListTabs({ exceptionsChosen }: { readonly exceptionsChosen: boolean }) {
+  return (
+    <nav aria-label="Case list views">
+      <ul role="list" className="flex flex-wrap gap-2 border-b border-border">
+        <li>
+          <Link
+            href="/cases"
+            aria-current={exceptionsChosen ? undefined : 'page'}
+            className={`${TAB_CLASS} ${exceptionsChosen ? 'border-transparent text-muted-foreground hover:text-foreground' : 'border-primary'}`}
+          >
+            All cases
+          </Link>
+        </li>
+        <li>
+          <Link
+            href={BOOKING_EXCEPTIONS_HREF}
+            aria-current={exceptionsChosen ? 'page' : undefined}
+            className={`${TAB_CLASS} ${exceptionsChosen ? 'border-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+          >
+            Booking exceptions
+          </Link>
+        </li>
+      </ul>
+    </nav>
+  );
 }
 
 const EMPTY_STATE: Readonly<Record<Role, string>> = {
@@ -32,7 +74,7 @@ function Reference({ item }: { readonly item: ApplicationSummary }) {
 }
 
 /** The case list: a table from 768 px up and stacked cards below it. Both show the same fields. */
-export function CaseListView({ cases, role }: CaseListViewProps) {
+export function CaseListView({ cases, role, exceptions }: CaseListViewProps) {
   const rows = newestFirst(cases);
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-8">
@@ -51,7 +93,11 @@ export function CaseListView({ cases, role }: CaseListViewProps) {
         ) : null}
       </header>
 
-      {rows.length === 0 ? (
+      {seesBookingExceptions(role) ? <ListTabs exceptionsChosen={exceptions !== undefined} /> : null}
+
+      {exceptions !== undefined ? (
+        <BookingExceptionsList rows={exceptions} />
+      ) : rows.length === 0 ? (
         <Card>
           <CardContent className="p-4 sm:p-6">
             <p role="status">{EMPTY_STATE[role]}</p>

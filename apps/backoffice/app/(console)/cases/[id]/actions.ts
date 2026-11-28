@@ -2,9 +2,12 @@
 
 import {
   AMOUNT_PATTERN,
+  ApplicationStatus,
   APPROVER_DECISION_KINDS,
   type ApproverDecisionKind,
   type ApproverDecisionRequest,
+  BOOKING_MESSAGES,
+  type BookingActionResult,
   type FieldError,
   HTTP_STATUS,
   INPUT_MESSAGES,
@@ -21,10 +24,22 @@ import { sessionEndReasonFor } from '@whitebank-lending-mvp/ui';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { acceptOffer, ApiProblem, decideApplication, prepareOffer, recommendApplication } from '@/lib/api-client';
+import {
+  acceptOffer,
+  ApiProblem,
+  checkBooking,
+  decideApplication,
+  prepareOffer,
+  recommendApplication,
+  retryBooking,
+  retryDisbursement,
+  submitBooking,
+} from '@/lib/api-client';
+import { DESTINATION_ACCOUNT_PATTERN } from './booking-text';
 import {
   ACCEPTANCE_FIELDS,
   APPROVER_FIELDS,
+  BOOKING_FIELDS,
   INITIAL_REVIEW_STATE,
   RECOMMENDATION_FIELDS,
   type ReviewActionState,
@@ -329,4 +344,129 @@ export async function acceptOfferAction(_previous: ReviewActionState, formData: 
   }
   revalidatePath(`/cases/${applicationId}`);
   return INITIAL_REVIEW_STATE;
+}
+
+const SELF_CHECK_DETAIL = `You can't check your own booking. ${BOOKING_MESSAGES.selfCheck}`;
+
+/**
+ * What the API said about a booking step. A refused check by the maker, a retry that cannot help and a 503 carry
+ * sentences that already say what was and was not done, so they are shown as they are; a stale page, a reused
+ * key and a field error read as for the other review actions.
+ */
+function bookingStateFor(error: ApiProblem, shownFields: readonly string[]): ReviewActionState {
+  if (error.code === ProblemCode.SelfCheckNotAllowed) {
+    return refused({ message: SELF_CHECK_DETAIL, reload: false });
+  }
+  if (error.code === ProblemCode.RetryNotAvailable) {
+    return refused({ message: error.detail, reload: true });
+  }
+  return offerStateFor(error, shownFields);
+}
+
+/** A booking step that answered 200: a retry that left the case where it was says so, since the page shows no new status. */
+function afterBookingStep(result: BookingActionResult, applicationId: string, unchangedStatus: ApplicationStatus): ReviewActionState {
+  revalidatePath(`/cases/${applicationId}`);
+  if (result.payout !== undefined) {
+    return refused({ message: BOOKING_MESSAGES.payoutCompletedByAnother, reload: true });
+  }
+  return result.status === unchangedStatus ? refused({ message: BOOKING_MESSAGES.retryDidNotSucceed, reload: false }) : INITIAL_REVIEW_STATE;
+}
+
+/**
+ * Loan operations' "Submit booking for check". The destination is checked for shape here too, so nothing malformed
+ * reaches the API; whether it is acceptable is the API's rule. A success revalidates the case page (BOOKING_PENDING_CHECK).
+ */
+export async function submitBookingAction(_previous: ReviewActionState, formData: FormData): Promise<ReviewActionState> {
+  const identity = identityFrom(formData);
+  if (!identity.success) {
+    return refused({ message: EXPIRED_DETAIL, reload: true });
+  }
+  const { applicationId, idempotencyKey, version } = identity.data;
+  const destinationAccount = text(formData, 'destinationAccount');
+  if (!DESTINATION_ACCOUNT_PATTERN.test(destinationAccount)) {
+    return { fieldErrors: [{ field: 'destinationAccount', message: BOOKING_MESSAGES.destinationAccountInvalid }], problem: null };
+  }
+
+  try {
+    await submitBooking(applicationId, { version, destinationAccount }, idempotencyKey);
+  } catch (error) {
+    if (!(error instanceof ApiProblem)) {
+      throw error;
+    }
+    if (error.status === HTTP_STATUS.Unauthorized) {
+      endSession(error);
+    }
+    return bookingStateFor(error, BOOKING_FIELDS);
+  }
+  revalidatePath(`/cases/${applicationId}`);
+  return INITIAL_REVIEW_STATE;
+}
+
+/** A different supervisor's check: the API books in the simulated core and pays out. Every outcome shows on the re-read case. */
+export async function checkBookingAction(_previous: ReviewActionState, formData: FormData): Promise<ReviewActionState> {
+  const identity = identityFrom(formData);
+  if (!identity.success) {
+    return refused({ message: EXPIRED_DETAIL, reload: true });
+  }
+  const { applicationId, idempotencyKey, version } = identity.data;
+
+  try {
+    await checkBooking(applicationId, { version }, idempotencyKey);
+  } catch (error) {
+    if (!(error instanceof ApiProblem)) {
+      throw error;
+    }
+    if (error.status === HTTP_STATUS.Unauthorized) {
+      endSession(error);
+    }
+    return bookingStateFor(error, []);
+  }
+  revalidatePath(`/cases/${applicationId}`);
+  return INITIAL_REVIEW_STATE;
+}
+
+/** Loan operations' "Retry booking" on a BOOKING_FAILED case. A retry that fails again keeps the case failed and adds an attempt. */
+export async function retryBookingAction(_previous: ReviewActionState, formData: FormData): Promise<ReviewActionState> {
+  const identity = identityFrom(formData);
+  if (!identity.success) {
+    return refused({ message: EXPIRED_DETAIL, reload: true });
+  }
+  const { applicationId, idempotencyKey, version } = identity.data;
+
+  let result: BookingActionResult;
+  try {
+    result = await retryBooking(applicationId, { version }, idempotencyKey);
+  } catch (error) {
+    if (!(error instanceof ApiProblem)) {
+      throw error;
+    }
+    if (error.status === HTTP_STATUS.Unauthorized) {
+      endSession(error);
+    }
+    return bookingStateFor(error, []);
+  }
+  return afterBookingStep(result, applicationId, ApplicationStatus.BookingFailed);
+}
+
+/** Loan operations' "Retry disbursement" on a BOOKED case. A retry that fails again keeps the case booked and adds an attempt. */
+export async function retryDisbursementAction(_previous: ReviewActionState, formData: FormData): Promise<ReviewActionState> {
+  const identity = identityFrom(formData);
+  if (!identity.success) {
+    return refused({ message: EXPIRED_DETAIL, reload: true });
+  }
+  const { applicationId, idempotencyKey, version } = identity.data;
+
+  let result: BookingActionResult;
+  try {
+    result = await retryDisbursement(applicationId, { version }, idempotencyKey);
+  } catch (error) {
+    if (!(error instanceof ApiProblem)) {
+      throw error;
+    }
+    if (error.status === HTTP_STATUS.Unauthorized) {
+      endSession(error);
+    }
+    return bookingStateFor(error, []);
+  }
+  return afterBookingStep(result, applicationId, ApplicationStatus.Booked);
 }

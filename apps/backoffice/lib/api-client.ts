@@ -3,7 +3,16 @@ import {
   type AcceptOfferRequest,
   type ApplicationDetail,
   type ApplicationFormOptions,
+  APPLICATION_LIST_VIEWS,
   type ApproverDecisionRequest,
+  type BookingActionRequest,
+  type BookingActionResult,
+  BOOKING_PAYOUT_COMPLETED_BY_ANOTHER,
+  BookingAttemptKind,
+  BookingAttemptOutcome,
+  BookingAttemptRequestKind,
+  BookingExceptionKind,
+  type BookingExceptionRow,
   type BookingView,
   type ApplicationStatus,
   type ApplicationSummary,
@@ -22,6 +31,9 @@ import {
   isConsole,
   isRole,
   type LoanAccountView,
+  MISMATCH_FIGURE_LABELS,
+  MISMATCH_LINE_PART_LABELS,
+  type MismatchField,
   type OfferView,
   PROBLEM_CODES,
   ProblemCode,
@@ -36,6 +48,7 @@ import {
   type SignInRequest,
   type SignInResponse,
   type SubmitApplicationRequest,
+  type SubmitBookingRequest,
 } from '@whitebank-lending-mvp/core/api';
 import { z } from 'zod';
 import { readSessionToken } from './session-cookie';
@@ -269,6 +282,7 @@ const offerSchema = z.object({
   interest: decimalString,
   totalOfPayments: decimalString,
   processingFee: decimalString,
+  netProceeds: decimalString,
   regularInstalment: decimalString,
   finalInstalment: decimalString,
   instalmentCount: z.number().int(),
@@ -313,12 +327,96 @@ const caseActionsSchema = z.object({
   retryDisbursement: z.boolean(),
 });
 
-// TODO(AIM-7, task 8.1): replace with full Zod schemas for booking, loanAccount, disbursement and recordsAgree.
-// Until then these pass-throughs keep the type and let those fields through unvalidated (no API sends them yet).
-const bookingSchema = z.custom<BookingView>((value) => typeof value === 'object' && value !== null);
-const loanAccountSchema = z.custom<LoanAccountView>((value) => typeof value === 'object' && value !== null);
-const disbursementSchema = z.custom<DisbursementView>((value) => typeof value === 'object' && value !== null);
-const recordsAgreeSchema = z.custom<RecordsAgreeView>((value) => typeof value === 'object' && value !== null);
+// ---------------------------------------------------------------------------
+// Booking, loan account, disbursement and records-agree schemas. Each mirrors packages/core/src/api/booking.ts.
+// Every amount and rate is a decimal string; nothing here turns one into a number.
+// ---------------------------------------------------------------------------
+
+const SCHEDULE_FIELD = new RegExp(`^schedule\\.[1-9]\\d*\\.(${Object.keys(MISMATCH_LINE_PART_LABELS).join('|')})$`);
+
+/** A differing field as the API stores it: a known figure, or `schedule.<instalment number>.<part>`. */
+const mismatchFieldSchema = z.custom<MismatchField>(
+  (value) => typeof value === 'string' && (Object.hasOwn(MISMATCH_FIGURE_LABELS, value) || SCHEDULE_FIELD.test(value)),
+);
+
+const attemptOutcomeSchema = oneOf(Object.values(BookingAttemptOutcome));
+
+const bookingAttemptSchema = z.object({
+  sequence: z.number().int().positive(),
+  kind: oneOf(Object.values(BookingAttemptKind)),
+  requestKind: oneOf(Object.values(BookingAttemptRequestKind)),
+  outcome: attemptOutcomeSchema,
+  unavailableCause: unavailableCauseSchema.nullable(),
+  rejectionCode: z.string().nullable(),
+  mismatchFields: z.array(mismatchFieldSchema),
+  accountNumber: z.string().nullable(),
+  netAmount: decimalString.nullable(),
+  processingFee: decimalString.nullable(),
+  disbursementReference: z.string().nullable(),
+  disbursedAmount: decimalString.nullable(),
+  resultingStatus: applicationStatusSchema,
+  resultingVersion: z.number().int(),
+  triggeredBy: reviewActorSchema,
+  createdAt: instant,
+});
+
+const bookingSchema: z.ZodType<BookingView> = z.object({
+  id: uuid,
+  maker: reviewActorSchema,
+  checker: reviewActorSchema.nullable(),
+  destinationAccount: z.string(),
+  createdAt: instant,
+  checkedAt: instant.nullable(),
+  attempts: z.array(bookingAttemptSchema),
+  viewerIsMaker: z.boolean(),
+  netProceeds: decimalString,
+  processingFee: decimalString,
+});
+
+const loanAccountSchema: z.ZodType<LoanAccountView> = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('available'),
+    account: z.object({
+      accountNumber: z.string(),
+      principal: decimalString,
+      tenorMonths: z.number().int(),
+      monthlyAddOnRatePercent: decimalString,
+      processingFeeRatePercent: decimalString,
+      interest: decimalString,
+      totalOfPayments: decimalString,
+      processingFee: decimalString,
+      valueDate: isoDate,
+      maturityDate: isoDate,
+      schedule: z.array(offerScheduleLineSchema),
+      provider: z.string(),
+      simulated: z.literal(true),
+    }),
+  }),
+  z.object({ status: z.literal('unavailable'), cause: unavailableCauseSchema, accountNumber: z.string() }),
+]);
+
+const disbursementSchema: z.ZodType<DisbursementView> = z.object({
+  reference: z.string(),
+  accountNumber: z.string(),
+  netAmount: decimalString,
+  processingFeeDeducted: decimalString,
+  destinationAccount: z.string(),
+  disbursedAt: instant,
+  provider: z.string(),
+  simulated: z.literal(true),
+});
+
+const recordsComparisonSchema = z.object({
+  agrees: z.boolean(),
+  differingFields: z.array(mismatchFieldSchema),
+  text: z.string(),
+});
+
+const recordsAgreeSchema: z.ZodType<RecordsAgreeView> = z.object({
+  decisionAndOffer: recordsComparisonSchema,
+  offerAndLoanAccount: recordsComparisonSchema.nullable(),
+  payoutAndLoanAccount: recordsComparisonSchema.nullable(),
+});
 
 const applicationDetailSchema = z.object({
   id: uuid,
@@ -379,6 +477,22 @@ const applicationSummarySchema = z.object({
   grade: decisionGradeSchema.nullable(),
   firstReason: z.string().nullable(),
   createdAt: instant,
+});
+
+const bookingExceptionRowSchema: z.ZodType<BookingExceptionRow> = applicationSummarySchema.extend({
+  bookingException: z.object({
+    kind: oneOf(Object.values(BookingExceptionKind)),
+    label: z.string(),
+    cause: z
+      .object({
+        outcome: attemptOutcomeSchema,
+        unavailableCause: unavailableCauseSchema.nullable(),
+        rejectionCode: z.string().nullable(),
+        mismatchFields: z.array(z.string()),
+        text: z.string(),
+      })
+      .nullable(),
+  }),
 });
 
 const replaySnapshotSchema = z.object({
@@ -534,6 +648,19 @@ export async function listApplications(): Promise<readonly ApplicationSummary[]>
   return call({ method: 'GET', path: `${API_V1_BASE_PATH}/applications`, token }, z.array(applicationSummarySchema));
 }
 
+/**
+ * GET /api/v1/applications?view=booking-exceptions: the failed bookings and the booked cases with no payout, within
+ * the signed-in role's view, each with the wording of its case page. A role with none of them gets an empty list.
+ */
+export async function listBookingExceptions(): Promise<readonly BookingExceptionRow[]> {
+  const token = await requireToken();
+  const [view] = APPLICATION_LIST_VIEWS;
+  return call(
+    { method: 'GET', path: `${API_V1_BASE_PATH}/applications?view=${view}`, token },
+    z.array(bookingExceptionRowSchema),
+  );
+}
+
 /** GET /api/v1/applications/:id. A case outside the role's view is a 403 ApiProblem. */
 export async function getApplication(id: string): Promise<ApplicationDetail> {
   const token = await requireToken();
@@ -616,4 +743,73 @@ export async function acceptOffer(
     caseResponseSchema,
   );
   return response.case;
+}
+
+// ---------------------------------------------------------------------------
+// Booking actions (AIM-7): submit, check, booking retry and payout retry. Each answers 200 with a
+// BookingActionResult; the page re-reads the case for everything else. The same key always gives the same result.
+// ---------------------------------------------------------------------------
+
+/** A submit's outcome is the booking; a check's or a retry's is the attempts it made. */
+const bookingActionResultSchema = z
+  .object({
+    applicationId: uuid,
+    status: applicationStatusSchema,
+    version: z.number().int(),
+    outcome: z.union([bookingSchema, z.array(bookingAttemptSchema)]),
+    payout: z.literal(BOOKING_PAYOUT_COMPLETED_BY_ANOTHER).optional(),
+  })
+  // An absent `payout` stays absent (the type forbids an explicit undefined).
+  .transform(({ payout, ...rest }): BookingActionResult => (payout === undefined ? rest : { ...rest, payout }));
+
+/** POST /api/v1/applications/:id/booking (loan operations, OFFER_ACCEPTED case). Answers BOOKING_PENDING_CHECK. */
+export async function submitBooking(
+  id: string,
+  body: SubmitBookingRequest,
+  idempotencyKey: string,
+): Promise<BookingActionResult> {
+  const token = await requireToken();
+  return call(
+    { method: 'POST', path: `${API_V1_BASE_PATH}/applications/${encodeURIComponent(id)}/booking`, token, body, idempotencyKey },
+    bookingActionResultSchema,
+  );
+}
+
+/** POST /api/v1/applications/:id/booking/check (a supervisor other than the maker). Books, then pays out. */
+export async function checkBooking(
+  id: string,
+  body: BookingActionRequest,
+  idempotencyKey: string,
+): Promise<BookingActionResult> {
+  const token = await requireToken();
+  return call(
+    { method: 'POST', path: `${API_V1_BASE_PATH}/applications/${encodeURIComponent(id)}/booking/check`, token, body, idempotencyKey },
+    bookingActionResultSchema,
+  );
+}
+
+/** POST /api/v1/applications/:id/booking/retry (loan operations, BOOKING_FAILED with the cause `unavailable`). */
+export async function retryBooking(
+  id: string,
+  body: BookingActionRequest,
+  idempotencyKey: string,
+): Promise<BookingActionResult> {
+  const token = await requireToken();
+  return call(
+    { method: 'POST', path: `${API_V1_BASE_PATH}/applications/${encodeURIComponent(id)}/booking/retry`, token, body, idempotencyKey },
+    bookingActionResultSchema,
+  );
+}
+
+/** POST /api/v1/applications/:id/disbursement/retry (loan operations, BOOKED case whose payout failed as `unavailable` or never started). */
+export async function retryDisbursement(
+  id: string,
+  body: BookingActionRequest,
+  idempotencyKey: string,
+): Promise<BookingActionResult> {
+  const token = await requireToken();
+  return call(
+    { method: 'POST', path: `${API_V1_BASE_PATH}/applications/${encodeURIComponent(id)}/disbursement/retry`, token, body, idempotencyKey },
+    bookingActionResultSchema,
+  );
 }
