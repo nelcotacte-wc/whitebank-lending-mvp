@@ -1,4 +1,4 @@
-import { BOOKING_MESSAGES, REVIEW_MESSAGES, type SubmitBookingRequest } from '@whitebank-lending-mvp/core';
+import { BOOKING_MESSAGES, DESTINATION_ACCOUNT_PATTERN, REVIEW_MESSAGES, type SubmitBookingRequest } from '@whitebank-lending-mvp/core';
 import { IsDefined, IsInt, IsString, Matches, Min } from 'class-validator';
 
 /**
@@ -14,6 +14,6 @@ export class SubmitBookingDto implements SubmitBookingRequest {
   declare readonly version: number;
 
   @IsString({ message: BOOKING_MESSAGES.destinationAccountInvalid })
-  @Matches(/^[0-9]{10,16}$/, { message: BOOKING_MESSAGES.destinationAccountInvalid })
+  @Matches(DESTINATION_ACCOUNT_PATTERN, { message: BOOKING_MESSAGES.destinationAccountInvalid })
   declare readonly destinationAccount: string;
 }

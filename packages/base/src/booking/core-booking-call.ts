@@ -7,12 +7,16 @@ import {
   ServiceRejectedError,
 } from '@whitebank-lending-mvp/contracts';
 import {
+  ApplicationStatus,
+  type BookingActionRequest,
   BookingAttemptOutcome,
   formatAmount,
   type MismatchField,
+  type Principal,
   type ServiceUnavailableCause,
   toDecimal,
 } from '@whitebank-lending-mvp/core';
+import type { Application } from '../applications/application.entity';
 import { callWithDeadline } from '../decisioning/port-deadline';
 import { SERVICE_TIMEOUT_MS } from '../decisioning/service-caller';
 import type { Offer } from '../offers/offer.entity';
@@ -34,6 +38,17 @@ export type CoreBookAnswer =
   | { readonly outcome: typeof BookingAttemptOutcome.Unavailable; readonly cause: ServiceUnavailableCause }
   | { readonly outcome: typeof BookingAttemptOutcome.Rejected; readonly code: string; readonly existingAccountNumber: string | null }
   | { readonly outcome: typeof BookingAttemptOutcome.Mismatch; readonly fields: readonly MismatchField[]; readonly account: LoanAccount };
+
+/** What the check and the booking retry hand the transaction that stores the core's answer: the request and the answer it got. */
+export interface BookAnswerToStore {
+  readonly principal: Principal;
+  readonly application: Application;
+  readonly booking: Booking;
+  readonly request: BookingActionRequest;
+  readonly idempotencyKey: string;
+  readonly fingerprint: string;
+  readonly answer: CoreBookAnswer;
+}
 
 /**
  * The request to the core, built only from stored records: the booking's server key B and the accepted
@@ -84,6 +99,10 @@ export function bookAttemptColumns(
       return { outcome: answer.outcome, mismatchFields: answer.fields, loanAccountNumber: answer.account.accountNumber };
   }
 }
+
+/** The status the case has after a book attempt with this answer: BOOKED when the account agreed, otherwise BOOKING_FAILED. */
+export const statusAfterBook = (answer: CoreBookAnswer): typeof ApplicationStatus.Booked | typeof ApplicationStatus.BookingFailed =>
+  answer.outcome === BookingAttemptOutcome.Succeeded ? ApplicationStatus.Booked : ApplicationStatus.BookingFailed;
 
 /** The history entry's reason for the move the answer causes: BOOKED on success, otherwise BOOKING_FAILED with the cause. */
 export function checkReasonFor(answer: CoreBookAnswer): string {

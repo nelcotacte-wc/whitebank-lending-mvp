@@ -1,4 +1,4 @@
-import { BOOKING_PAYOUT_COMPLETED_BY_ANOTHER, type BookingActionResult } from '@whitebank-lending-mvp/core';
+import { BOOKING_PAYOUT_COMPLETED_BY_ANOTHER, type BookingActionResult, type Principal } from '@whitebank-lending-mvp/core';
 import type { BookingAttempt } from './booking-attempt.entity';
 import type { BookingRequestOutcome } from './booking-request-outcome.entity';
 import { type StaffDirectory, toBookingAttemptView } from './booking-view';
@@ -32,4 +32,15 @@ export function bookingActionResult(
     outcome: ordered.map((attempt) => toBookingAttemptView(attempt, directory)),
     ...(outcome ? { payout: BOOKING_PAYOUT_COMPLETED_BY_ANOTHER } : {}),
   };
+}
+
+/** The caller is always the user whose attempts these are (a replay is refused for any other user), so the directory is just them. */
+export function requestResult(
+  principal: Principal,
+  applicationId: string,
+  attempts: readonly BookingAttempt[],
+  outcome: BookingRequestOutcome | null,
+): BookingActionResult {
+  const directory: StaffDirectory = new Map([[principal.userId, { displayName: principal.displayName, role: principal.role }]]);
+  return bookingActionResult(applicationId, attempts, outcome, directory);
 }

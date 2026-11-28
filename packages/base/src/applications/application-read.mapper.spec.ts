@@ -205,47 +205,47 @@ const WITH_OFFER = { offerPrepared: true, hasTermsToOffer: true } as const;
 
 describe('toCaseActions', () => {
   it('offers the decision to an approver on a RECOMMENDED case only', () => {
-    expect(toCaseActions(Role.Approver, ApplicationStatus.Recommended, NO_OFFER).decide).toBe(true);
-    expect(toCaseActions(Role.Approver, ApplicationStatus.Approved, NO_OFFER).decide).toBe(false);
-    expect(toCaseActions(Role.Approver, ApplicationStatus.Referred, NO_OFFER).decide).toBe(false);
+    expect(toCaseActions({ role: Role.Approver, status: ApplicationStatus.Recommended, offer: NO_OFFER }).decide).toBe(true);
+    expect(toCaseActions({ role: Role.Approver, status: ApplicationStatus.Approved, offer: NO_OFFER }).decide).toBe(false);
+    expect(toCaseActions({ role: Role.Approver, status: ApplicationStatus.Referred, offer: NO_OFFER }).decide).toBe(false);
   });
 
   it('offers the decision to no other role', () => {
-    expect(toCaseActions(Role.LoanOfficer, ApplicationStatus.Recommended, NO_OFFER).decide).toBe(false);
-    expect(toCaseActions(Role.LoanOperations, ApplicationStatus.Recommended, NO_OFFER).decide).toBe(false);
-    expect(toCaseActions(Role.TenantAdmin, ApplicationStatus.Recommended, NO_OFFER).decide).toBe(false);
+    expect(toCaseActions({ role: Role.LoanOfficer, status: ApplicationStatus.Recommended, offer: NO_OFFER }).decide).toBe(false);
+    expect(toCaseActions({ role: Role.LoanOperations, status: ApplicationStatus.Recommended, offer: NO_OFFER }).decide).toBe(false);
+    expect(toCaseActions({ role: Role.TenantAdmin, status: ApplicationStatus.Recommended, offer: NO_OFFER }).decide).toBe(false);
   });
 
   it('offers the recommendation to a loan officer on a REFERRED case only', () => {
-    expect(toCaseActions(Role.LoanOfficer, ApplicationStatus.Referred, NO_OFFER).recommend).toBe(true);
-    expect(toCaseActions(Role.LoanOfficer, ApplicationStatus.AutoApproved, NO_OFFER).recommend).toBe(false);
-    expect(toCaseActions(Role.LoanOfficer, ApplicationStatus.Recommended, NO_OFFER).recommend).toBe(false);
+    expect(toCaseActions({ role: Role.LoanOfficer, status: ApplicationStatus.Referred, offer: NO_OFFER }).recommend).toBe(true);
+    expect(toCaseActions({ role: Role.LoanOfficer, status: ApplicationStatus.AutoApproved, offer: NO_OFFER }).recommend).toBe(false);
+    expect(toCaseActions({ role: Role.LoanOfficer, status: ApplicationStatus.Recommended, offer: NO_OFFER }).recommend).toBe(false);
   });
 
   it('offers it to no other role', () => {
-    expect(toCaseActions(Role.Approver, ApplicationStatus.Referred, NO_OFFER).recommend).toBe(false);
-    expect(toCaseActions(Role.LoanOperations, ApplicationStatus.Referred, NO_OFFER).recommend).toBe(false);
-    expect(toCaseActions(Role.TenantAdmin, ApplicationStatus.Referred, NO_OFFER).recommend).toBe(false);
+    expect(toCaseActions({ role: Role.Approver, status: ApplicationStatus.Referred, offer: NO_OFFER }).recommend).toBe(false);
+    expect(toCaseActions({ role: Role.LoanOperations, status: ApplicationStatus.Referred, offer: NO_OFFER }).recommend).toBe(false);
+    expect(toCaseActions({ role: Role.TenantAdmin, status: ApplicationStatus.Referred, offer: NO_OFFER }).recommend).toBe(false);
   });
 
   it.each([ApplicationStatus.AutoApproved, ApplicationStatus.Approved])(
     'offers "Prepare offer" to a loan officer on a %s case with terms and no offer',
     (status) => {
-      expect(toCaseActions(Role.LoanOfficer, status, NO_OFFER)).toMatchObject({ prepareOffer: true, acceptOffer: false });
+      expect(toCaseActions({ role: Role.LoanOfficer, status, offer: NO_OFFER })).toMatchObject({ prepareOffer: true, acceptOffer: false });
     },
   );
 
   it.each([ApplicationStatus.AutoApproved, ApplicationStatus.Approved])(
     'offers the acceptance, and no longer the offer, to a loan officer on a %s case with an offer',
     (status) => {
-      expect(toCaseActions(Role.LoanOfficer, status, WITH_OFFER)).toMatchObject({ prepareOffer: false, acceptOffer: true });
+      expect(toCaseActions({ role: Role.LoanOfficer, status, offer: WITH_OFFER })).toMatchObject({ prepareOffer: false, acceptOffer: true });
     },
   );
 
   it('offers neither on a case with no amount to offer', () => {
     const noTerms = { offerPrepared: false, hasTermsToOffer: false } as const;
 
-    expect(toCaseActions(Role.LoanOfficer, ApplicationStatus.AutoApproved, noTerms)).toMatchObject({
+    expect(toCaseActions({ role: Role.LoanOfficer, status: ApplicationStatus.AutoApproved, offer: noTerms })).toMatchObject({
       prepareOffer: false,
       acceptOffer: false,
     });
@@ -254,16 +254,16 @@ describe('toCaseActions', () => {
   it.each([ApplicationStatus.Referred, ApplicationStatus.Recommended, ApplicationStatus.OfferAccepted, ApplicationStatus.Declined])(
     'offers neither to a loan officer on a %s case',
     (status) => {
-      expect(toCaseActions(Role.LoanOfficer, status, WITH_OFFER)).toMatchObject({ prepareOffer: false, acceptOffer: false });
-      expect(toCaseActions(Role.LoanOfficer, status, NO_OFFER)).toMatchObject({ prepareOffer: false, acceptOffer: false });
+      expect(toCaseActions({ role: Role.LoanOfficer, status, offer: WITH_OFFER })).toMatchObject({ prepareOffer: false, acceptOffer: false });
+      expect(toCaseActions({ role: Role.LoanOfficer, status, offer: NO_OFFER })).toMatchObject({ prepareOffer: false, acceptOffer: false });
     },
   );
 
   it.each([Role.Approver, Role.LoanOperations, Role.LoanOperationsSupervisor, Role.TenantAdmin])(
     'offers neither to %s',
     (role) => {
-      expect(toCaseActions(role, ApplicationStatus.Approved, NO_OFFER)).toMatchObject({ prepareOffer: false, acceptOffer: false });
-      expect(toCaseActions(role, ApplicationStatus.Approved, WITH_OFFER)).toMatchObject({ prepareOffer: false, acceptOffer: false });
+      expect(toCaseActions({ role, status: ApplicationStatus.Approved, offer: NO_OFFER })).toMatchObject({ prepareOffer: false, acceptOffer: false });
+      expect(toCaseActions({ role, status: ApplicationStatus.Approved, offer: WITH_OFFER })).toMatchObject({ prepareOffer: false, acceptOffer: false });
     },
   );
 });
@@ -400,22 +400,22 @@ describe('toOfferView and toAcceptanceView', () => {
 
 describe('toCaseActions: submitBooking (loan-booking spec)', () => {
   it('offers the submit to loan operations on an OFFER_ACCEPTED case with no booking', () => {
-    expect(toCaseActions(Role.LoanOperations, ApplicationStatus.OfferAccepted, WITH_OFFER).submitBooking).toBe(true);
+    expect(toCaseActions({ role: Role.LoanOperations, status: ApplicationStatus.OfferAccepted, offer: WITH_OFFER }).submitBooking).toBe(true);
   });
 
   it('does not offer it once a booking exists', () => {
-    expect(toCaseActions(Role.LoanOperations, ApplicationStatus.OfferAccepted, WITH_OFFER, true).submitBooking).toBe(false);
+    expect(toCaseActions({ role: Role.LoanOperations, status: ApplicationStatus.OfferAccepted, offer: WITH_OFFER, booking: { makerId: 'u-3', viewerId: 'u-3' } }).submitBooking).toBe(false);
   });
 
   it.each([ApplicationStatus.Approved, ApplicationStatus.BookingPendingCheck, ApplicationStatus.BookingFailed, ApplicationStatus.Booked, ApplicationStatus.Disbursed])(
     'does not offer it on a %s case',
     (status) => {
-      expect(toCaseActions(Role.LoanOperations, status, WITH_OFFER).submitBooking).toBe(false);
+      expect(toCaseActions({ role: Role.LoanOperations, status, offer: WITH_OFFER }).submitBooking).toBe(false);
     },
   );
 
   it.each([Role.LoanOperationsSupervisor, Role.LoanOfficer, Role.Approver, Role.TenantAdmin])('does not offer it to %s', (role) => {
-    expect(toCaseActions(role, ApplicationStatus.OfferAccepted, WITH_OFFER).submitBooking).toBe(false);
+    expect(toCaseActions({ role, status: ApplicationStatus.OfferAccepted, offer: WITH_OFFER }).submitBooking).toBe(false);
   });
 });
 
@@ -423,27 +423,27 @@ describe('toCaseActions: checkBooking (loan-booking spec)', () => {
   const byOther = { makerId: 'u-3', viewerId: 'u-5' };
 
   it('offers the check to a supervisor other than the maker on a BOOKING_PENDING_CHECK case', () => {
-    expect(toCaseActions(Role.LoanOperationsSupervisor, ApplicationStatus.BookingPendingCheck, WITH_OFFER, true, byOther).checkBooking).toBe(true);
+    expect(toCaseActions({ role: Role.LoanOperationsSupervisor, status: ApplicationStatus.BookingPendingCheck, offer: WITH_OFFER, booking: byOther }).checkBooking).toBe(true);
   });
 
   it('does not offer it to the maker, even in the supervisor role', () => {
     const maker = { makerId: 'u-3', viewerId: 'u-3' };
-    expect(toCaseActions(Role.LoanOperationsSupervisor, ApplicationStatus.BookingPendingCheck, WITH_OFFER, true, maker).checkBooking).toBe(false);
+    expect(toCaseActions({ role: Role.LoanOperationsSupervisor, status: ApplicationStatus.BookingPendingCheck, offer: WITH_OFFER, booking: maker }).checkBooking).toBe(false);
   });
 
   it('does not offer it when the booking is unknown', () => {
-    expect(toCaseActions(Role.LoanOperationsSupervisor, ApplicationStatus.BookingPendingCheck, WITH_OFFER, true).checkBooking).toBe(false);
+    expect(toCaseActions({ role: Role.LoanOperationsSupervisor, status: ApplicationStatus.BookingPendingCheck, offer: WITH_OFFER }).checkBooking).toBe(false);
   });
 
   it.each([ApplicationStatus.OfferAccepted, ApplicationStatus.BookingFailed, ApplicationStatus.Booked, ApplicationStatus.Disbursed])(
     'does not offer it on a %s case',
     (status) => {
-      expect(toCaseActions(Role.LoanOperationsSupervisor, status, WITH_OFFER, true, byOther).checkBooking).toBe(false);
+      expect(toCaseActions({ role: Role.LoanOperationsSupervisor, status, offer: WITH_OFFER, booking: byOther }).checkBooking).toBe(false);
     },
   );
 
   it.each([Role.LoanOperations, Role.LoanOfficer, Role.Approver, Role.TenantAdmin])('does not offer it to %s', (role) => {
-    expect(toCaseActions(role, ApplicationStatus.BookingPendingCheck, WITH_OFFER, true, byOther).checkBooking).toBe(false);
+    expect(toCaseActions({ role, status: ApplicationStatus.BookingPendingCheck, offer: WITH_OFFER, booking: byOther }).checkBooking).toBe(false);
   });
 });
 
@@ -469,7 +469,7 @@ describe('toDetail: loanAccount, disbursement and recordsAgree (loan-disbursemen
     recommendations: [],
     approverDecisions: [],
     viewerAuthority: null,
-    actions: toCaseActions(Role.LoanOperations, ApplicationStatus.Disbursed, { offerPrepared: true, hasTermsToOffer: true }),
+    actions: toCaseActions({ role: Role.LoanOperations, status: ApplicationStatus.Disbursed, offer: { offerPrepared: true, hasTermsToOffer: true } }),
     pricing: null,
     offer: null,
     acceptance: null,
@@ -519,7 +519,7 @@ describe('toCaseActions: retryBooking and retryDisbursement (loan-booking and lo
     mismatchFields: outcome === 'mismatch' ? ['interest'] : null,
   });
   const actions = (role: Role, status: ApplicationStatus, attempts: ReturnType<typeof attempt>[]) =>
-    toCaseActions(role, status, WITH_OFFER, true, null, attempts);
+    toCaseActions({ role, status, offer: WITH_OFFER, booking: { makerId: 'u-3', viewerId: 'u-3' }, attempts });
 
   it('offers the booking retry to loan operations on a BOOKING_FAILED case whose latest book attempt was unavailable', () => {
     expect(actions(Role.LoanOperations, ApplicationStatus.BookingFailed, [attempt(1, 'book', 'unavailable')]).retryBooking).toBe(true);

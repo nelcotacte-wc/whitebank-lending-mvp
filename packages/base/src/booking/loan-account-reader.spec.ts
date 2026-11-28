@@ -103,10 +103,10 @@ describe('LoanAccountReader (loan-disbursement spec: the case page reads the acc
     await expect(reader.read(TENANT, ACCOUNT_NUMBER)).resolves.toEqual({ status: 'unavailable', cause: 'timeout', accountNumber: ACCOUNT_NUMBER });
   });
 
-  it('throws when the core does not hold a stored account (a defect, not an outage)', async () => {
+  it('answers unavailable with the distinct not_found cause when the core holds no account of the stored number, without throwing', async () => {
     const { reader } = recordingCore(() => Promise.resolve(null));
 
-    await expect(reader.read(TENANT, ACCOUNT_NUMBER)).rejects.toThrow('does not hold');
+    await expect(reader.read(TENANT, ACCOUNT_NUMBER)).resolves.toEqual({ status: 'unavailable', cause: 'not_found', accountNumber: ACCOUNT_NUMBER });
   });
 
   it('does not hide a refusal from the core as an outage', async () => {

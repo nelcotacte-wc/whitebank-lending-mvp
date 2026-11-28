@@ -337,6 +337,16 @@ export interface BookingActionState {
   readonly viewerId: string;
 }
 
+/** What `toCaseActions` reads: the viewer's role, the case's status, its offer, and its booking and attempts when it has them. */
+export interface CaseActionsInput {
+  readonly role: Role;
+  readonly status: ApplicationStatus;
+  readonly offer: OfferActionState;
+  /** The case's booking with the viewer; null (or absent) when no booking has been submitted. */
+  readonly booking?: BookingActionState | null;
+  readonly attempts?: readonly AttemptSummary[];
+}
+
 /**
  * What the API would accept now from this viewer, by role and status: the loan
  * officer's `recommend` on a REFERRED case, the approver's `decide` on a
@@ -348,14 +358,7 @@ export interface BookingActionState {
  * authority that does not cover the case) stay with the API and the viewer's
  * authority.
  */
-export function toCaseActions(
-  role: Role,
-  status: ApplicationStatus,
-  offer: OfferActionState,
-  bookingSubmitted = false,
-  booking: BookingActionState | null = null,
-  attempts: readonly AttemptSummary[] = [],
-): CaseActions {
+export function toCaseActions({ role, status, offer, booking = null, attempts = [] }: CaseActionsInput): CaseActions {
   const offerable =
     role === Role.LoanOfficer && (status === ApplicationStatus.AutoApproved || status === ApplicationStatus.Approved);
   return {
@@ -363,7 +366,7 @@ export function toCaseActions(
     decide: role === Role.Approver && status === ApplicationStatus.Recommended,
     prepareOffer: offerable && !offer.offerPrepared && offer.hasTermsToOffer,
     acceptOffer: offerable && offer.offerPrepared,
-    submitBooking: role === Role.LoanOperations && status === ApplicationStatus.OfferAccepted && !bookingSubmitted,
+    submitBooking: role === Role.LoanOperations && status === ApplicationStatus.OfferAccepted && booking === null,
     // A supervisor other than the maker can check a booking that is waiting for it. Without the booking, the maker is unknown, so no.
     checkBooking:
       role === Role.LoanOperationsSupervisor &&

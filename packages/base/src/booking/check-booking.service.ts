@@ -6,44 +6,49 @@ import {
   BookingAttemptOutcome,
   BookingAttemptRequestKind,
   type BookingActionRequest,
-  type BookingActionResult,
   ConcurrentUpdateError,
-  IdempotencyKeyReusedError,
-  InvalidStatusTransitionError,
-  NotFoundError,
   type Principal,
   Role,
-  RoleNotAllowedError,
   SelfCheckNotAllowedError,
 } from '@whitebank-lending-mvp/core';
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 import { ApplicationLifecycle } from '../application-lifecycle/application-lifecycle';
 import type { Application } from '../applications/application.entity';
 import { ApplicationsRepository } from '../applications/applications.repository';
-import { caseOutsideViewDetail, isInCaseView } from '../applications/case-views';
-import { assertReplay, isUniqueViolationOn } from '../idempotency';
+import { isUniqueViolationOn } from '../idempotency';
+import type { Offer } from '../offers/offer.entity';
 import { OffersRepository } from '../offers/offers.repository';
 import { BookingActionName, bookingActionFingerprint } from './booking-action-fingerprint';
-import { bookingActionResult } from './booking-action-result';
+import { requestResult } from './booking-action-result';
 import type { BookingAttempt } from './booking-attempt.entity';
 import { BookingAttemptsRepository } from './booking-attempts.repository';
+import type { BookingCheck } from './booking-check.entity';
 import { BOOKING_CHECK_BOOKING_CONSTRAINT, BOOKING_CHECK_KEY_CONSTRAINT, BookingChecksRepository } from './booking-checks.repository';
-import { type BookingKeyUse, BookingRequestKeys } from './booking-request-keys';
+import { type BookingActionAnswer, BookingReplay, type ReplayContext } from './booking-replay';
+import { BookingRequestOutcomeKind } from './booking-request-outcome.entity';
 import { BookingRequestOutcomesRepository } from './booking-request-outcomes.repository';
-import { BookingRequestOutcomeKind, type BookingRequestOutcome } from './booking-request-outcome.entity';
-import type { StaffDirectory } from './booking-view';
 import type { Booking } from './booking.entity';
 import { BookingsRepository } from './bookings.repository';
-import { recordCompletedByAnother } from './completed-by-another';
-import { bookAttemptColumns, checkReasonFor, CoreBookingCall, loanAccountRequestFor } from './core-booking-call';
+import { type BookAnswerToStore, bookAttemptColumns, checkReasonFor, CoreBookingCall, loanAccountRequestFor, statusAfterBook } from './core-booking-call';
+import { loadBookingCase } from './load-booking-case';
+import { payAfterBooking } from './pay-after-booking';
 import { PayoutStep } from './payout-step';
 
-/** What a check answers: its own result, and whether it is a replay (the controller sets the header). */
-export interface CheckBookingResult {
-  readonly result: BookingActionResult;
-  /** True when the Idempotency-Key had already made this check: no service was called and nothing was stored. */
-  readonly replayed: boolean;
+/** The case a check acts on, with the booking and the accepted offer it is made of. */
+interface CheckableCase {
+  readonly application: Application;
+  readonly booking: Booking;
+  readonly offer: Offer;
 }
+
+/** The rows transaction 1 stores before it moves the case. */
+interface StoredCheck {
+  readonly check: BookingCheck;
+  readonly attempt: BookingAttempt;
+}
+
+const isCheckLostRace = (error: unknown): boolean =>
+  error instanceof ConcurrentUpdateError || isUniqueViolationOn(error, [BOOKING_CHECK_BOOKING_CONSTRAINT, BOOKING_CHECK_KEY_CONSTRAINT]);
 
 /**
  * The supervisor's check of a booking (AIM-7, design D4, D8), and the payout that follows it in the same
@@ -62,7 +67,7 @@ export class CheckBookingService {
     private readonly attempts: BookingAttemptsRepository,
     private readonly outcomes: BookingRequestOutcomesRepository,
     private readonly offers: OffersRepository,
-    private readonly keys: BookingRequestKeys,
+    private readonly replay: BookingReplay,
     private readonly core: CoreBookingCall,
     private readonly payout: PayoutStep,
   ) {}
@@ -84,14 +89,132 @@ export class CheckBookingService {
     applicationId: string,
     request: BookingActionRequest,
     idempotencyKey: string,
-  ): Promise<CheckBookingResult> {
+  ): Promise<BookingActionAnswer> {
     const fingerprint = bookingActionFingerprint(BookingActionName.Check, applicationId, request);
-    const existing = await this.keys.find(principal.tenantId, idempotencyKey);
+    const context: ReplayContext = { principal, key: idempotencyKey, fingerprint, action: 'check' };
+    const existing = await this.replay.find(principal, idempotencyKey);
     if (existing) {
-      return this.answerForExistingKey(existing, principal, fingerprint);
+      return this.replay.answer(existing, context);
     }
 
-    const application = await this.loadCheckable(principal, applicationId, request);
+    const { application, booking, offer } = await this.loadCheckable(principal, applicationId, request);
+    // No transaction and no lock is held while the core answers (design D4 step 2).
+    const answer = await this.core.book(loanAccountRequestFor(principal.tenantId, application, booking, offer), offer);
+
+    let bookAttempt: BookingAttempt;
+    try {
+      bookAttempt = await this.storeCheck({ principal, application, booking, request, idempotencyKey, fingerprint, answer });
+    } catch (error) {
+      return this.replay.recover(error, context, isCheckLostRace);
+    }
+
+    if (answer.outcome !== BookingAttemptOutcome.Succeeded) {
+      return { result: requestResult(principal, application.id, [bookAttempt], null), replayed: false };
+    }
+    const result = await payAfterBooking(
+      { dataSource: this.dataSource, outcomes: this.outcomes, payout: this.payout },
+      {
+        principal,
+        booking,
+        bookAttempt,
+        requestKind: BookingRequestOutcomeKind.Check,
+        requestKey: idempotencyKey,
+        requestFingerprint: fingerprint,
+        bookedVersion: request.version + 1,
+      },
+    );
+    return { result, replayed: false };
+  }
+
+  /**
+   * Transaction 1 (design D4 step 5), under the key's advisory lock: stores the check and the book attempt and
+   * moves the case to BOOKED or BOOKING_FAILED as the checker, with the maker compared with the checker again.
+   */
+  private async storeCheck(input: BookAnswerToStore): Promise<BookingAttempt> {
+    const { principal, booking, idempotencyKey } = input;
+    return this.dataSource.transaction(async (manager) => {
+      // Two requests with one key for different actions queue here, so the lookup in the claim sees the first one's row.
+      await this.replay.claim(manager, principal, idempotencyKey);
+      await this.assertMakerIsNotChecker(manager, booking, principal);
+      const stored = await this.recordCheck(manager, input);
+      await this.moveCase(manager, input, stored);
+      return stored.attempt;
+    });
+  }
+
+  /** Maker is not checker, compared again on the stored booking in the transaction that moves the case. */
+  private async assertMakerIsNotChecker(manager: EntityManager, booking: Booking, principal: Principal): Promise<void> {
+    const storedBooking = await this.bookings.findById(booking.id, manager);
+    if (!storedBooking) {
+      // The booking was read a moment ago and bookings are never deleted, so a missing row is a defect, not a refusal.
+      throw new Error('The booking to be checked is no longer stored');
+    }
+    if (storedBooking.makerId === principal.userId) {
+      throw new SelfCheckNotAllowedError();
+    }
+  }
+
+  private async recordCheck(manager: EntityManager, input: BookAnswerToStore): Promise<StoredCheck> {
+    const { principal, application, booking, request, idempotencyKey, fingerprint, answer } = input;
+    const check = await this.checks.record(manager, {
+      tenantId: principal.tenantId,
+      bookingId: booking.id,
+      applicationId: application.id,
+      checkerId: principal.userId,
+      idempotencyKey,
+      requestFingerprint: fingerprint,
+    });
+    // No application row lock before the sequence, unlike the later attempts (D7): a check is a booking's first attempt, and the
+    // booking_checks UNIQUE (booking_id) insert above already makes a concurrent check wait for this transaction and lose.
+    const attempt = await this.attempts.record(manager, {
+      tenantId: principal.tenantId,
+      bookingId: booking.id,
+      applicationId: application.id,
+      sequence: await this.attempts.nextSequence(manager, booking.id),
+      kind: BookingAttemptKind.Book,
+      triggeredBy: principal.userId,
+      requestKind: BookingAttemptRequestKind.Check,
+      requestKey: idempotencyKey,
+      requestFingerprint: fingerprint,
+      ...bookAttemptColumns(answer),
+      resultingStatus: statusAfterBook(answer),
+      resultingVersion: request.version + 1,
+    });
+    return { check, attempt };
+  }
+
+  private async moveCase(manager: EntityManager, input: BookAnswerToStore, stored: StoredCheck): Promise<void> {
+    const { principal, application, booking, request, answer } = input;
+    const to = statusAfterBook(answer);
+    const moved = await this.lifecycle.move(manager, {
+      applicationId: application.id,
+      tenantId: principal.tenantId,
+      from: ApplicationStatus.BookingPendingCheck,
+      to,
+      actor: { type: 'staff', userId: principal.userId, role: principal.role },
+      expectedVersion: request.version,
+      reason: checkReasonFor(answer),
+      // The history entry names the rows by id; the account number appears only in the reason.
+      changes: {
+        before: { status: ApplicationStatus.BookingPendingCheck },
+        after: { status: to, bookingId: booking.id, checkId: stored.check.id, attemptId: stored.attempt.id },
+      },
+    });
+    if (moved.version !== stored.attempt.resultingVersion) {
+      throw new Error('The check moved the case to an unexpected version');
+    }
+  }
+
+  /**
+   * The case, only if the caller is a supervisor who may see it, at the version the page was rendered from and
+   * BOOKING_PENDING_CHECK, with its booking and offer, and only if the caller is not the booking's maker.
+   */
+  private async loadCheckable(principal: Principal, applicationId: string, request: BookingActionRequest): Promise<CheckableCase> {
+    const application = await loadBookingCase(
+      this.applications,
+      { principal, applicationId, version: request.version },
+      { role: Role.LoanOperationsSupervisor, status: ApplicationStatus.BookingPendingCheck, to: ApplicationStatus.Booked },
+    );
     const booking = await this.bookings.findByApplicationId(application.id);
     const offer = await this.offers.findByApplicationId(application.id);
     if (!booking || !offer) {
@@ -101,176 +224,6 @@ export class CheckBookingService {
     if (booking.makerId === principal.userId) {
       throw new SelfCheckNotAllowedError();
     }
-
-    // No transaction and no lock is held while the core answers (design D4 step 2).
-    const answer = await this.core.book(loanAccountRequestFor(principal.tenantId, application, booking, offer), offer);
-    const succeeded = answer.outcome === BookingAttemptOutcome.Succeeded;
-    const resultingVersion = request.version + 1;
-
-    let bookAttempt: BookingAttempt;
-    try {
-      const stored = await this.dataSource.transaction(async (manager) => {
-        // Two requests with one key for different actions queue here, so the lookup below sees the first one's row.
-        await this.keys.lock(manager, idempotencyKey);
-        const found = await this.keys.find(principal.tenantId, idempotencyKey, manager);
-        if (found) {
-          return { kind: 'replay', use: found } as const;
-        }
-        // Maker is not checker, compared again on the stored booking in the transaction that moves the case.
-        const storedBooking = await this.bookings.findById(booking.id, manager);
-        if (!storedBooking || storedBooking.makerId === principal.userId) {
-          throw new SelfCheckNotAllowedError();
-        }
-        const check = await this.checks.record(manager, {
-          tenantId: principal.tenantId,
-          bookingId: booking.id,
-          applicationId: application.id,
-          checkerId: principal.userId,
-          idempotencyKey,
-          requestFingerprint: fingerprint,
-        });
-        const attempt = await this.attempts.record(manager, {
-          tenantId: principal.tenantId,
-          bookingId: booking.id,
-          applicationId: application.id,
-          sequence: await this.attempts.nextSequence(manager, booking.id),
-          kind: BookingAttemptKind.Book,
-          triggeredBy: principal.userId,
-          requestKind: BookingAttemptRequestKind.Check,
-          requestKey: idempotencyKey,
-          requestFingerprint: fingerprint,
-          ...bookAttemptColumns(answer),
-          resultingStatus: succeeded ? ApplicationStatus.Booked : ApplicationStatus.BookingFailed,
-          resultingVersion,
-        });
-        const to = succeeded ? ApplicationStatus.Booked : ApplicationStatus.BookingFailed;
-        const moved = await this.lifecycle.move(manager, {
-          applicationId: application.id,
-          tenantId: principal.tenantId,
-          from: ApplicationStatus.BookingPendingCheck,
-          to,
-          actor: { type: 'staff', userId: principal.userId, role: principal.role },
-          expectedVersion: request.version,
-          reason: checkReasonFor(answer),
-          // The history entry names the rows by id; the account number appears only in the reason.
-          changes: {
-            before: { status: ApplicationStatus.BookingPendingCheck },
-            after: { status: to, bookingId: booking.id, checkId: check.id, attemptId: attempt.id },
-          },
-        });
-        if (moved.version !== resultingVersion) {
-          throw new Error('The check moved the case to an unexpected version');
-        }
-        return { kind: 'stored', attempt } as const;
-      });
-      if (stored.kind === 'replay') {
-        return this.answerForExistingKey(stored.use, principal, fingerprint);
-      }
-      bookAttempt = stored.attempt;
-    } catch (error) {
-      if (isUniqueViolationOn(error, [BOOKING_CHECK_BOOKING_CONSTRAINT, BOOKING_CHECK_KEY_CONSTRAINT]) || error instanceof ConcurrentUpdateError) {
-        return this.resolveConflict(principal, idempotencyKey, fingerprint);
-      }
-      throw error;
-    }
-
-    if (!succeeded) {
-      return { result: this.resultOf(principal, application.id, [bookAttempt], null), replayed: false };
-    }
-    return { result: await this.payAfterBooking(principal, booking, bookAttempt, idempotencyKey, fingerprint, resultingVersion), replayed: false };
-  }
-
-  /**
-   * The payout that follows a BOOKED check (design D7), as the requesting supervisor. If another request
-   * disbursed the case meanwhile, this request stores no payout attempt: it stores its own outcome row, so its
-   * result, and a replay of it, say BOOKED at the version its booking left and that the payout was completed elsewhere.
-   */
-  private async payAfterBooking(
-    principal: Principal,
-    booking: Booking,
-    bookAttempt: BookingAttempt,
-    idempotencyKey: string,
-    fingerprint: string,
-    bookedVersion: number,
-  ): Promise<BookingActionResult> {
-    const payout = await this.payout.run({
-      principal,
-      booking,
-      bookAttempt,
-      requestKind: BookingAttemptRequestKind.Check,
-      requestKey: idempotencyKey,
-      requestFingerprint: fingerprint,
-      startVersion: bookedVersion,
-    });
-    if (payout.kind === 'recorded') {
-      return this.resultOf(principal, booking.applicationId, [bookAttempt, payout.attempt], null);
-    }
-    const outcome = await recordCompletedByAnother(this.dataSource, this.outcomes, principal, booking, {
-      key: idempotencyKey,
-      kind: BookingRequestOutcomeKind.Check,
-      bookedVersion,
-    });
-    return this.resultOf(principal, booking.applicationId, [bookAttempt], outcome);
-  }
-
-  /**
-   * A key used before: a check by the same user with the same body is a replay, rebuilt from the records that
-   * request wrote. A key found under a submit or a retry is another action's, so it is refused.
-   */
-  private async answerForExistingKey(existing: BookingKeyUse, principal: Principal, fingerprint: string): Promise<CheckBookingResult> {
-    if (existing.action !== 'check') {
-      throw new IdempotencyKeyReusedError();
-    }
-    const { check } = existing;
-    assertReplay({ userId: check.checkerId, fingerprint: check.requestFingerprint }, { userId: principal.userId, fingerprint });
-    const [attempts, outcome] = await Promise.all([
-      this.attempts.listForRequestKey(check.idempotencyKey),
-      this.outcomes.findByRequestKey(check.idempotencyKey),
-    ]);
-    return { result: this.resultOf(principal, check.applicationId, attempts, outcome), replayed: true };
-  }
-
-  /**
-   * A unique violation or a lost version means a concurrent check got there first. If it used this key, this is a
-   * replay (or a reused key); otherwise another check won the case, and this one reads as a lost race.
-   */
-  private async resolveConflict(principal: Principal, idempotencyKey: string, fingerprint: string): Promise<CheckBookingResult> {
-    const byKey = await this.keys.find(principal.tenantId, idempotencyKey);
-    if (!byKey) {
-      throw new ConcurrentUpdateError();
-    }
-    return this.answerForExistingKey(byKey, principal, fingerprint);
-  }
-
-  /** The caller is always the checker whose attempts these are (a replay is refused for any other user). */
-  private resultOf(
-    principal: Principal,
-    applicationId: string,
-    attempts: readonly BookingAttempt[],
-    outcome: BookingRequestOutcome | null,
-  ): BookingActionResult {
-    const directory: StaffDirectory = new Map([[principal.userId, { displayName: principal.displayName, role: principal.role }]]);
-    return bookingActionResult(applicationId, attempts, outcome, directory);
-  }
-
-  /** The case, only if the caller is a supervisor who may see it, at the version the page was rendered from and BOOKING_PENDING_CHECK. */
-  private async loadCheckable(principal: Principal, applicationId: string, request: BookingActionRequest): Promise<Application> {
-    if (principal.role !== Role.LoanOperationsSupervisor) {
-      throw new RoleNotAllowedError(principal.role);
-    }
-    const application = await this.applications.findByIdInTenant(applicationId, principal.tenantId);
-    if (!application) {
-      throw new NotFoundError();
-    }
-    if (!isInCaseView(principal.role, application.status)) {
-      throw new RoleNotAllowedError(principal.role, caseOutsideViewDetail(principal.role));
-    }
-    if (application.version !== request.version) {
-      throw new ConcurrentUpdateError();
-    }
-    if (application.status !== ApplicationStatus.BookingPendingCheck) {
-      throw new InvalidStatusTransitionError(application.status, ApplicationStatus.Booked);
-    }
-    return application;
+    return { application, booking, offer };
   }
 }

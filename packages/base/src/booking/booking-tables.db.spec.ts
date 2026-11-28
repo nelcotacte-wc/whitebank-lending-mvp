@@ -5,11 +5,12 @@ import { runSeed } from '../seed/run-seed';
 import { SEED_IDS } from '../seed/seed-ids';
 import { connectTestDatabase, truncateAll } from '../testing/test-database';
 import { BookingAttempt } from './booking-attempt.entity';
-import { BookingAttemptsRepository } from './booking-attempts.repository';
+import { BOOKING_ATTEMPT_REQUEST_CONSTRAINT, BookingAttemptsRepository } from './booking-attempts.repository';
 import { BookingCheck } from './booking-check.entity';
 import { BookingChecksRepository } from './booking-checks.repository';
+import { BookingRequestKeys } from './booking-request-keys';
 import { BookingRequestOutcome } from './booking-request-outcome.entity';
-import { BookingRequestOutcomesRepository } from './booking-request-outcomes.repository';
+import { BOOKING_REQUEST_OUTCOME_KEY_CONSTRAINT, BookingRequestOutcomesRepository } from './booking-request-outcomes.repository';
 import { Booking } from './booking.entity';
 import { BookingsRepository } from './bookings.repository';
 
@@ -24,6 +25,7 @@ describe('booking entities and repositories round-trip against the migrated sche
   let checks: BookingChecksRepository;
   let attempts: BookingAttemptsRepository;
   let outcomes: BookingRequestOutcomesRepository;
+  let keys: BookingRequestKeys;
 
   beforeAll(async () => {
     owner = await connectTestDatabase();
@@ -33,6 +35,7 @@ describe('booking entities and repositories round-trip against the migrated sche
     checks = new BookingChecksRepository(owner.getRepository(BookingCheck));
     attempts = new BookingAttemptsRepository(owner.getRepository(BookingAttempt));
     outcomes = new BookingRequestOutcomesRepository(owner.getRepository(BookingRequestOutcome));
+    keys = new BookingRequestKeys(owner.getRepository(Booking), owner.getRepository(BookingCheck), owner.getRepository(BookingAttempt));
   });
 
   afterAll(async () => {
@@ -58,10 +61,10 @@ describe('booking entities and repositories round-trip against the migrated sche
   }
 
   /** Maria Santos's auto-approved case at grade A with an offer for 150000.00 over 24 months, accepted: ready to book. */
-  async function acceptedCase(): Promise<{ applicationId: string; offerId: string }> {
+  async function acceptedCase(tenantId: string = SEED_IDS.tenant, applicantId: string = SEED_IDS.applicants.mariaSantos): Promise<{ applicationId: string; offerId: string }> {
     const applicationId = await insertRow('applications', {
-      tenant_id: SEED_IDS.tenant,
-      applicant_id: SEED_IDS.applicants.mariaSantos,
+      tenant_id: tenantId,
+      applicant_id: applicantId,
       loan_product_id: SEED_IDS.personalLoanV1,
       product_code: 'PL',
       rule_set_id: SEED_IDS.ruleSetV1,
@@ -76,7 +79,7 @@ describe('booking entities and repositories round-trip against the migrated sche
       created_by: SEED_IDS.staff.paoloTan,
     });
     await insertRow('decision_records', {
-      tenant_id: SEED_IDS.tenant,
+      tenant_id: tenantId,
       application_id: applicationId,
       outcome: 'AUTO_APPROVED',
       grade: 'A',
@@ -90,7 +93,7 @@ describe('booking entities and repositories round-trip against the migrated sche
       evaluation: JSON.stringify({ recommendedTerms: { amount: '150000.00', tenorMonths: 24, note: null } }),
     });
     const offerId = await insertRow('offers', {
-      tenant_id: SEED_IDS.tenant,
+      tenant_id: tenantId,
       application_id: applicationId,
       basis: 'recommended_terms',
       approval_decision_id: null,
@@ -114,7 +117,7 @@ describe('booking entities and repositories round-trip against the migrated sche
       prepared_by: SEED_IDS.staff.paoloTan,
     });
     await insertRow('offer_acceptances', {
-      tenant_id: SEED_IDS.tenant,
+      tenant_id: tenantId,
       application_id: applicationId,
       offer_id: offerId,
       document_reference: offerId,
@@ -322,14 +325,139 @@ describe('booking entities and repositories round-trip against the migrated sche
     // Reads.
     expect((await bookings.findByApplicationId(applicationId))?.id).toBe(booking.id);
     expect((await bookings.findById(booking.id))?.id).toBe(booking.id);
-    expect((await bookings.findByIdempotencyKey(SEED_IDS.tenant, submitKey))?.id).toBe(booking.id);
+    expect(await keys.find(SEED_IDS.tenant, submitKey)).toMatchObject({ action: 'submit', booking: { id: booking.id } });
     expect((await checks.findByBookingId(booking.id))?.id).toBe(check.id);
-    expect((await checks.findByIdempotencyKey(SEED_IDS.tenant, checkKey))?.id).toBe(check.id);
+    expect(await keys.find(SEED_IDS.tenant, checkKey)).toMatchObject({ action: 'check', check: { id: check.id } });
     expect((await attempts.listForBooking(booking.id)).map((attempt) => attempt.sequence)).toEqual([1, 2, 3, 4, 5]);
     expect((await attempts.findLatest(booking.id, 'book'))?.id).toBe(booked.id);
     expect((await attempts.findLatest(booking.id, 'disburse'))?.id).toBe(succeededPayout.id);
-    expect((await attempts.listForRequestKey(retryKey)).map((attempt) => attempt.kind)).toEqual(['book', 'disburse']);
-    expect((await outcomes.findByRequestKey(outcome.requestKey))?.id).toBe(outcome.id);
+    expect((await attempts.listForRequestKey(SEED_IDS.tenant, retryKey)).map((attempt) => attempt.kind)).toEqual(['book', 'disburse']);
+    expect((await outcomes.findByRequestKey(SEED_IDS.tenant, outcome.requestKey))?.id).toBe(outcome.id);
     expect(await bookings.findByApplicationId(randomUUID())).toBeNull();
+  });
+
+  describe('request keys are scoped to the tenant (code-standards section 8; D8)', () => {
+    /** A second tenant with its own accepted case and booking, and the first tenant's, both through the repositories. */
+    async function twoTenantBookings(): Promise<{
+      first: { bookingId: string; applicationId: string };
+      second: { bookingId: string; applicationId: string; tenantId: string };
+    }> {
+      const [otherTenant] = await owner.query<{ id: string }[]>(
+        `INSERT INTO tenants (code, name) VALUES ($1, 'Other synthetic tenant') RETURNING id`,
+        [`OTHER-${randomUUID()}`],
+      );
+      if (otherTenant === undefined) {
+        throw new Error('The second tenant was not stored');
+      }
+      const book = async (tenantId: string, applicantId: string): Promise<{ bookingId: string; applicationId: string }> => {
+        const { applicationId, offerId } = await acceptedCase(tenantId, applicantId);
+        const booking = await owner.transaction((manager) =>
+          bookings.record(manager, {
+            tenantId,
+            applicationId,
+            offerId,
+            makerId: SEED_IDS.staff.marcoBautista,
+            destinationAccount: '100200300401',
+            bookingKey: randomUUID(),
+            disbursementKey: randomUUID(),
+            idempotencyKey: randomUUID(),
+            requestFingerprint: 'synthetic-fingerprint',
+            resultingVersion: 7,
+          }),
+        );
+        return { bookingId: booking.id, applicationId };
+      };
+      const first = await book(SEED_IDS.tenant, SEED_IDS.applicants.mariaSantos);
+      const second = await book(otherTenant.id, SEED_IDS.applicants.joelReyes);
+      return { first, second: { ...second, tenantId: otherTenant.id } };
+    }
+
+    it('lets two tenants use one request key, and each replays only its own attempt and outcome', async () => {
+      const { first, second } = await twoTenantBookings();
+      const sharedKey = randomUUID();
+      const attemptFor = (tenantId: string, owned: { bookingId: string; applicationId: string }, sequence: number) =>
+        owner.transaction((manager) =>
+          attempts.record(manager, {
+            tenantId,
+            bookingId: owned.bookingId,
+            applicationId: owned.applicationId,
+            sequence,
+            kind: 'book',
+            triggeredBy: SEED_IDS.staff.ellaReyes,
+            requestKind: 'check',
+            requestKey: sharedKey,
+            requestFingerprint: 'synthetic-fingerprint',
+            outcome: 'unavailable',
+            unavailableCause: 'outage',
+            resultingStatus: 'BOOKING_FAILED',
+            resultingVersion: 8,
+          }),
+        );
+      const outcomeFor = (tenantId: string, owned: { bookingId: string; applicationId: string }) =>
+        owner.transaction((manager) =>
+          outcomes.record(manager, {
+            tenantId,
+            requestKey: sharedKey,
+            requestKind: 'check',
+            bookingId: owned.bookingId,
+            applicationId: owned.applicationId,
+            payoutOutcome: 'completed_by_another_request',
+            resultingVersion: 9,
+          }),
+        );
+
+      const firstAttempt = await attemptFor(SEED_IDS.tenant, first, 1);
+      const secondAttempt = await attemptFor(second.tenantId, second, 1);
+      const firstOutcome = await outcomeFor(SEED_IDS.tenant, first);
+      const secondOutcome = await outcomeFor(second.tenantId, second);
+
+      expect((await attempts.listForRequestKey(SEED_IDS.tenant, sharedKey)).map((attempt) => attempt.id)).toEqual([firstAttempt.id]);
+      expect((await attempts.listForRequestKey(second.tenantId, sharedKey)).map((attempt) => attempt.id)).toEqual([secondAttempt.id]);
+      expect((await outcomes.findByRequestKey(SEED_IDS.tenant, sharedKey))?.id).toBe(firstOutcome.id);
+      expect((await outcomes.findByRequestKey(second.tenantId, sharedKey))?.id).toBe(secondOutcome.id);
+      expect(await attempts.listForRequestKey(randomUUID(), sharedKey)).toEqual([]);
+      expect(await outcomes.findByRequestKey(randomUUID(), sharedKey)).toBeNull();
+    });
+
+    it('still refuses a second attempt of one kind, or a second outcome, for one key in one tenant', async () => {
+      const { first } = await twoTenantBookings();
+      const key = randomUUID();
+      const record = (sequence: number) =>
+        owner.transaction((manager) =>
+          attempts.record(manager, {
+            tenantId: SEED_IDS.tenant,
+            bookingId: first.bookingId,
+            applicationId: first.applicationId,
+            sequence,
+            kind: 'book',
+            triggeredBy: SEED_IDS.staff.ellaReyes,
+            requestKind: 'check',
+            requestKey: key,
+            requestFingerprint: 'synthetic-fingerprint',
+            outcome: 'unavailable',
+            unavailableCause: 'outage',
+            resultingStatus: 'BOOKING_FAILED',
+            resultingVersion: 8,
+          }),
+        );
+      const outcome = () =>
+        owner.transaction((manager) =>
+          outcomes.record(manager, {
+            tenantId: SEED_IDS.tenant,
+            requestKey: key,
+            requestKind: 'check',
+            bookingId: first.bookingId,
+            applicationId: first.applicationId,
+            payoutOutcome: 'completed_by_another_request',
+            resultingVersion: 9,
+          }),
+        );
+
+      await record(1);
+      await outcome();
+
+      await expect(record(2)).rejects.toThrow(BOOKING_ATTEMPT_REQUEST_CONSTRAINT);
+      await expect(outcome()).rejects.toThrow(BOOKING_REQUEST_OUTCOME_KEY_CONSTRAINT);
+    });
   });
 });

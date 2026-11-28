@@ -6,25 +6,21 @@ import {
   BookingAttemptOutcome,
   BookingAttemptRequestKind,
   type BookingActionRequest,
-  type BookingActionResult,
   ConcurrentUpdateError,
-  InvalidStatusTransitionError,
-  NotFoundError,
   type Principal,
   RetryNotAvailableError,
   Role,
-  RoleNotAllowedError,
   SelfCheckNotAllowedError,
 } from '@whitebank-lending-mvp/core';
 import { DataSource, type EntityManager } from 'typeorm';
 import { ApplicationLifecycle } from '../application-lifecycle/application-lifecycle';
 import type { Application } from '../applications/application.entity';
 import { ApplicationsRepository } from '../applications/applications.repository';
-import { caseOutsideViewDetail, isInCaseView } from '../applications/case-views';
 import { isUniqueViolationOn } from '../idempotency';
 import { OffersRepository } from '../offers/offers.repository';
 import { lockApplication } from './application-lock';
 import { BookingActionName, bookingActionFingerprint } from './booking-action-fingerprint';
+import { requestResult } from './booking-action-result';
 import type { BookingAttempt } from './booking-attempt.entity';
 import {
   BOOKING_ATTEMPT_ONE_BOOK_INDEX,
@@ -33,15 +29,20 @@ import {
   BookingAttemptsRepository,
 } from './booking-attempts.repository';
 import { BookingChecksRepository } from './booking-checks.repository';
+import { type BookingActionAnswer, BookingReplay, type ReplayContext } from './booking-replay';
 import { BookingRequestOutcomeKind } from './booking-request-outcome.entity';
 import { BookingRequestOutcomesRepository } from './booking-request-outcomes.repository';
 import { bookingRetriedReason } from './booking-reason';
 import type { Booking } from './booking.entity';
 import { BookingsRepository } from './bookings.repository';
-import { recordCompletedByAnother } from './completed-by-another';
-import { bookAttemptColumns, type CoreBookAnswer, CoreBookingCall, loanAccountRequestFor } from './core-booking-call';
+import { type BookAnswerToStore, bookAttemptColumns, CoreBookingCall, loanAccountRequestFor, statusAfterBook } from './core-booking-call';
+import { loadBookingCase } from './load-booking-case';
+import { payAfterBooking } from './pay-after-booking';
 import { PayoutStep } from './payout-step';
-import { RetryKeyAlreadyUsedError, RetryReplay, type RetryResult } from './retry-replay';
+
+const isBookingRetryLostRace = (error: unknown): boolean =>
+  error instanceof ConcurrentUpdateError ||
+  isUniqueViolationOn(error, [BOOKING_ATTEMPT_SEQUENCE_CONSTRAINT, BOOKING_ATTEMPT_REQUEST_CONSTRAINT, BOOKING_ATTEMPT_ONE_BOOK_INDEX]);
 
 /**
  * Loan operations retries a BOOKING_FAILED booking whose latest book attempt was `unavailable` (AIM-7, design
@@ -63,7 +64,7 @@ export class RetryBookingService {
     private readonly attempts: BookingAttemptsRepository,
     private readonly outcomes: BookingRequestOutcomesRepository,
     private readonly offers: OffersRepository,
-    private readonly replay: RetryReplay,
+    private readonly replay: BookingReplay,
     private readonly core: CoreBookingCall,
     private readonly payout: PayoutStep,
   ) {}
@@ -80,11 +81,12 @@ export class RetryBookingService {
    * @throws InvalidStatusTransitionError (409) when the case is at the current version but not BOOKING_FAILED (DISBURSED included).
    * @throws RetryNotAvailableError (409) when the latest book attempt was `rejected` or `mismatch`.
    */
-  async retry(principal: Principal, applicationId: string, request: BookingActionRequest, idempotencyKey: string): Promise<RetryResult> {
+  async retry(principal: Principal, applicationId: string, request: BookingActionRequest, idempotencyKey: string): Promise<BookingActionAnswer> {
     const fingerprint = bookingActionFingerprint(BookingActionName.BookingRetry, applicationId, request);
+    const context: ReplayContext = { principal, key: idempotencyKey, fingerprint, action: 'retry' };
     const existing = await this.replay.find(principal, idempotencyKey);
     if (existing) {
-      return this.replay.answer(existing, principal, fingerprint);
+      return this.replay.answer(existing, context);
     }
 
     const application = await this.loadRetryable(principal, applicationId, request);
@@ -101,24 +103,27 @@ export class RetryBookingService {
 
     let bookAttempt: BookingAttempt;
     try {
-      bookAttempt = await this.storeAttempt(principal, application, booking, request, idempotencyKey, fingerprint, answer);
+      bookAttempt = await this.storeAttempt({ principal, application, booking, request, idempotencyKey, fingerprint, answer });
     } catch (error) {
-      if (error instanceof RetryKeyAlreadyUsedError) {
-        return this.replay.answer(error.use, principal, fingerprint);
-      }
-      if (
-        error instanceof ConcurrentUpdateError ||
-        isUniqueViolationOn(error, [BOOKING_ATTEMPT_SEQUENCE_CONSTRAINT, BOOKING_ATTEMPT_REQUEST_CONSTRAINT, BOOKING_ATTEMPT_ONE_BOOK_INDEX])
-      ) {
-        return this.replay.resolveConflict(principal, idempotencyKey, fingerprint);
-      }
-      throw error;
+      return this.replay.recover(error, context, isBookingRetryLostRace);
     }
 
     if (answer.outcome !== BookingAttemptOutcome.Succeeded) {
-      return { result: this.replay.resultOf(principal, application.id, [bookAttempt], null), replayed: false };
+      return { result: requestResult(principal, application.id, [bookAttempt], null), replayed: false };
     }
-    return { result: await this.payAfterBooking(principal, booking, bookAttempt, idempotencyKey, fingerprint, request.version + 1), replayed: false };
+    const result = await payAfterBooking(
+      { dataSource: this.dataSource, outcomes: this.outcomes, payout: this.payout },
+      {
+        principal,
+        booking,
+        bookAttempt,
+        requestKind: BookingRequestOutcomeKind.BookingRetry,
+        requestKey: idempotencyKey,
+        requestFingerprint: fingerprint,
+        bookedVersion: request.version + 1,
+      },
+    );
+    return { result, replayed: false };
   }
 
   /**
@@ -127,15 +132,8 @@ export class RetryBookingService {
    * nothing is stored. A succeeded answer also moves the case to BOOKED as the retrier, with the check's
    * checker compared with the booking's maker again; a failed one makes no move.
    */
-  private async storeAttempt(
-    principal: Principal,
-    application: Application,
-    booking: Booking,
-    request: BookingActionRequest,
-    idempotencyKey: string,
-    fingerprint: string,
-    answer: CoreBookAnswer,
-  ): Promise<BookingAttempt> {
+  private async storeAttempt(input: BookAnswerToStore): Promise<BookingAttempt> {
+    const { principal, application, booking, request, idempotencyKey, fingerprint, answer } = input;
     return this.dataSource.transaction(async (manager) => {
       await this.replay.claim(manager, principal, idempotencyKey);
       const locked = await lockApplication(manager, application.id, principal.tenantId);
@@ -144,8 +142,6 @@ export class RetryBookingService {
       }
       const succeeded = answer.outcome === BookingAttemptOutcome.Succeeded;
       const checkId = succeeded ? await this.confirmCheckerIsNotMaker(manager, booking) : null;
-      const status = succeeded ? ApplicationStatus.Booked : ApplicationStatus.BookingFailed;
-      const version = succeeded ? request.version + 1 : request.version;
       const attempt = await this.attempts.record(manager, {
         tenantId: principal.tenantId,
         bookingId: booking.id,
@@ -157,30 +153,39 @@ export class RetryBookingService {
         requestKey: idempotencyKey,
         requestFingerprint: fingerprint,
         ...bookAttemptColumns(answer),
-        resultingStatus: status,
-        resultingVersion: version,
+        resultingStatus: statusAfterBook(answer),
+        resultingVersion: succeeded ? request.version + 1 : request.version,
       });
       if (answer.outcome === BookingAttemptOutcome.Succeeded) {
-        const moved = await this.lifecycle.move(manager, {
-          applicationId: application.id,
-          tenantId: principal.tenantId,
-          from: ApplicationStatus.BookingFailed,
-          to: ApplicationStatus.Booked,
-          actor: { type: 'staff', userId: principal.userId, role: principal.role },
-          expectedVersion: request.version,
-          reason: bookingRetriedReason(answer.account.accountNumber, answer.account.provider),
-          // The history entry names the rows by id; the account number appears only in the reason.
-          changes: {
-            before: { status: ApplicationStatus.BookingFailed },
-            after: { status: ApplicationStatus.Booked, bookingId: booking.id, checkId, attemptId: attempt.id },
-          },
-        });
-        if (moved.version !== version) {
-          throw new Error('The booking retry moved the case to an unexpected version');
-        }
+        await this.moveToBooked(manager, input, { checkId, attempt, reason: bookingRetriedReason(answer.account.accountNumber, answer.account.provider) });
       }
       return attempt;
     });
+  }
+
+  /** Moves the case BOOKING_FAILED to BOOKED as the retrier. The history entry names the rows by id; the account number appears only in the reason. */
+  private async moveToBooked(
+    manager: EntityManager,
+    input: BookAnswerToStore,
+    stored: { readonly checkId: string | null; readonly attempt: BookingAttempt; readonly reason: string },
+  ): Promise<void> {
+    const { principal, application, booking, request } = input;
+    const moved = await this.lifecycle.move(manager, {
+      applicationId: application.id,
+      tenantId: principal.tenantId,
+      from: ApplicationStatus.BookingFailed,
+      to: ApplicationStatus.Booked,
+      actor: { type: 'staff', userId: principal.userId, role: principal.role },
+      expectedVersion: request.version,
+      reason: stored.reason,
+      changes: {
+        before: { status: ApplicationStatus.BookingFailed },
+        after: { status: ApplicationStatus.Booked, bookingId: booking.id, checkId: stored.checkId, attemptId: stored.attempt.id },
+      },
+    });
+    if (moved.version !== stored.attempt.resultingVersion) {
+      throw new Error('The booking retry moved the case to an unexpected version');
+    }
   }
 
   /**
@@ -199,39 +204,6 @@ export class RetryBookingService {
     return check.id;
   }
 
-  /**
-   * The payout that follows a successful retry (design D7), as the retrier. If another request disbursed the
-   * case meanwhile, this request stores no payout attempt: it stores its own outcome row, so its result, and a
-   * replay of it, say BOOKED at the version its booking left and that the payout was completed elsewhere.
-   */
-  private async payAfterBooking(
-    principal: Principal,
-    booking: Booking,
-    bookAttempt: BookingAttempt,
-    idempotencyKey: string,
-    fingerprint: string,
-    bookedVersion: number,
-  ): Promise<BookingActionResult> {
-    const payout = await this.payout.run({
-      principal,
-      booking,
-      bookAttempt,
-      requestKind: BookingAttemptRequestKind.BookingRetry,
-      requestKey: idempotencyKey,
-      requestFingerprint: fingerprint,
-      startVersion: bookedVersion,
-    });
-    if (payout.kind === 'recorded') {
-      return this.replay.resultOf(principal, booking.applicationId, [bookAttempt, payout.attempt], null);
-    }
-    const outcome = await recordCompletedByAnother(this.dataSource, this.outcomes, principal, booking, {
-      key: idempotencyKey,
-      kind: BookingRequestOutcomeKind.BookingRetry,
-      bookedVersion,
-    });
-    return this.replay.resultOf(principal, booking.applicationId, [bookAttempt], outcome);
-  }
-
   /** The latest book attempt must have been `unavailable`: a refused or differing booking is not fixed by calling again. */
   private async assertRetryHelps(booking: Booking): Promise<void> {
     const latest = await this.attempts.findLatest(booking.id, BookingAttemptKind.Book);
@@ -248,23 +220,11 @@ export class RetryBookingService {
   }
 
   /** The case, only if the caller is loan operations and may see it, at the version the page was rendered from and BOOKING_FAILED. */
-  private async loadRetryable(principal: Principal, applicationId: string, request: BookingActionRequest): Promise<Application> {
-    if (principal.role !== Role.LoanOperations) {
-      throw new RoleNotAllowedError(principal.role);
-    }
-    const application = await this.applications.findByIdInTenant(applicationId, principal.tenantId);
-    if (!application) {
-      throw new NotFoundError();
-    }
-    if (!isInCaseView(principal.role, application.status)) {
-      throw new RoleNotAllowedError(principal.role, caseOutsideViewDetail(principal.role));
-    }
-    if (application.version !== request.version) {
-      throw new ConcurrentUpdateError();
-    }
-    if (application.status !== ApplicationStatus.BookingFailed) {
-      throw new InvalidStatusTransitionError(application.status, ApplicationStatus.Booked);
-    }
-    return application;
+  private loadRetryable(principal: Principal, applicationId: string, request: BookingActionRequest): Promise<Application> {
+    return loadBookingCase(
+      this.applications,
+      { principal, applicationId, version: request.version },
+      { role: Role.LoanOperations, status: ApplicationStatus.BookingFailed, to: ApplicationStatus.Booked },
+    );
   }
 }

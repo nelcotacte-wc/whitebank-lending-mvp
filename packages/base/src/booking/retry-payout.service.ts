@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { EntityManager } from 'typeorm';
 import {
   ApplicationStatus,
   BookingAttemptKind,
@@ -6,27 +7,29 @@ import {
   BookingAttemptRequestKind,
   type BookingActionRequest,
   ConcurrentUpdateError,
-  InvalidStatusTransitionError,
-  NotFoundError,
   type Principal,
   RetryNotAvailableError,
   Role,
-  RoleNotAllowedError,
 } from '@whitebank-lending-mvp/core';
 import type { Application } from '../applications/application.entity';
 import { ApplicationsRepository } from '../applications/applications.repository';
-import { caseOutsideViewDetail, isInCaseView } from '../applications/case-views';
 import { isUniqueViolationOn } from '../idempotency';
 import { BookingActionName, bookingActionFingerprint } from './booking-action-fingerprint';
+import { requestResult } from './booking-action-result';
 import {
   BOOKING_ATTEMPT_ONE_PAYOUT_INDEX,
   BOOKING_ATTEMPT_REQUEST_CONSTRAINT,
   BOOKING_ATTEMPT_SEQUENCE_CONSTRAINT,
   BookingAttemptsRepository,
 } from './booking-attempts.repository';
+import { type BookingActionAnswer, BookingReplay, type ReplayContext } from './booking-replay';
 import { BookingsRepository } from './bookings.repository';
+import { loadBookingCase } from './load-booking-case';
 import { PayoutStep } from './payout-step';
-import { RetryKeyAlreadyUsedError, RetryReplay, type RetryResult } from './retry-replay';
+
+const isPayoutRetryLostRace = (error: unknown): boolean =>
+  error instanceof ConcurrentUpdateError ||
+  isUniqueViolationOn(error, [BOOKING_ATTEMPT_SEQUENCE_CONSTRAINT, BOOKING_ATTEMPT_REQUEST_CONSTRAINT, BOOKING_ATTEMPT_ONE_PAYOUT_INDEX]);
 
 /**
  * Loan operations retries the payout of a BOOKED case whose latest payout attempt was `unavailable`, or that has
@@ -43,7 +46,7 @@ export class RetryPayoutService {
     private readonly applications: ApplicationsRepository,
     private readonly bookings: BookingsRepository,
     private readonly attempts: BookingAttemptsRepository,
-    private readonly replay: RetryReplay,
+    private readonly replay: BookingReplay,
     private readonly payout: PayoutStep,
   ) {}
 
@@ -59,11 +62,12 @@ export class RetryPayoutService {
    * @throws InvalidStatusTransitionError (409) when the case is at the current version but not BOOKED (DISBURSED included).
    * @throws RetryNotAvailableError (409) when the latest payout attempt was `rejected` or `mismatch`.
    */
-  async retry(principal: Principal, applicationId: string, request: BookingActionRequest, idempotencyKey: string): Promise<RetryResult> {
+  async retry(principal: Principal, applicationId: string, request: BookingActionRequest, idempotencyKey: string): Promise<BookingActionAnswer> {
     const fingerprint = bookingActionFingerprint(BookingActionName.PayoutRetry, applicationId, request);
+    const context: ReplayContext = { principal, key: idempotencyKey, fingerprint, action: 'retry' };
     const existing = await this.replay.find(principal, idempotencyKey);
     if (existing) {
-      return this.replay.answer(existing, principal, fingerprint);
+      return this.replay.answer(existing, context);
     }
 
     const application = await this.loadRetryable(principal, applicationId, request);
@@ -86,29 +90,23 @@ export class RetryPayoutService {
         startVersion: request.version,
         // This retry has stored nothing under its key yet: the lock and the second lookup go in its attempt's transaction.
         beforeRecord: (manager) => this.replay.claim(manager, principal, idempotencyKey),
+        // A request that stored a refusal while this retry was calling the service leaves the case BOOKED at the
+        // same version, so the payout step's version check cannot see it: ask again under the application lock.
+        afterLock: (manager) => this.assertRetryHelps(booking.id, manager),
       });
       if (payout.kind === 'case_moved') {
         // Another request disbursed the case, or moved it, while this payout was in flight: nothing is stored (design D7).
         throw new ConcurrentUpdateError();
       }
-      return { result: this.replay.resultOf(principal, application.id, [payout.attempt], null), replayed: false };
+      return { result: requestResult(principal, application.id, [payout.attempt], null), replayed: false };
     } catch (error) {
-      if (error instanceof RetryKeyAlreadyUsedError) {
-        return this.replay.answer(error.use, principal, fingerprint);
-      }
-      if (
-        error instanceof ConcurrentUpdateError ||
-        isUniqueViolationOn(error, [BOOKING_ATTEMPT_SEQUENCE_CONSTRAINT, BOOKING_ATTEMPT_REQUEST_CONSTRAINT, BOOKING_ATTEMPT_ONE_PAYOUT_INDEX])
-      ) {
-        return this.replay.resolveConflict(principal, idempotencyKey, fingerprint);
-      }
-      throw error;
+      return this.replay.recover(error, context, isPayoutRetryLostRace);
     }
   }
 
   /** The latest payout attempt, if there is one, must have been `unavailable`: a refused or differing payout is not fixed by calling again. */
-  private async assertRetryHelps(bookingId: string): Promise<void> {
-    const latest = await this.attempts.findLatest(bookingId, BookingAttemptKind.Disburse);
+  private async assertRetryHelps(bookingId: string, manager?: EntityManager): Promise<void> {
+    const latest = await this.attempts.findLatest(bookingId, BookingAttemptKind.Disburse, manager);
     if (!latest || latest.outcome === BookingAttemptOutcome.Unavailable) {
       return;
     }
@@ -119,23 +117,11 @@ export class RetryPayoutService {
   }
 
   /** The case, only if the caller is loan operations and may see it, at the version the page was rendered from and BOOKED. */
-  private async loadRetryable(principal: Principal, applicationId: string, request: BookingActionRequest): Promise<Application> {
-    if (principal.role !== Role.LoanOperations) {
-      throw new RoleNotAllowedError(principal.role);
-    }
-    const application = await this.applications.findByIdInTenant(applicationId, principal.tenantId);
-    if (!application) {
-      throw new NotFoundError();
-    }
-    if (!isInCaseView(principal.role, application.status)) {
-      throw new RoleNotAllowedError(principal.role, caseOutsideViewDetail(principal.role));
-    }
-    if (application.version !== request.version) {
-      throw new ConcurrentUpdateError();
-    }
-    if (application.status !== ApplicationStatus.Booked) {
-      throw new InvalidStatusTransitionError(application.status, ApplicationStatus.Disbursed);
-    }
-    return application;
+  private loadRetryable(principal: Principal, applicationId: string, request: BookingActionRequest): Promise<Application> {
+    return loadBookingCase(
+      this.applications,
+      { principal, applicationId, version: request.version },
+      { role: Role.LoanOperations, status: ApplicationStatus.Booked, to: ApplicationStatus.Disbursed },
+    );
   }
 }

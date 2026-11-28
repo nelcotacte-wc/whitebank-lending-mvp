@@ -474,6 +474,18 @@ describe('ApplicationReadService (loan-applications and automated-decision specs
       expect(await service.listBookingExceptions({ ...marco, tenantId: '00000000-0000-4000-8000-0000000000ff' })).toEqual([]);
     });
 
+    it('listForView chooses the booking exceptions for the view and the plain role view for none', async () => {
+      const ids = await casesIn(['BOOKED', 'DISBURSED']);
+
+      const exceptions = await service.listForView(marco, 'booking-exceptions');
+      const plain = await service.listForView(marco, undefined);
+
+      expect(exceptions.map((row) => row.id)).toEqual([ids['BOOKED']]);
+      expect(exceptions[0]).toHaveProperty('bookingException');
+      expect(plain.map((row) => row.id)).toEqual([ids['DISBURSED'], ids['BOOKED']]);
+      expect(plain[0]).not.toHaveProperty('bookingException');
+    });
+
     it('leaves the plain list unchanged: no bookingException on its rows', async () => {
       await casesIn(['BOOKED']);
 

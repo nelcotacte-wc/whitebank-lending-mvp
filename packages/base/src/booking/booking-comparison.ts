@@ -1,6 +1,7 @@
 import type { Disbursement, LoanAccount, ScheduleLine } from '@whitebank-lending-mvp/contracts';
 import { type MismatchField, type MismatchLinePart, type MoneyDecimal, scheduleMismatchField, toDecimal } from '@whitebank-lending-mvp/core';
 import type { Offer } from '../offers/offer.entity';
+import { netProceedsOfFigures } from './net-proceeds';
 
 // Pure comparisons between records (design D6, ADR-003 R7). Amounts and rates are compared by value
 // through the money helper, because the simulated services normalise their decimal strings ("43200.0"
@@ -95,8 +96,8 @@ export function comparePayoutRecord(payout: PayoutRecord, account: Pick<Comparab
   const stored = new Set(payout.mismatchFields ?? []);
   const differing = new Set<MismatchField>(PAYOUT_FIELDS.filter((field) => stored.has(field)));
   if (account !== null && payout.disbursedAmount !== null) {
-    const net = toDecimal(account.principal).minus(toDecimal(account.processingFee));
-    if (!payout.disbursedAmount.equals(net)) differing.add('amount');
+    const { netAmount } = netProceedsOfFigures(account);
+    if (!payout.disbursedAmount.equals(toDecimal(netAmount))) differing.add('amount');
   }
   return PAYOUT_FIELDS.filter((field) => differing.has(field));
 }

@@ -10,13 +10,13 @@ import {
   formatAmount,
   formatAmountOrNull,
   type LoanAccountDetailView,
+  type LoanAccountUnavailableCause,
   type LoanAccountView,
   type MismatchField,
   type MoneyDecimal,
   type ReviewActorView,
   Role,
   ROLE_LABELS,
-  type ServiceUnavailableCause,
   toDecimal,
 } from '@whitebank-lending-mvp/core';
 import type { BookingAttempt } from './booking-attempt.entity';
@@ -43,18 +43,17 @@ function actorView(directory: StaffDirectory, userId: string, role: Role): Revie
 }
 
 /**
- * The role an attempt's request is made in. A check is the supervisor's and a booking retry is loan
- * operations', whatever role the user holds now. A payout retry can be either, so it takes the role
- * the user holds now.
+ * The role an attempt's request is made in, whatever role the user holds now. A check is the supervisor's;
+ * a booking retry and a payout retry are loan operations' (the endpoints admit no other role), so neither
+ * looks the user up in the directory.
  */
-function attemptRole(attempt: BookingAttempt, directory: StaffDirectory): Role {
+function attemptRole(attempt: BookingAttempt): Role {
   switch (attempt.requestKind) {
     case BookingAttemptRequestKind.Check:
       return Role.LoanOperationsSupervisor;
     case BookingAttemptRequestKind.BookingRetry:
-      return Role.LoanOperations;
     case BookingAttemptRequestKind.PayoutRetry:
-      return directory.get(attempt.triggeredBy)?.role ?? Role.LoanOperations;
+      return Role.LoanOperations;
   }
 }
 
@@ -74,7 +73,7 @@ export function toBookingAttemptView(attempt: BookingAttempt, directory: StaffDi
     disbursedAmount: formatAmountOrNull(attempt.disbursedAmount),
     resultingStatus: attempt.resultingStatus,
     resultingVersion: attempt.resultingVersion,
-    triggeredBy: actorView(directory, attempt.triggeredBy, attemptRole(attempt, directory)),
+    triggeredBy: actorView(directory, attempt.triggeredBy, attemptRole(attempt)),
     createdAt: attempt.createdAt.toISOString(),
   };
 }
@@ -172,7 +171,7 @@ export function toAvailableLoanAccount(account: LoanAccount): LoanAccountView {
 }
 
 /** The read did not answer: why, and the account number that is booked. */
-export function toUnavailableLoanAccount(cause: ServiceUnavailableCause, accountNumber: string): LoanAccountView {
+export function toUnavailableLoanAccount(cause: LoanAccountUnavailableCause, accountNumber: string): LoanAccountView {
   return { status: 'unavailable', cause, accountNumber };
 }
 

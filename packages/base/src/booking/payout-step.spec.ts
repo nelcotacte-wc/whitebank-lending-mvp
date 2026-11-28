@@ -5,7 +5,7 @@ import {
   ServiceRejectedError,
   ServiceUnavailableError,
 } from '@whitebank-lending-mvp/contracts';
-import { ApplicationStatus, type Principal, Role, toDecimal } from '@whitebank-lending-mvp/core';
+import { ApplicationStatus, type Principal, RetryNotAvailableError, Role, toDecimal } from '@whitebank-lending-mvp/core';
 import type { BookingAttempt } from './booking-attempt.entity';
 import type { Booking } from './booking.entity';
 import { disburseRequestFor, PayoutStep, type PayoutRequest } from './payout-step';
@@ -40,6 +40,7 @@ function disbursement(overrides: Partial<Disbursement> = {}): Disbursement {
 function setup(
   behaviour: (request: DisburseRequest, options: PortCallOptions | undefined) => Promise<Disbursement>,
   locked: { status: ApplicationStatus; version: number } | null = { status: ApplicationStatus.Booked, version: START_VERSION },
+  latestPayout: Partial<BookingAttempt> | null = null,
 ) {
   const calls: { request: DisburseRequest; options: PortCallOptions | undefined }[] = [];
   const port = {
@@ -51,12 +52,13 @@ function setup(
   const manager = { findOne: jest.fn().mockResolvedValue(locked) };
   const dataSource = { transaction: jest.fn((work: (m: unknown) => unknown) => work(manager)) };
   const record = jest.fn().mockImplementation((_m: unknown, attempt: object) => Promise.resolve({ id: 'p-1', ...attempt }));
-  const attempts = { record, nextSequence: jest.fn().mockResolvedValue(2) };
+  const findLatest = jest.fn().mockResolvedValue(latestPayout);
+  const attempts = { record, nextSequence: jest.fn().mockResolvedValue(2), findLatest };
   const move = jest.fn().mockResolvedValue({ version: START_VERSION + 1, sequence: 9 });
   const step = new PayoutStep(dataSource as never, port, 50, { move } as never, attempts as never);
   const run = (extra: Partial<PayoutRequest> = {}) =>
     step.run({ principal: ella, booking, bookAttempt, requestKind: 'check', requestKey: 'key-c', requestFingerprint: 'fp', startVersion: START_VERSION, ...extra });
-  return { calls, manager, record, move, run };
+  return { calls, manager, record, move, findLatest, run };
 }
 
 describe('disburseRequestFor (loan-disbursement spec: net proceeds come from the stored attempt)', () => {
@@ -146,6 +148,58 @@ describe('PayoutStep', () => {
     expect(manager.findOne).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ lock: { mode: 'pessimistic_write' } }));
     expect(record).not.toHaveBeenCalled();
     expect(move).not.toHaveBeenCalled();
+  });
+
+  it.each(['rejected', 'mismatch'] as const)(
+    'does not refuse a check or a booking retry whose payout overlaps an earlier %s attempt from another request: the payout records by the usual rules',
+    async (outcome) => {
+      const { findLatest, record, move, run } = setup(() => Promise.resolve(disbursement()), undefined, { outcome });
+
+      await expect(run({ requestKind: 'check' })).resolves.toMatchObject({ kind: 'recorded', status: 'DISBURSED', version: START_VERSION + 1 });
+      await expect(run({ requestKind: 'booking_retry' })).resolves.toMatchObject({ kind: 'recorded', status: 'DISBURSED' });
+
+      expect(findLatest).not.toHaveBeenCalled();
+      expect(record).toHaveBeenCalledTimes(2);
+      expect(move).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('answers case_moved for a check whose case another request moved, even when an earlier attempt was rejected', async () => {
+    const { record, run } = setup(() => Promise.resolve(disbursement()), { status: ApplicationStatus.Disbursed, version: START_VERSION + 1 }, { outcome: 'rejected' });
+
+    await expect(run({ requestKind: 'check' })).resolves.toEqual({ kind: 'case_moved' });
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it.each(['rejected', 'mismatch'] as const)(
+    'abandons a payout retry, storing nothing, when its afterLock re-check refuses a %s attempt a racing request stored',
+    async (outcome) => {
+      const { manager, record, move, run } = setup(() => Promise.resolve(disbursement()));
+      const afterLock = jest.fn().mockRejectedValue(new RetryNotAvailableError(outcome));
+
+      await expect(run({ requestKind: 'payout_retry', afterLock })).rejects.toBeInstanceOf(RetryNotAvailableError);
+
+      expect(afterLock).toHaveBeenCalledWith(manager);
+      expect(afterLock.mock.invocationCallOrder[0]).toBeGreaterThan(manager.findOne.mock.invocationCallOrder[0] as number);
+      expect(record).not.toHaveBeenCalled();
+      expect(move).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not run afterLock when the case moved', async () => {
+    const { run } = setup(() => Promise.resolve(disbursement()), { status: ApplicationStatus.Disbursed, version: START_VERSION + 1 });
+    const afterLock = jest.fn().mockResolvedValue(undefined);
+
+    await expect(run({ requestKind: 'payout_retry', afterLock })).resolves.toEqual({ kind: 'case_moved' });
+    expect(afterLock).not.toHaveBeenCalled();
+  });
+
+  it('goes on to store the attempt when afterLock passes', async () => {
+    const { record, run } = setup(() => Promise.resolve(disbursement()));
+    const afterLock = jest.fn().mockResolvedValue(undefined);
+
+    await expect(run({ requestKind: 'payout_retry', afterLock })).resolves.toMatchObject({ kind: 'recorded', status: 'DISBURSED' });
+    expect(record).toHaveBeenCalledTimes(1);
   });
 
   it('stores no failed attempt either when the case moved while the call failed', async () => {

@@ -13,6 +13,7 @@ import {
 import { QueryFailedError } from 'typeorm';
 import { bookingActionFingerprint } from './booking-action-fingerprint';
 import { BOOKING_CHECK_BOOKING_CONSTRAINT } from './booking-checks.repository';
+import { BookingReplay } from './booking-replay';
 import { BOOKING_REQUEST_OUTCOME_KEY_CONSTRAINT } from './booking-request-outcomes.repository';
 import { CheckBookingService } from './check-booking.service';
 
@@ -91,6 +92,7 @@ function setup(
   };
   const outcomes = { record: jest.fn().mockImplementation((_m: unknown, row: object) => Promise.resolve({ ...row, resultingStatus: 'BOOKED' })), findByRequestKey: jest.fn().mockResolvedValue(null) };
   const payout = { run: jest.fn().mockResolvedValue(options.payout ?? { kind: 'recorded', attempt: attempt({ id: 'att-2', sequence: 2, kind: 'disburse', resultingStatus: 'DISBURSED', resultingVersion: 7 }), status: 'DISBURSED', version: 7 }) };
+  const offers = { findByApplicationId: jest.fn().mockResolvedValue(offer) };
   const service = new CheckBookingService(
     dataSource as never,
     { findByIdInTenant: jest.fn().mockResolvedValue(application) } as never,
@@ -102,8 +104,8 @@ function setup(
     checks as never,
     attempts as never,
     outcomes as never,
-    { findByApplicationId: jest.fn().mockResolvedValue(offer) } as never,
-    keys as never,
+    offers as never,
+    new BookingReplay(keys as never, attempts as never, outcomes as never, offers as never),
     { book } as never,
     payout as never,
   );
@@ -226,6 +228,14 @@ describe('CheckBookingService: concurrency and idempotency', () => {
     expect(checks.record).not.toHaveBeenCalled();
   });
 
+  it('fails as a defect, not as a self-check refusal, when the booking is no longer stored in the transaction', async () => {
+    const { service, checks } = setup({ storedBooking: null });
+    const error = await service.check(ella, APPLICATION_ID, request, KEY).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(SelfCheckNotAllowedError);
+    expect(checks.record).not.toHaveBeenCalled();
+  });
+
   it('answers 409 CONCURRENT_UPDATE when another check won the booking under another key', async () => {
     const { service, payout } = setup({ checkImpl: jest.fn().mockRejectedValue(uniqueViolation(BOOKING_CHECK_BOOKING_CONSTRAINT)) });
     await expect(service.check(ella, APPLICATION_ID, request, KEY)).rejects.toBeInstanceOf(ConcurrentUpdateError);
@@ -253,7 +263,7 @@ describe('CheckBookingService: concurrency and idempotency', () => {
     const { result, replayed } = await service.check(ella, APPLICATION_ID, request, KEY);
 
     expect(replayed).toBe(true);
-    expect(attempts.listForRequestKey).toHaveBeenCalledWith(KEY);
+    expect(attempts.listForRequestKey).toHaveBeenCalledWith('t-1', KEY);
     expect(result).toMatchObject({ applicationId: APPLICATION_ID, status: 'BOOKED', version: 6, payout: 'completed by another request' });
     expect(book).not.toHaveBeenCalled();
     expect(payout.run).not.toHaveBeenCalled();

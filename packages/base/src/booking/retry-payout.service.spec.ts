@@ -25,7 +25,7 @@ import { bookingActionFingerprint } from './booking-action-fingerprint';
 import { BOOKING_ATTEMPT_REQUEST_CONSTRAINT } from './booking-attempts.repository';
 import { PayoutStep } from './payout-step';
 import { RetryPayoutService } from './retry-payout.service';
-import { RetryReplay } from './retry-replay';
+import { BookingReplay } from './booking-replay';
 
 const APPLICATION_ID = 'a1000000-0000-4000-8000-000000000401';
 const KEY = 'd1000000-0000-4000-8000-000000000001';
@@ -144,7 +144,7 @@ function setup(options: Options = {}) {
     applications as never,
     { findByApplicationId: jest.fn().mockResolvedValue(booking) } as never,
     attempts as never,
-    new RetryReplay(keys as never, attempts as never, outcomes as never),
+    new BookingReplay(keys as never, attempts as never, outcomes as never, {} as never),
     new PayoutStep(dataSource as never, disbursePort, TIMEOUT_MS, { move } as never, attempts as never),
   );
   return { service, keys, move, attempts, outcomes, dataSource, payoutCalls, state };
@@ -315,6 +315,28 @@ describe('RetryPayoutService: concurrency and idempotency', () => {
     expect(s.attempts.record).not.toHaveBeenCalled();
     expect(s.move).not.toHaveBeenCalled();
   });
+
+  it.each(['rejected', 'mismatch'] as const)(
+    'refuses with RETRY_NOT_AVAILABLE and stores nothing when a racing retry stored a %s payout after the pre-check',
+    async (outcome) => {
+      const s = setup();
+      // The pre-check sees no payout attempt; by the time this request holds the row lock, a racing request has stored one.
+      s.attempts.findLatest.mockImplementation((_bookingId: string, kind: string, manager?: unknown) => {
+        if (kind === 'book') {
+          return Promise.resolve(storedAttempt());
+        }
+        return Promise.resolve(manager === undefined ? null : storedAttempt({ kind: 'disburse', outcome }));
+      });
+
+      const error = await retry(s).catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(RetryNotAvailableError);
+      expect((error as RetryNotAvailableError).blockingCause).toBe(outcome);
+      expect(s.attempts.record).not.toHaveBeenCalled();
+      expect(s.move).not.toHaveBeenCalled();
+      expect(s.state.locked).toEqual({ status: ApplicationStatus.Booked, version: 6 });
+    },
+  );
 
   it('refuses with IDEMPOTENCY_KEY_REUSED when the key found under the lock belongs to a check', async () => {
     const s = setup({ keyUseAfterLock: { action: 'check', check: {} } });

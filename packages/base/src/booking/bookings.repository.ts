@@ -8,10 +8,6 @@ import { Booking } from './booking.entity';
 export const BOOKING_APPLICATION_CONSTRAINT = 'bookings_application_id_key';
 /** UNIQUE (offer_id): a violation means the offer is already booked. */
 export const BOOKING_OFFER_CONSTRAINT = 'bookings_offer_id_key';
-/** UNIQUE (booking_key): a violation means the core key B is already used. */
-export const BOOKING_KEY_CONSTRAINT = 'bookings_booking_key_key';
-/** UNIQUE (disbursement_key): a violation means the payout key D is already used. */
-export const BOOKING_DISBURSEMENT_KEY_CONSTRAINT = 'bookings_disbursement_key_key';
 /** UNIQUE (tenant_id, idempotency_key): a violation means the client key was used before. */
 export const BOOKING_IDEMPOTENCY_CONSTRAINT = 'bookings_tenant_id_idempotency_key_key';
 
@@ -55,11 +51,6 @@ export class BookingsRepository {
 
   findById(id: string, manager?: EntityManager): Promise<Booking | null> {
     return this.repository(manager).findOneBy({ id });
-  }
-
-  /** The booking a client key already created, if any (idempotent replay). */
-  findByIdempotencyKey(tenantId: string, idempotencyKey: string, manager?: EntityManager): Promise<Booking | null> {
-    return this.repository(manager).findOneBy({ tenantId, idempotencyKey });
   }
 
   private repository(manager: EntityManager | undefined): Repository<Booking> {

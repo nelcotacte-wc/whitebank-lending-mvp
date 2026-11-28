@@ -36,7 +36,7 @@ export async function recordCompletedByAnother(
     );
   } catch (error) {
     if (isUniqueViolationOn(error, [BOOKING_REQUEST_OUTCOME_KEY_CONSTRAINT])) {
-      const stored = await outcomes.findByRequestKey(request.key);
+      const stored = await outcomes.findByRequestKey(principal.tenantId, request.key);
       if (stored) {
         return stored;
       }

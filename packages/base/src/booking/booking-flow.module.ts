@@ -3,13 +3,13 @@ import { ApplicationLifecycleModule } from '../application-lifecycle/application
 import { ApplicationsModule } from '../applications/applications.module';
 import { SERVICE_TIMEOUT_MS } from '../decisioning/service-caller';
 import { OffersModule } from '../offers/offers.module';
+import { BookingReplay } from './booking-replay';
 import { BookingModule } from './booking.module';
 import { CheckBookingService } from './check-booking.service';
 import { CoreBookingCall } from './core-booking-call';
 import { PayoutStep } from './payout-step';
 import { RetryBookingService } from './retry-booking.service';
 import { RetryPayoutService } from './retry-payout.service';
-import { RetryReplay } from './retry-replay';
 import { SubmitBookingService } from './submit-booking.service';
 
 type PortsModule = NonNullable<ModuleMetadata['imports']>[number];
@@ -38,11 +38,11 @@ export class BookingFlowModule {
         PayoutStep,
         SubmitBookingService,
         CheckBookingService,
-        RetryReplay,
+        BookingReplay,
         RetryBookingService,
         RetryPayoutService,
       ],
-      exports: [SubmitBookingService, CheckBookingService, RetryBookingService, RetryPayoutService, CoreBookingCall, PayoutStep],
+      exports: [SubmitBookingService, CheckBookingService, RetryBookingService, RetryPayoutService],
     };
   }
 }

@@ -13,8 +13,8 @@ import { BookingAttempt, type BookingAttemptStatus } from './booking-attempt.ent
 
 /** UNIQUE (booking_id, sequence): a violation can only come from a concurrent attempt (design D7). */
 export const BOOKING_ATTEMPT_SEQUENCE_CONSTRAINT = 'booking_attempts_booking_id_sequence_key';
-/** UNIQUE (request_key, kind): a violation means the request already made an attempt of that kind. */
-export const BOOKING_ATTEMPT_REQUEST_CONSTRAINT = 'booking_attempts_request_key_kind_key';
+/** UNIQUE (tenant_id, request_key, kind): a violation means the request already made an attempt of that kind in this tenant. */
+export const BOOKING_ATTEMPT_REQUEST_CONSTRAINT = 'booking_attempts_tenant_id_request_key_kind_key';
 /** Partial UNIQUE: a violation means the booking already has a successful book attempt. */
 export const BOOKING_ATTEMPT_ONE_BOOK_INDEX = 'booking_attempts_one_succeeded_book';
 /** Partial UNIQUE: a violation means the booking already has a successful payout. */
@@ -104,9 +104,9 @@ export class BookingAttemptsRepository {
     return this.repository(manager).findOne({ where: { bookingId, kind }, order: { sequence: 'DESC' } });
   }
 
-  /** The attempts a client key made (at most one per kind), oldest first (idempotent replay). */
-  listForRequestKey(requestKey: string, manager?: EntityManager): Promise<BookingAttempt[]> {
-    return this.repository(manager).find({ where: { requestKey }, order: { sequence: 'ASC' } });
+  /** The attempts a client key made in the tenant (at most one per kind), oldest first (idempotent replay). */
+  listForRequestKey(tenantId: string, requestKey: string, manager?: EntityManager): Promise<BookingAttempt[]> {
+    return this.repository(manager).find({ where: { tenantId, requestKey }, order: { sequence: 'ASC' } });
   }
 
   private repository(manager: EntityManager | undefined): Repository<BookingAttempt> {

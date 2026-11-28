@@ -75,10 +75,17 @@ describe('toBookingView', () => {
     expect(view.attempts[1]?.triggeredBy.roleLabel).toBe('Loan operations');
   });
 
-  it('labels a payout retry with the role its user holds now', () => {
-    const view = toBookingView(booking, directory, null, [attempt(3, { kind: 'disburse', requestKind: 'payout_retry', triggeredBy: 'u-5' })], F1_OFFER, 'u-5');
+  it('labels a payout retry loan operations, the only role that can make it, whatever role its user holds now', () => {
+    const view = toBookingView(
+      booking,
+      directory,
+      null,
+      [attempt(3, { kind: 'disburse', requestKind: 'payout_retry', triggeredBy: 'u-5' }), attempt(4, { kind: 'disburse', requestKind: 'payout_retry', triggeredBy: 'u-missing' })],
+      F1_OFFER,
+      'u-5',
+    );
 
-    expect(view.attempts[0]?.triggeredBy.roleLabel).toBe('Loan operations supervisor');
+    expect(view.attempts.map((row) => row.triggeredBy.roleLabel)).toEqual(['Loan operations', 'Loan operations']);
   });
 });
 

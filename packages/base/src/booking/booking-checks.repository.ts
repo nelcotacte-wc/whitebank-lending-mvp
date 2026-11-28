@@ -39,11 +39,6 @@ export class BookingChecksRepository {
     return this.repository(manager).findOneBy({ bookingId });
   }
 
-  /** The check a client key already created, if any (idempotent replay). */
-  findByIdempotencyKey(tenantId: string, idempotencyKey: string, manager?: EntityManager): Promise<BookingCheck | null> {
-    return this.repository(manager).findOneBy({ tenantId, idempotencyKey });
-  }
-
   private repository(manager: EntityManager | undefined): Repository<BookingCheck> {
     return manager ? manager.getRepository(BookingCheck) : this.checks;
   }

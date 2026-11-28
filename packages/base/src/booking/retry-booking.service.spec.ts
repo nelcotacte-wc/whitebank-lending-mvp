@@ -31,7 +31,7 @@ import { BOOKING_ATTEMPT_SEQUENCE_CONSTRAINT } from './booking-attempts.reposito
 import { CoreBookingCall, loanAccountRequestFor } from './core-booking-call';
 import { PayoutStep } from './payout-step';
 import { RetryBookingService } from './retry-booking.service';
-import { RetryReplay } from './retry-replay';
+import { BookingReplay } from './booking-replay';
 
 const APPLICATION_ID = 'a1000000-0000-4000-8000-000000000401';
 const KEY = 'c1000000-0000-4000-8000-000000000001';
@@ -205,6 +205,7 @@ function setup(options: Options = {}) {
   const lifecycle = { move };
 
   const payoutStep = new PayoutStep(dataSource as never, disbursePort, TIMEOUT_MS, lifecycle as never, attempts as never);
+  const offers = { findByApplicationId: jest.fn().mockResolvedValue(offer) };
   const service = new RetryBookingService(
     dataSource as never,
     applications as never,
@@ -213,8 +214,8 @@ function setup(options: Options = {}) {
     checks as never,
     attempts as never,
     outcomes as never,
-    { findByApplicationId: jest.fn().mockResolvedValue(offer) } as never,
-    new RetryReplay(keys as never, attempts as never, outcomes as never),
+    offers as never,
+    new BookingReplay(keys as never, attempts as never, outcomes as never, offers as never),
     new CoreBookingCall(corePort, TIMEOUT_MS),
     payoutStep,
   );
@@ -475,7 +476,7 @@ describe('RetryBookingService: a replay returns what the request recorded and ca
     const { result, replayed } = await retry(s);
 
     expect(replayed).toBe(true);
-    expect(s.outcomes.findByRequestKey).toHaveBeenCalledWith(KEY);
+    expect(s.outcomes.findByRequestKey).toHaveBeenCalledWith('t-1', KEY);
     expect(result).toMatchObject({ applicationId: APPLICATION_ID, status: 'BOOKED', version: 7, payout: 'completed by another request' });
     expectNothingSent(s);
   });

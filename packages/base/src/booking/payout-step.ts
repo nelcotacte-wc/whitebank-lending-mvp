@@ -49,6 +49,13 @@ export interface PayoutRequest {
    * again (design D8); it throws to abandon the payout, and the transaction rolls back with nothing stored.
    */
   readonly beforeRecord?: (manager: EntityManager) => Promise<void>;
+  /**
+   * Runs inside the payout's transaction once the application row is locked and the case is still BOOKED at
+   * `startVersion`, before anything is stored. Only the payout retry supplies it, to re-check under the lock
+   * what it checked before calling the service; it throws to abandon the payout, and nothing is stored. The
+   * check and the booking retry supply none: their payout records by the existing rules.
+   */
+  readonly afterLock?: (manager: EntityManager) => Promise<void>;
 }
 
 export type PayoutStepResult =
@@ -100,6 +107,7 @@ export class PayoutStep {
 
   /**
    * @returns `recorded` with the stored attempt, or `case_moved` when the case is no longer BOOKED at `startVersion`.
+   * @throws whatever `beforeRecord` or `afterLock` throws, with nothing stored.
    * @throws Error for anything the payout service does that is neither an answer, a refusal nor an outage (a bug).
    */
   async run(payout: PayoutRequest): Promise<PayoutStepResult> {
@@ -113,6 +121,7 @@ export class PayoutStep {
       if (!application || application.status !== ApplicationStatus.Booked || application.version !== payout.startVersion) {
         return { kind: 'case_moved' } as const;
       }
+      await payout.afterLock?.(manager);
       const succeeded = answer.outcome === BookingAttemptOutcome.Succeeded;
       const status = succeeded ? ApplicationStatus.Disbursed : ApplicationStatus.Booked;
       const version = succeeded ? payout.startVersion + 1 : payout.startVersion;

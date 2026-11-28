@@ -19,9 +19,10 @@ export class LoanAccountReader {
   ) {}
 
   /**
-   * @returns the account, or `unavailable` with the cause (outage, or no answer in time) and the booked account number.
-   * @throws Error when the core answers that it does not hold the account (a defect: a stored number is always one the core issued),
-   *   and for anything else the core does that is neither an answer nor an outage.
+   * @returns the account, or `unavailable` with the cause and the booked account number: `outage`, `timeout`, or
+   *   `not_found` when the core answers that it holds no account of that number. A stored number is one the core
+   *   issued, so `not_found` is a data problem, but it must not turn the whole case read into a 500: the page says so.
+   * @throws Error for anything the core does that is neither an answer nor an outage.
    */
   async read(tenantId: string, accountNumber: string): Promise<LoanAccountView> {
     const outcome = await callWithDeadline(this.timeoutMs, (options) => this.core.findLoanAccount({ tenantId, accountNumber }, options));
@@ -29,7 +30,7 @@ export class LoanAccountReader {
       return toUnavailableLoanAccount(outcome.cause, accountNumber);
     }
     if (outcome.result === null) {
-      throw new Error('The core does not hold a loan account that the booking records');
+      return toUnavailableLoanAccount('not_found', accountNumber);
     }
     return toAvailableLoanAccount(outcome.result);
   }

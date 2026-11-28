@@ -10,6 +10,7 @@ import {
   toDecimal,
 } from '@whitebank-lending-mvp/core';
 import { QueryFailedError } from 'typeorm';
+import { BookingReplay } from './booking-replay';
 import { BOOKING_APPLICATION_CONSTRAINT, BOOKING_IDEMPOTENCY_CONSTRAINT } from './bookings.repository';
 import { submitBookingFingerprint } from './submit-booking-fingerprint';
 import { SubmitBookingService } from './submit-booking.service';
@@ -68,14 +69,14 @@ function setup(
   const lifecycle = { move: options.moveImpl ?? jest.fn().mockResolvedValue({ version: 5, sequence: 4 }) };
   const bookings = { record: options.recordImpl ?? jest.fn().mockImplementation((_m: unknown, booking: object) => Promise.resolve(storedBooking(booking))) };
   const dataSource = { transaction: jest.fn((work: (manager: unknown) => unknown) => work(manager)) };
+  const offers = { findById: jest.fn().mockResolvedValue({ id: 'o-1', amount: toDecimal('150000.00'), processingFee: toDecimal('3000.00') }) };
   const service = new SubmitBookingService(
     dataSource as never,
     { findByIdInTenant: jest.fn().mockResolvedValue(application) } as never,
     lifecycle as never,
     bookings as never,
-    keys as never,
+    new BookingReplay(keys as never, {} as never, {} as never, offers as never),
     { findByApplicationId: jest.fn().mockResolvedValue({ offerId: 'o-1' }) } as never,
-    { findById: jest.fn().mockResolvedValue({ id: 'o-1', amount: toDecimal('150000.00'), processingFee: toDecimal('3000.00') }) } as never,
   );
   return { service, keys, lifecycle, bookings, dataSource, manager };
 }

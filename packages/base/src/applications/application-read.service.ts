@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   type ApplicationDetail,
+  ApplicationListView,
   type ApplicationFormOptions,
   type ApplicationSummary,
   ApplicationStatus,
@@ -132,6 +133,14 @@ export class ApplicationReadService {
         maxTenorMonths: product.maxTenorMonths,
       },
     };
+  }
+
+  /**
+   * The case list for a `?view=` query value: the booking exceptions for `booking-exceptions`, the plain role
+   * view when no view is asked for. The query DTO has already refused any other value.
+   */
+  listForView(principal: Principal, view: ApplicationListView | undefined): Promise<ApplicationSummary[]> {
+    return view === ApplicationListView.BookingExceptions ? this.listBookingExceptions(principal) : this.list(principal);
   }
 
   /** The cases in the caller's role view, newest first, at most CASE_LIST_LIMIT. */
@@ -296,10 +305,13 @@ export class ApplicationReadService {
       recommendations: recommendations.map((recommendation) => toRecommendationView(recommendation, staffNames)),
       approverDecisions: [...approverDecisions].reverse().map((approverDecision) => toApproverDecisionView(approverDecision, staffNames)),
       viewerAuthority,
-      actions: toCaseActions(principal.role, application.status, {
-        offerPrepared: offer !== null,
-        hasTermsToOffer: hasTermsToOffer(application.status, decision),
-      }, booking !== null, booking ? { makerId: booking.makerId, viewerId: principal.userId } : null, bookingAttempts),
+      actions: toCaseActions({
+        role: principal.role,
+        status: application.status,
+        offer: { offerPrepared: offer !== null, hasTermsToOffer: hasTermsToOffer(application.status, decision) },
+        booking: booking ? { makerId: booking.makerId, viewerId: principal.userId } : null,
+        attempts: bookingAttempts,
+      }),
       pricing: await this.pricing(product, decision),
       offer: offer ? toOfferView(offer, offerDifference(offer, application, recommendedTerms), staffNames) : null,
       acceptance: acceptance ? toAcceptanceView(acceptance, applicant.fullName, staffNames) : null,
