@@ -4,6 +4,62 @@ One entry per product or technical decision. Newest first. Binding technical dec
 
 The five entries from "Deploy to dev by pushing a version tag" downwards were made before the challenge materials were released; their detail notes (`engineering-setup.md`) stayed in the planning folder and are not in this repository. They stand unless the dev environment's deploy method or the mechanics say otherwise. The deploy and CI entries are superseded below; the Claude PR review and test-result snapshot entries are not set up.
 
+## 2026-11-29 UI and UX hardening is the next goal, following the prototype's design system (supersedes the 2026-11-28 build-if-time order for AIM-28)
+- Options considered: keep the 2026-11-28 order (AIM-27, AIM-11, AIM-26, then AIM-28 as colours only, last); fix only the UX findings and leave the look as it is; harden the UX first and apply the reference prototype's design tokens and design system in the same slice.
+- Chosen because: two audits showed the working application and UX criterion (15 points) is where the built product loses the most:
+  - the design-reviewer's code audit of main at 2794c2d (findings 1 to 13);
+  - the web-e2e walkthrough of main at 360 px and 1280 px (the W items: reasons far below the outcome, no final decision shown on a finished F2 case, a case page up to 12,000 px tall, dead-end error pages).
+
+  The same walkthrough found no overflow at 360 px and confirmed every server-side refusal works, so the gaps are presentation, not rules. The prototype is the project team's picture of the intended screens, so its tokens and components give the clearest, most consistent reading in the demo. Product owner decision. The plan is `docs/product/ui-ux-hardening-plan.md`.
+- What changes:
+  - AIM-28 widens from colour tokens to the prototype's design system: tokens, primitives, components, and the 248 px sidebar shell. The shell is gated on AIM-10 part 2 merging and is dropped if that gate isn't met by about Sun 20:00.
+  - New AIM-29 hardens the console UX. Its minimum is plan items 1 to 4, W2 and W3, then W4.
+  - The two are one slice: change `aim-28-29-ui-ux-hardening`, branch `feat/AIM-28-29-ui-ux-hardening`, one PR.
+  - Order after the Musts: AIM-29 with AIM-28, then AIM-27, AIM-11 (slim), AIM-26. The UI/UX lane starts now, and "start nothing new after about Sun 16:00" still holds for everything else.
+  - Fonts are self-hosted only if the product owner approves the download; otherwise system fonts. No font service is called.
+  - This supersedes the 2026-11-28 ordering that put AIM-28 last and limited it to colours.
+- Trade-off accepted:
+  - Less time for AIM-27 and AIM-11, which may now become deferrals.
+  - Visual polish has no independent score, so only the UX items count directly. The look is justified by clarity and consistency, not by a score.
+  - The wording, headings and roles the e2e journeys assert are frozen during the lane; any wording change goes through the spec first.
+
+## 2026-11-29 No dev-environment deployment; the local Compose run stands (A-21)
+- Options considered: host the app ourselves to stand in for the dev environment the mechanics expect; keep the local Docker Compose run.
+- Chosen because: no dev environment was provided (A-21, and "Run locally with Docker Compose", 2026-11-27). Hosting it ourselves would add an external service the materials don't ask for. Product owner decision, 2026-11-29: A-21 stands.
+- Covered by: the AIM-24 clean-clone run (`docker compose down -v`, then up, walking F1 and F2), and a stated limitation in the README and the AIM-21 design notes.
+- Trade-off accepted: the deployment part of the submission-quality criterion rests on a local run that judges must start with Docker.
+
+## 2026-11-29 Not losing captured work is read as server persistence (assumption for the design notes)
+- Options considered: build save-and-resume drafts (AIM-16, deferred); read the mechanics' aim that loan officers don't lose captured work (capability 2) as server persistence after refresh or re-entry.
+- Chosen because: the measurable part of capability 2 is that application data and status stay consistent after refresh or re-entry. That is delivered and tested by the `loan-applications` scenario "Case survives a reload" (`openspec/specs/loan-applications/spec.md`). Capture, submit and decide stay one idempotent action ("Capture, submit and decide is one action", 2026-11-28).
+- Trade-off accepted: input typed before submit is lost if the tab closes. Recorded as an assumption in the AIM-21 design notes, with AIM-16 as the follow-up.
+
+## 2026-11-28 Scope cut before the code freeze: four Shoulds if time, the rest deferred (build order and AIM-28's scope superseded by "UI and UX hardening is the next goal", 2026-11-29; the deferrals stand)
+- Options considered: build the Shoulds and Coulds in backlog order until the freeze; keep only the Must items; finish the Must items first, then build in order only what moves a scored criterion or a video step, and defer the rest.
+- Chosen because: about 36 working hours remain before the freeze (Sun 29 Nov 23:59) for one developer coordinating parallel Claude lanes. The design notes, AI evidence and video carry 17 of the 50 submitted-work points, and the video decides pre-qualification, so they keep Monday and Tuesday morning. The mechanics give visual polish no score of its own. Every PRD ID involved is P1, so PRD priority doesn't rank them. Product owner decision, on the product analyst's ranking.
+- Cut line: the Must items (AIM-9, AIM-10 part 2) reach main by Sun midday; the AIM-24 demo-readiness pass (G-28 clean-clone run, G-29 360 px and 1280 px checks) runs that afternoon; nothing new starts after about Sun 16:00. Build if time, in order:
+  1. AIM-27, a re-check for cases referred after a provider outage (G-30). Without it, the mechanics' own failure example ends with a case that can only be declined.
+  2. AIM-11, a slim disclosure: net proceeds, finance charge and a schedule summary from the stored offer (ADR-004 R6). The effective interest rate is labelled as deferred. Philippine rules expect a disclosure before the loan is finalised, including the effective rate for banks: [RA 3765 s.4](https://appointment.sec.gov.ph/wp-content/uploads/2019/11/1963Law_RA3765.pdf) and [BSP Circular 730, secondary copy](https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/10/56725) (check the current text on bsp.gov.ph before relying on it). This replaces the order in "Disclosure statement stays Should" (2026-11-27): AIM-11 is now second, not first.
+  3. AIM-26, case-sensitive and strict routing (G-39), finished by Sun 18:00 or left as a documented limitation.
+  4. AIM-28, the prototype colour tokens: colours only in `packages/ui/src/styles.css`, gold for accents never for text, system fonts with no web-font download; before the screenshots and video.
+- Deferred, each with its reason in BACKLOG.md: AIM-12, AIM-13, AIM-14 (its re-check part moved to AIM-27), AIM-15, AIM-16, AIM-17, AIM-18, AIM-19, AIM-20. BACKLOG.md's status legend gains "deferred" for them.
+- Trade-off accepted: the deferred items become explicit deferrals in the AIM-21 design notes, not features. The disclosure, if built, lacks the effective rate, a known compliance gap stated on screen and in the notes. AIM-28 has no score and touches every screen, so it runs last.
+
+## 2026-11-28 Recorded: settled calls the design notes need (G-9, G-10, G-16, G-25, G-30, G-34)
+These were decided in earlier changes or documents but had no entry here (architecture gaps file, §15).
+- **Two consoles, not one shell (G-9).** Options: configuration inside the staff shell (PRD 5.1); a separate admin app. Chosen: the separate admin app, because AGENTS.md "Where to edit" and the Port Kit layout put settings, users, roles and simulated services in `apps/admin`, and AGENTS.md is binding. AIM-9 puts the fault control there. Trade-off: departs from PRD 5.1's single shell.
+- **The automated decision runs inside the submit request (G-10).** Options: orchestrated checks with progress, retries and breakers (PRD NFR-003, IH-003); a synchronous decision with deadlines. Chosen: synchronous, with the bureau and KYC/AML called in parallel under a deadline each (`docs/architecture/08-deployment-and-nfr.md`, NFR-003 row; delivered by `openspec/changes/archive/2026-11-28-aim-2-3-capture-and-decide`). Trade-off: no progress view or retries, and not load-tested; revisit with real providers.
+- **The simulated core shares the database (G-16).** Chosen in slice 4a (assumption 4a-5, `openspec/changes/archive/2026-11-28-aim-7-8-simulated-core-and-disbursement/design.md`; the rule that lending reaches the core only through the ports in packages/contracts is enforced by a lint rule in `eslint.config.mjs`, added in slice 4b): the core's records live in a separate `core_sim` schema in the same database, with no foreign keys to lending tables. Trade-off: a real core is a separate system (PRD principle P2); this is a demo simplification. Still open: the lint or review rule that lending modules never import core entities.
+- **Each role sees the stage it acts on (G-25).** Chosen as assumption A-28 (`docs/product/brief.md`; slice 2 design): the loan officer sees all cases, approvers see recommended and decided cases, loan operations and the supervisor see cases from offer acceptance on. Trade-off: stricter than PRD 4.2, which lets some roles view earlier stages.
+- **Outage referrals are decline-only until a re-check exists (G-30).** Confirmed by the product owner on 2026-11-28 as assumption S3-1 (`openspec/changes/archive/2026-11-28-aim-4-5-6-recommend-approve-accept/design.md`): approve or counter-offer needs a grade, a verified identity and a completed sanctions screening, because there is no rate without a grade and approving unscreened breaks P3. This narrows A-26. AIM-27 is the way back.
+- **Case history holds status moves (G-34).** The product owner accepted this reading on 2026-11-28 (slice 3 design, "Risks / Trade-offs"): an action that moves no status, such as preparing an offer, writes its own append-only record with who and when, and no history entry. Trade-off: AGENTS.md says every state change appends history; this reads "state change" as a status move.
+
+## 2026-11-28 Open: calls still to make
+- **Review reason codes fixed in code (G-37).** Built as assumption S3-7 in the slice 3 change, with the five codes shared by recommendations and approver declines. No product owner confirmation that this is MVP-only (PRD principle P1 deferred for them) was found. Confirm, or move the codes into a versioned configuration row.
+- **G-34 follow-up.** The security-reviewer's confirmation of the history reading is still to be checked in `docs/ai-evidence/log.md`.
+- **AIM-27.** Does a re-check append a case history entry when no status moves?
+- **AIM-11.** Is the borrower's acknowledgement of the disclosure stored, or only confirmed on screen?
+
 ## 2026-11-28 F1 and F2 through offer acceptance stay in AIM-10 part 2
 - Options considered: add the browser F1 and F2 journeys through OFFER_ACCEPTED to part 1 now; keep them in part 2, with booking, disbursement and failure-and-retry, once slice 4b is on main.
 - Chosen because: slice 3 merged (PR #7), so these journeys became possible, and the architect's gaps G-28 and G-29 place them in AIM-10. Part 1 is reviewed and clean, and part 2 can run each journey end to end through booking. Product owner decision: part 1 stays as reviewed.

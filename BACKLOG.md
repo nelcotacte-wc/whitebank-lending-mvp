@@ -1,10 +1,10 @@
 # Backlog
-Keys are AIM-<n>. Status: backlog | in-progress | done (append "(blocked: <reason>)" when blocked).
+Keys are AIM-<n>. Status: backlog | in-progress | done | deferred (append "(blocked: <reason>)" when blocked). "deferred" means cut from this release by the product owner; each deferred item is listed as a deliberate deferral in the AIM-21 design notes.
 Acceptance lives in each item's OpenSpec change as GIVEN/WHEN/THEN Scenarios, written when the item is proposed.
 
 Sources: `docs/product/mvp-definition.md` (scope; "capability n" and "standard n" mean its §1 lists), `prd-analysis.md`, `prototype-analysis.md`, `brief.md`. PRD ids use the PRD's own `LND-` form. Users are seeded staff only; applicants are seeded synthetic data. Web only. The Must order splits the five slices in mvp-definition §8 into ten thinner items (see `decisions.md`, 2026-11-27), so the keys here replace the §8 keys.
 
-**Slices** (one OpenSpec change and one PR each; commits keep one ticket key each, see `decisions.md`): AIM-1 · AIM-2 + AIM-3 · AIM-4 + AIM-5 + AIM-6 · AIM-7 + AIM-8 4a (simulated core and disbursement) · AIM-7 + AIM-8 4b (booking and disbursement on the lending side) · AIM-9 · AIM-10 · AIM-25. Each item's "Change:" names its slice's change once proposed.
+**Slices** (one OpenSpec change and one PR each; commits keep one ticket key each, see `decisions.md`): AIM-1 · AIM-2 + AIM-3 · AIM-4 + AIM-5 + AIM-6 · AIM-7 + AIM-8 4a (simulated core and disbursement) · AIM-7 + AIM-8 4b (booking and disbursement on the lending side) · AIM-9 · AIM-10 (part 1 merged, part 2 in progress) · AIM-25 · AIM-28 + AIM-29 (UI and UX hardening, `aim-28-29-ui-ux-hardening`). Each item's "Change:" names its slice's change once proposed.
 
 ## Definition of done (every item)
 An item is done only when all of these hold, on top of its own Scenarios:
@@ -38,68 +38,68 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Change: openspec/changes/archive/2026-11-27-aim-1-walking-skeleton (merged in PR #1)
 
 ## AIM-2 Loan officer creates and submits an application
-- Status: in-progress
+- Status: done
 - Priority: Must
 - Story: As a loan officer, I want to capture an application for a seeded applicant against the personal loan product, with the three consents, and submit it, so that the case exists, survives refresh and starts its history.
 - Proves: capability 2 (amount and tenor limits, incomplete input rejected, persistence); no duplicate open application; idempotent submit; case list and case page showing only the cases each role may see (A-20); append-only case history from the first transition; video "case history".
 - PRD: LND-INT-005, LND-INT-006, LND-INT-007, LND-CMP-001, LND-PC-006, LND-WF-001, LND-WF-011
-- Change: openspec/changes/aim-2-3-capture-and-decide (in progress)
+- Change: openspec/changes/archive/2026-11-28-aim-2-3-capture-and-decide (merged in PR #3)
 
 ## AIM-3 Automated decision with an immutable decision record
-- Status: in-progress
+- Status: done
 - Priority: Must
 - Story: As a loan officer, I want a submitted application decided automatically (knockouts, then scorecard, then bands and referral triggers) with readable reason codes, so that clean cases are approved, bad ones declined and the rest referred, and every outcome can be reproduced.
 - Proves: capability 3 (knockouts before score, scorecard on simulated bureau data, approve/refer/decline, reason codes on every decline and referral, decision record with inputs and versions, replay check); simulated KYC/AML and bureau behind their own ports, labelled; video "decision record"; F1 up to auto-approval.
-- PRD: LND-DEC-006, LND-AIS-001, LND-AIS-004, LND-IH-007, LND-IH-009, LND-NFR-011, LND-CMP-005
-- Change: openspec/changes/aim-2-3-capture-and-decide (in progress)
+- PRD: LND-DEC-006, LND-AIS-001, LND-AIS-004, LND-IH-007, LND-IH-009, LND-NFR-011; LND-CMP-005 in part only: AML screening runs at onboarding, and the re-screen before disbursement (AIM-18) is deferred (G-3)
+- Change: openspec/changes/archive/2026-11-28-aim-2-3-capture-and-decide (merged in PR #3)
 
 ## AIM-4 Loan officer recommends on a referred case
-- Status: in-progress
+- Status: done
 - Priority: Must
 - Story: As a loan officer, I want to review a referred case (applicant data, rule results, score, reasons, trigger, recommended terms) and recommend approve, decline or a counter-offer, so that the approver gets a reasoned recommendation.
 - Proves: capability 4 (case view, recommendation, recorded reason when it differs from the automated outcome, A-17); F2 Joel Reyes counter-offer ₱120,000 / 36 months.
 - PRD: LND-AIS-011, LND-WF-005
-- Change: openspec/changes/aim-4-5-6-recommend-approve-accept (in progress)
+- Change: openspec/changes/archive/2026-11-28-aim-4-5-6-recommend-approve-accept (merged in PR #7)
 
 ## AIM-5 Approver decides within authority
-- Status: in-progress
+- Status: done
 - Priority: Must
 - Story: As an approver, I want to approve, decline or return a recommended case within my amount and grade authority, so that credit decisions stay within delegated limits and no one approves their own recommendation.
 - Proves: capability 4 (configured authority limit; above it blocked with AUTHORITY_EXCEEDED, A-16); capability 1 (the user who prepared an override cannot approve it, compared by user id on the server); concurrent decisions: one wins, the other gets a conflict; idempotent approve.
 - PRD: LND-WF-004, LND-WF-005, LND-CMP-011, LND-PLT-001
-- Change: openspec/changes/aim-4-5-6-recommend-approve-accept (in progress)
+- Change: openspec/changes/archive/2026-11-28-aim-4-5-6-recommend-approve-accept (merged in PR #7)
 
 ## AIM-6 Record simulated offer acceptance and e-signature
-- Status: in-progress
+- Status: done
 - Priority: Must
 - Story: As a loan officer, I want to record the borrower's acceptance and simulated e-signature of the approved offer, so that auto-approved and approved cases can move to booking with a labelled, traceable acceptance.
 - Proves: closes F1 and F2 before booking; simulated e-signature behind its own port with an outage trigger, labelled in the UI and history; confirmation before recording (A-15).
 - PRD: LND-INT-005, LND-BKG-001
-- Change: openspec/changes/aim-4-5-6-recommend-approve-accept (in progress)
+- Change: openspec/changes/archive/2026-11-28-aim-4-5-6-recommend-approve-accept (merged in PR #7)
 
 ## AIM-7 Book an accepted loan into the simulated core with maker-checker
-- Status: in-progress
+- Status: done
 - Priority: Must
 - Story: As loan operations, I want to submit a booking that a loan operations supervisor approves, so that the simulated core creates exactly one loan account and repayment schedule per application.
 - Proves: capability 5 (booking maker-checker by user id, loan account and schedule, exact money and rounding per ADR-001, schedule reconciles, repeated booking cannot duplicate); simulated core banking behind its own port with an outage/timeout trigger, labelled; concurrency on the checker step and its limits written down (standard 5); video "loan account". Needs ADR-001 accepted.
 - PRD: LND-BKG-001, LND-BKG-002, LND-BKG-004, LND-WF-005, LND-CMP-011
-- Change: aim-7-8-simulated-core-and-disbursement (4a); aim-7-8-booking-and-disbursement (4b)
+- Change: openspec/changes/archive/2026-11-28-aim-7-8-simulated-core-and-disbursement (4a, merged in PR #6); openspec/changes/archive/2026-11-28-aim-7-8-booking-and-disbursement (4b, merged in PR #12)
 
 ## AIM-8 Disburse a booked loan
-- Status: in-progress
+- Status: done
 - Priority: Must
 - Story: As a loan operations supervisor, I want my one booking check to book the loan and, in the same request, pay out the net proceeds (principal minus the processing fee) through the simulated disbursement service, so that the case ends with a disbursement record that agrees with the loan account.
 - Proves: capability 5 (repeated disbursement cannot duplicate; records agree (G-21): status, decision record, offer, loan account, schedule and disbursement record agree, compared on money figures; every change in case history); simulated disbursement behind its own port with an outage/timeout trigger, labelled. Net amount (mvp-definition A-2) and the trigger (A-18) are set by ADR-003 R1 and R2.
 - PRD: LND-BKG-003, LND-BKG-004
-- Change: aim-7-8-simulated-core-and-disbursement (4a); aim-7-8-booking-and-disbursement (4b)
+- Change: openspec/changes/archive/2026-11-28-aim-7-8-simulated-core-and-disbursement (4a, merged in PR #6); openspec/changes/archive/2026-11-28-aim-7-8-booking-and-disbursement (4b, merged in PR #12)
 
 ## AIM-9 Bureau outage and core timeout are handled safely
-- Status: backlog
+- Status: in-progress
 - Priority: Must
 - Story: As loan operations, I want a failed booking to land in BOOKING_FAILED with a stored cause that I can retry with the same key when the core was unavailable (outage or timeout), a failed payout to leave the case BOOKED for me to retry with the same key, and a bureau outage to refer the case rather than decline it, so that failures never create duplicates or invented scores.
 - Proves: capability 6 (demonstrable failure and safe retry, including a timeout after the core committed); only the "unavailable" cause is retryable, while "rejected" and "mismatch" are shown for escalation with no action in this release (ADR-003 R4, R8); outage/timeout trigger for every simulated service, set in the admin console (A-19); video "failure or retry". Slice 4b (aim-7-8-booking-and-disbursement) delivers the booking failure and retry and the payout retry; this item adds the admin-console fault control and the demo.
 - PRD: LND-NFR-005, LND-IH-003, LND-IH-008, LND-BKG-005
-- Change:
+- Change: aim-9-simulated-service-modes (in progress)
 
 ## AIM-10 End-to-end journeys in the browser
 - Status: in-progress
@@ -107,15 +107,15 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Story: As a loan officer, approver or loan operations user, I want the F1, F2 and failure-and-retry journeys proven by repeatable browser tests, so that I can trust the system with real lending decisions.
 - Proves: capability 6 and deliverable 1's test list end to end (rule outcomes approve/refer/decline, out-of-limit amount, unauthorized action, authority breach, duplicate booking or safe retry); the video order F1, F2, failure or retry, then decision record, loan account and case history. Unit and integration tests ship with each item (definition of done); this item adds the browser journeys only. Playwright (new dependency) approved by the product owner on 2026-11-28.
 - PRD: none beyond the items it exercises
-- Change: aim-10-browser-harness (part 1; part 2, with F1 and F2 through offer acceptance, booking, disbursement and failure-and-retry, to follow once slice 4b is on main)
+- Change: part 1 openspec/changes/archive/2026-11-28-aim-10-browser-harness (merged, PR #11); part 2 (F1 and F2 through offer acceptance, booking, disbursement and failure-and-retry) in progress, its change named when proposed
 
 ## AIM-25 Version the staff API under /api/v1
-- Status: in-progress
+- Status: done
 - Priority: Must
 - Story: As the product engineer, I want the staff API under /api/v1, so that a later breaking change can ship as v2 without breaking the consoles.
 - Proves: a versioned API contract (a technical story, not one of the mvp-definition standards); business endpoints served under `/api/v1` by Nest URI versioning with default version 1; health and API docs stay unversioned (`/api/health`, `/api/docs`) so the Compose healthchecks don't move; an unversioned or unknown-version business path returns 404 as a problem detail; the route-access audit still covers every versioned route; one shared base-path constant used by both console API clients and the API e2e helpers; no behavior change beyond paths. Binding rule: ADR-005 (`docs/adr/005-api-versioning.md`, Accepted). Sequenced after slice 3 (AIM-4 + AIM-5 + AIM-6) reaches main, because slice 3 edits the console API clients and API e2e tests.
 - PRD: none (engineering standard)
-- Change: aim-25-api-versioning
+- Change: openspec/changes/archive/2026-11-28-aim-25-api-versioning (merged in PR #8)
 
 ## Deliverables (Must)
 
@@ -147,99 +147,169 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Status: backlog
 - Priority: Must
 - Story: As the product engineer, I want every output submitted through the form with the right access before Tue 1 Dec 12:00 noon, so that the WhiteBank and AI'm Ready teams can open everything and the work stays as submitted.
-- Proves: README (what it is, prerequisites including Docker, how to run with one Docker Compose command and how to test from a clean clone, seeded demo users and applicants, simulated services and how to trigger their failures, known limitations including the absence of a hosted environment); GitHub repo, design notes, AI evidence and video each opened with the judges' access; submission through the form only; submitted commit tagged; no changes after the deadline.
+- Proves: README (what it is, prerequisites including Docker, how to run with one Docker Compose command and how to test from a clean clone, seeded demo users and applicants, simulated services and how to trigger their failures, known limitations including the absence of a hosted environment); GitHub repo, design notes, AI evidence and video each opened with the judges' access; submission through the form only; submitted commit tagged; no changes after the deadline. Demo-readiness pass, due Sun 29 Nov in the afternoon, before the code freeze: a clean-clone run with `docker compose down -v` then up, walking F1 and F2 in the console (G-28), and a browser check at 360 px and 1280 px of the screens from slices 2 to 4b (G-29), each noted in the evidence log. This pass stands in for the "working deployment in the dev environment" the mechanics expect, since none is provided (A-21).
 - PRD: none
 - Change: none (release)
 
 ## Should
 
-## AIM-11 Disclosure statement before acceptance
+**Cut line (product owner, 2026-11-28; reordered 2026-11-29; see `decisions.md`).** The Must items (AIM-9, AIM-10 part 2) reach main by Sun 29 Nov midday, then the AIM-24 demo-readiness pass that afternoon. After the Musts, in this order:
+1. AIM-29, then AIM-28 (one slice, `aim-28-29-ui-ux-hardening`). The UI/UX lane starts now. Minimum: the AIM-28 tokens and primitives, plus AIM-29 items 1 to 4, W2 and W3. W4 comes next.
+2. AIM-27.
+3. AIM-11 (slim).
+4. AIM-26, finished by Sun 18:00.
+
+Start nothing new after about Sun 16:00. The UI/UX lane, already running, carries on, but its sidebar group (the AIM-28 shell) is dropped and listed as a deferral if the AIM-10 part 2 gate isn't met by about Sun 20:00. Code freezes Sun 29 Nov 23:59. Every other Should and Could is deferred and goes into the AIM-21 design notes as a deliberate deferral.
+
+## AIM-29 Harden the console UX
 - Status: backlog
 - Priority: Should
-- Story: As a loan officer, I want the disclosure statement (total cost of credit, effective rate, schedule summary from the core) shown and acknowledged before recording acceptance, so that the borrower sees the true cost first.
-- Proves: product understanding (compliance built in); exact money on a second screen.
-- PRD: LND-CMP-002, LND-BKG-001
+- Story: As a loan officer, approver or loan operations user, I want each action to tell me what happened and what comes next, errors I can find and fix on the field, and a case page that puts the outcome, its reasons and the final decision where I look, so that I can work my cases without guessing.
+- Proves:
+  - What it scores:
+    - the 15-point "working application and user experience" criterion: usable flows for each role, clear decision outcomes and reason codes, understandable errors;
+    - the "make outcomes clear" engineering standard (standard 6): clear approved, referred, declined and pending states, confirmation before consequential actions, useful error messages.
+  - Sources: the design-reviewer's code audit of main at 2794c2d (findings 1 to 13) and the web-e2e walkthrough at 360 px and 1280 px (the W items). Group 4 of `docs/product/ui-ux-hardening-plan.md`.
+  - Items (each becomes a Scenario):
+    1. a `role="status"` notice after every consequential action, saying what happened and what comes next;
+    2. destructive styling for Decline, Return and any refusing confirmation, with Cancel first;
+    3. form errors announced to assistive technology;
+    4. visible focus on every link and control;
+    5. one set of form primitives;
+    6. one date format and one money format (W6);
+    7. no internal ticket keys on screen ("Not in this release");
+    8. reasons and the referral trigger beside the outcome (W2);
+    9. the final decision on a finished case, with the original banner labelled as the automated decision (W3);
+    10. a navigable case page: section links, failing rules first, a schedule preview (W4);
+    11. no dead-end not-allowed or not-found pages (W5);
+    12. per-field validation messages (W7);
+    13. a link to the admin console in the wrong-console message (W8);
+    14. the wait time on the sign-in limit, only if the API already returns it (W9);
+    15. a next step for an over-authority approver (W10);
+    16. case list fit at 1280 px (W11);
+    17. landing copy (W12);
+    18. tap targets at 360 px (W13);
+    19. fieldsets that fill their card (W14).
+  - Minimum (plan group 4a): items 1 to 4, W2 and W3. W4 next, because it decides how the video reads.
+  - Limits: frontend only, with no change to business rules, API wording or error codes. Server rules stay where they are. The wording and roles the e2e journeys assert are frozen unless the spec changes first. W1 (the empty admin console) belongs to AIM-9.
+- PRD: LND-WF-006 (the case view shows rule results, score and reasons and the history: W2, W3, W4); LND-PLT-003 in part (currency and date formats: W6)
+- Change: aim-28-29-ui-ux-hardening (to be proposed), on branch `feat/AIM-28-29-ui-ux-hardening`, one PR with AIM-28: `[AIM-28][AIM-29] Harden the console UX and apply the prototype design system`
+
+## AIM-28 Apply the prototype design system
+- Status: backlog
+- Priority: Should
+- Story: As a staff user, I want both consoles to follow the reference prototype's design system, so that states, main actions and money read the same way on every screen, and the product looks like the bank's intended screens.
+- Proves:
+  - Score: none of its own, since the mechanics give visual polish no independent score. Its value is clarity and consistency in the demo: a status pill no longer looks like the primary button (audit finding 3), there is one main action per screen, and money and references use tabular and mono type. The prototype is the project team's picture of the intended screens, and the MVP is still our own build.
+  - Scope: groups 1, 2, 3 and 5 of `docs/product/ui-ux-hardening-plan.md`, using the design system in `prototype-analysis.md` §9.
+    - Tokens in `packages/ui/src/styles.css`: colours, radius, shadow and focus ring.
+    - Fonts: self-hosted open-licensed fonts, only if the product owner approves the download (each file named with its source and size). Otherwise system fonts. Nothing is fetched from a font service at build or run time.
+    - Primitives, then components: status pills, outcome and rule rows, grade badge, money and IDs, tables, page titles.
+    - The 248 px sidebar shell, gated on AIM-10 part 2 merging. It can be dropped, and becomes a deferral if the gate isn't met by about Sun 20:00.
+  - Rules:
+    - Gold is for accents, never for text or focus rings on white.
+    - Every text pair passes WCAG AA.
+    - Colour is never the only signal.
+    - Nothing in the prototype without a feature behind it is mocked (search, notifications, KPI grid).
+    - Frontend only, no new dependency without asking, and e2e wording frozen.
+- PRD: none (LND-PLT-003 theming at most)
+- Change: aim-28-29-ui-ux-hardening (to be proposed), on branch `feat/AIM-28-29-ui-ux-hardening`, one PR with AIM-29: `[AIM-28][AIM-29] Harden the console UX and apply the prototype design system`
+
+## AIM-27 Re-check a case referred after a provider outage
+- Status: backlog
+- Priority: Should
+- Story: As a loan officer, I want to re-run the simulated service that was unavailable when a case was referred, once it is back, so that a case referred only because the bureau or KYC/AML was down can be assessed and approved on evidence instead of only declined.
+- Proves: capability 6 told end to end: an outage refers the case rather than declining it, and a person can carry it on when the service returns (closes G-30, where S3-1 made outage referrals decline-only and narrowed A-26). The re-check re-runs only the missing simulated service and appends a new decision record with its inputs, versions and outcome; the earlier record is never updated (standard 3). The case stays REFERRED and becomes approvable when the new record meets S3-1 (a grade, a verified identity, a completed sanctions screening). Depends on AIM-9 (the runtime fault switch the demo uses). Video: the failure step can show outage, referral, re-check, then review. Open for the product owner: does the re-check append a case history entry when no status moves (G-34 reads history as status moves only)?
+- PRD: LND-NFR-005, LND-IH-003, LND-NFR-011
 - Change:
 
-## AIM-12 Read-only compliance user with an audit log view
+## AIM-11 Disclosure statement before acceptance (slim)
 - Status: backlog
 - Priority: Should
-- Story: As a compliance officer, I want to open every case and a searchable audit log without being able to change anything, so that I can trace who did what.
-- Proves: role boundaries (every mutation by compliance is refused); traceable records.
-- PRD: LND-CMP-010, LND-PLT-004
-- Change:
-
-## AIM-13 Masked government ID with a logged reveal
-- Status: backlog
-- Priority: Should
-- Story: As a loan officer, I want the applicant's government ID masked unless I confirm a reveal that is logged, so that personal data is shown only when needed.
-- Proves: data protection; audit of sensitive access.
-- PRD: none cited in the analysis (prototype behavior)
-- Change:
-
-## AIM-14 Request information and a simulated statement upload
-- Status: backlog
-- Priority: Should
-- Story: As a loan officer, I want to request more information on a referred case and receive a simulated bank statement analysis, so that thin-file cases can be reviewed on evidence.
-- Proves: richer F2 review; upload validation errors; simulation labelled.
-- PRD: LND-WF-007, LND-DOC-007
-- Change:
-
-## AIM-15 Withdraw an application before booking
-- Status: backlog
-- Priority: Should
-- Story: As a loan officer, I want to withdraw an application before booking with a reason, so that abandoned cases close cleanly and free the duplicate check.
-- Proves: illegal transitions rejected after booking; history entry with reason.
-- PRD: LND-WF-001, LND-WF-012
-- Change:
-
-## AIM-16 Save and resume a draft application
-- Status: backlog
-- Priority: Should
-- Story: As a loan officer, I want to save an incomplete application as a draft and resume it later, so that I don't lose captured data.
-- Proves: persistence; validation only on submit.
-- PRD: LND-INT-003, LND-WF-001
-- Change:
-
-## AIM-17 Work-queue tabs and SLA chips
-- Status: backlog
-- Priority: Should
-- Story: As a loan officer or approver, I want my queue split into mine, team and unassigned with SLA chips, so that I work the most urgent cases first.
-- Proves: usable role flows.
-- PRD: LND-WF-002, LND-WF-003
+- Story: As a loan officer, I want a disclosure statement (net proceeds, finance charge and a schedule summary) shown before I record the borrower's acceptance, so that the borrower sees the cost of the loan first.
+- Proves: product understanding (compliance built in, PRD principle P3); exact money on a second screen. Slim version: the figures come from the stored offer (ADR-004 R2, R6), with no new quote; the effective interest rate is labelled as deferred, a stated limitation because Philippine disclosure rules expect it (RA 3765 s.4, BSP Circular 730; sources in `decisions.md`). Build if time, after the AIM-10 part 2 journeys are stable, because it touches the acceptance step they exercise. Open for the product owner: is the borrower's acknowledgement stored, or only confirmed on screen?
+- PRD: LND-CMP-002 (in part), LND-BKG-001
 - Change:
 
 ## AIM-26 Route the API case-sensitively and strictly
 - Status: backlog
 - Priority: Should
 - Story: As the product engineer, I want the API to answer only its exact lower-case paths, so that a later edge, proxy or log rule that matches paths can't be bypassed by changing the letter case.
-- Proves: a hardened routing contract (a technical story, not one of the mvp-definition standards); case-sensitive (and, if chosen, strict) routing set on the Express instance before Nest creates its router, through a pre-configured Express adapter passed to `NestFactory.create` in `main.ts` and in the e2e test app; a mixed-case business path such as `/api/V1/backoffice/home` answers 404 as a problem detail; regression tests: mixed-case docs paths are 404 in production, a mixed-case sign-in answers 404 and never reaches the password check or the throttle, and a mixed-case admin home with a backoffice token cannot reach admin data. Binding note: ADR-005 amendment 2026-11-28 (`docs/adr/005-api-versioning.md`, "Amendments"), from the AIM-25 security review; Express's case-insensitive default predates AIM-25 and bypasses nothing in the app today, but fixing it is a behaviour change, so it was kept out of AIM-25.
+- Proves: a hardened routing contract (a technical story, not one of the mvp-definition standards); case-sensitive (and, if chosen, strict) routing set on the Express instance before Nest creates its router, through a pre-configured Express adapter passed to `NestFactory.create` in `main.ts` and in the e2e test app; a mixed-case business path such as `/api/V1/backoffice/home` answers 404 as a problem detail; regression tests: mixed-case docs paths are 404 in production, a mixed-case sign-in answers 404 and never reaches the password check or the throttle, and a mixed-case admin home with a backoffice token cannot reach admin data. Binding note: ADR-005 amendment 2026-11-28 (`docs/adr/005-api-versioning.md`, "Amendments"), from the AIM-25 security review; Express's case-insensitive default predates AIM-25 and bypasses nothing in the app today, but fixing it is a behaviour change, so it was kept out of AIM-25. Build if time, finished by Sun 18:00; otherwise G-39 stays a documented limitation.
 - PRD: none (engineering standard)
+- Change:
+
+## AIM-12 Read-only compliance user with an audit log view
+- Status: deferred
+- Priority: Should
+- Story: As a compliance officer, I want to open every case and a searchable audit log without being able to change anything, so that I can trace who did what.
+- Proves: role boundaries (every mutation by compliance is refused); traceable records. Deferred (2026-11-28): role boundaries are already proven across the five seeded roles, and an audit log beyond case history would touch every route (G-27 stays a stated limitation).
+- PRD: LND-CMP-010, LND-PLT-004
+- Change:
+
+## AIM-13 Masked government ID with a logged reveal
+- Status: deferred
+- Priority: Should
+- Story: As a loan officer, I want the applicant's government ID masked unless I confirm a reveal that is logged, so that personal data is shown only when needed.
+- Proves: data protection; audit of sensitive access. Deferred (2026-11-28): no PRD requirement or mechanics capability asks for it, and the seeded data is synthetic.
+- PRD: none cited in the analysis (prototype behavior)
+- Change:
+
+## AIM-14 Request information and a simulated statement upload
+- Status: deferred
+- Priority: Should
+- Story: As a loan officer, I want to request more information on a referred case and receive a simulated bank statement analysis, so that thin-file cases can be reviewed on evidence.
+- Proves: richer F2 review; upload validation errors; simulation labelled. Deferred (2026-11-28): large (a new status by migration, G-22, an upload and a new simulation) for a step the video doesn't need; its re-check part moved to AIM-27.
+- PRD: LND-WF-007, LND-DOC-007
+- Change:
+
+## AIM-15 Withdraw an application before booking
+- Status: deferred
+- Priority: Should
+- Story: As a loan officer, I want to withdraw an application before booking with a reason, so that abandoned cases close cleanly and free the duplicate check.
+- Proves: illegal transitions rejected after booking; history entry with reason. Deferred (2026-11-28): needs a new status by migration (G-22) for no scored step or video moment; illegal moves are already refused.
+- PRD: LND-WF-001, LND-WF-012
+- Change:
+
+## AIM-16 Save and resume a draft application
+- Status: deferred
+- Priority: Should
+- Story: As a loan officer, I want to save an incomplete application as a draft and resume it later, so that I don't lose captured data.
+- Proves: persistence; validation only on submit. Deferred (2026-11-28): capture, submit and decide stay one idempotent action (decisions.md, 2026-11-28), and data already survives refresh after submit. The mechanics' aim that loan officers don't lose captured work (capability 2) is read as server persistence after refresh or re-entry, proven by the `loan-applications` scenario "Case survives a reload" (assumption for the design notes, decisions.md 2026-11-29).
+- PRD: LND-INT-003, LND-WF-001
+- Change:
+
+## AIM-17 Work-queue tabs and SLA chips
+- Status: deferred
+- Priority: Should
+- Story: As a loan officer or approver, I want my queue split into mine, team and unassigned with SLA chips, so that I work the most urgent cases first.
+- Proves: usable role flows. Deferred (2026-11-28): SLA chips need the clock and calendar already listed as Won't, and the role-filtered case lists (A-28) already give each role its work.
+- PRD: LND-WF-002, LND-WF-003
 - Change:
 
 ## Could
 
 ## AIM-18 AML re-screen before disbursement
-- Status: backlog
+- Status: deferred
 - Priority: Could
 - Story: As loan operations, I want the applicant re-screened against the simulated AML list before disbursement, so that a new sanctions hit stops the money.
-- Proves: compliance detail; another failure path.
+- Proves: compliance detail; another failure path. Deferred (2026-11-28): it would reopen the booking check merged in PR #12 while the browser journeys are being written over it; screening at onboarding stays (G-3).
 - PRD: LND-CMP-005, LND-BKG-001
 - Change:
 
 ## AIM-19 Tamper-evident case history (hash chain)
-- Status: backlog
+- Status: deferred
 - Priority: Could
 - Story: As a compliance officer, I want each history entry chained to the previous one by hash, so that any edit outside the app is detectable.
-- Proves: traceable records beyond append-only.
+- Proves: traceable records beyond append-only. Deferred (2026-11-28): history is already append-only with no update or delete path, and a hash chain shows nothing in the video.
 - PRD: LND-CMP-010
 - Change:
 
 ## AIM-20 Decision-mix view
-- Status: backlog
+- Status: deferred
 - Priority: Could
 - Story: As an approver, I want a simple count of auto-approved, referred and declined cases, so that I can see how the rules are behaving.
-- Proves: product understanding; small reporting slice.
+- Proves: product understanding; small reporting slice. Deferred (2026-11-28): little scoring value against the build-if-time items, and it adds a route and role-access rows near the freeze.
 - PRD: LND-RPT-003
 - Change:
 
@@ -251,7 +321,7 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Rule, product and model editors, test harness, kill switch, maker-checker on config (F8, LND-DEC-001, LND-DEC-004, LND-PC-005): rules and product stay versioned seed data.
 - Email/file intake and OCR (F4, LND-INT-010, LND-DOC-002): not needed for the staff-entered journey.
 - Model registry, shadow mode, drift and fairness monitoring (LND-AIS-007…010): the scorecard is a cold-start stand-in, not a production model.
-- Notifications and reports beyond AIM-20 (LND-NTF-*, LND-RPT-*): no demo or scoring value this weekend.
+- Notifications and reports (LND-NTF-*, LND-RPT-*; the decision-mix view AIM-20 is deferred): no demo or scoring value this weekend.
 - Straight-through booking without a checker: booking is always maker-checked (prd-analysis A-2).
 - Offer expiry, SLA escalation timers and business-hours calendars: need a clock and calendar for no demo value.
 - SSO, MFA and multi-tenancy (tenant id is still stored, LND-NFR-007): test sign-in is what the mechanics ask for.
