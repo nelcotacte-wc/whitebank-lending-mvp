@@ -5,8 +5,12 @@ import { ApplicationConsent } from '../applications/application-consent.entity';
 import { Application } from '../applications/application.entity';
 import { DecisionRecord } from '../decisioning/decision-record.entity';
 import { MIGRATIONS } from '../migrations';
+import { OfferAcceptance } from '../offers/offer-acceptance.entity';
+import { Offer } from '../offers/offer.entity';
 import { LoanProductGradeRate } from '../products/loan-product-grade-rate.entity';
 import { LoanProduct } from '../products/loan-product.entity';
+import { ApprovalDecision } from '../referral-review/approval-decision.entity';
+import { Recommendation } from '../referral-review/recommendation.entity';
 import { RuleSet } from '../rule-sets/rule-set.entity';
 import { Scorecard } from '../scorecards/scorecard.entity';
 import { ApprovalAuthority } from '../staff/approval-authority.entity';
@@ -34,6 +38,10 @@ export const ENTITIES = [
   ApplicationConsent,
   CaseEvent,
   DecisionRecord,
+  Recommendation,
+  ApprovalDecision,
+  Offer,
+  OfferAcceptance,
 ];
 
 /** TypeORM options shared by the API and the prepare-database command. */
