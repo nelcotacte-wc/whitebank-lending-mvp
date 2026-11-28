@@ -1,6 +1,6 @@
 # ADR-001: Exact money and rounding
 
-Status: Accepted (2026-11-27)
+Status: Accepted (2026-11-27); amended 2026-11-28
 
 ## Context
 The engineering standards require exact money: an exact representation of monetary
@@ -39,3 +39,23 @@ test as well as a runtime check. The last instalment differs from the others by 
 centavos, which the loan account screen and the disclosure statement must show rather
 than hide. Changing the pricing method later (for example to a declining balance)
 changes the core simulator only.
+
+## Amendments
+
+### 2026-11-28: interest rounding (R4)
+R4 gains this rule: "When the exact interest is not a whole number of centavos, it is
+rounded half-up to the centavo before the total of payments is formed." The product owner
+chose it. R1 stores amounts as `numeric(15,2)`, and add-on interest can have more decimals
+even on a whole-peso principal: ₱120,001.00 × 1.6% × 36 is ₱69,120.576, which cannot be
+stored. Half-up matches R5 and R8.
+
+Example, ₱20,001.25 over 6 months at grade B (1.4% a month): exact interest ₱1,680.105,
+rounded interest ₱1,680.11, total of payments ₱21,681.36.
+
+### 2026-11-28: processing fee rate (R8)
+The core takes the processing fee rate from the caller on each call, as
+`processingFeeRatePercent` (a decimal string from 0 to 100, at most four decimal places).
+The 2% in R8 is personal loan v1's rate, which the lending side passes. The rounding in R8
+is unchanged: half-up to the centavo. This came with the approved 4a proposal
+(`aim-7-8-simulated-core-and-disbursement`): it keeps the fee rate as product data
+(architecture P1), so a product with another rate needs no change to the core.
