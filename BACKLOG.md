@@ -78,7 +78,7 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Change: openspec/changes/aim-4-5-6-recommend-approve-accept (in progress)
 
 ## AIM-7 Book an accepted loan into the simulated core with maker-checker
-- Status: backlog
+- Status: in-progress
 - Priority: Must
 - Story: As loan operations, I want to submit a booking that a loan operations supervisor approves, so that the simulated core creates exactly one loan account and repayment schedule per application.
 - Proves: capability 5 (booking maker-checker by user id, loan account and schedule, exact money and rounding per ADR-001, schedule reconciles, repeated booking cannot duplicate); simulated core banking behind its own port with an outage/timeout trigger, labelled; concurrency on the checker step and its limits written down (standard 5); video "loan account". Needs ADR-001 accepted.
@@ -86,7 +86,7 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Change: aim-7-8-simulated-core-and-disbursement (4a); aim-7-8-booking-and-disbursement (4b)
 
 ## AIM-8 Disburse a booked loan
-- Status: backlog
+- Status: in-progress
 - Priority: Must
 - Story: As a loan operations supervisor, I want my one booking check to book the loan and, in the same request, pay out the net proceeds (principal minus the processing fee) through the simulated disbursement service, so that the case ends with a disbursement record that agrees with the loan account.
 - Proves: capability 5 (repeated disbursement cannot duplicate; records agree (G-21): status, decision record, offer, loan account, schedule and disbursement record agree, compared on money figures; every change in case history); simulated disbursement behind its own port with an outage/timeout trigger, labelled. Net amount (mvp-definition A-2) and the trigger (A-18) are set by ADR-003 R1 and R2.
