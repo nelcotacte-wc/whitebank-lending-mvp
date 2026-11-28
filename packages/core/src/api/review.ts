@@ -339,4 +339,12 @@ export interface CaseActions {
   readonly decide: boolean;
   readonly prepareOffer: boolean;
   readonly acceptOffer: boolean;
+  /** Loan operations on an OFFER_ACCEPTED case with no booking (AIM-7). */
+  readonly submitBooking: boolean;
+  /** A loan operations supervisor other than the maker, on a BOOKING_PENDING_CHECK case. False for the maker. */
+  readonly checkBooking: boolean;
+  /** Loan operations on a BOOKING_FAILED case whose latest cause is `unavailable`. */
+  readonly retryBooking: boolean;
+  /** Loan operations on a BOOKED case whose latest payout attempt failed as `unavailable` or that has none. */
+  readonly retryDisbursement: boolean;
 }

@@ -1,0 +1,300 @@
+import type { ApplicationStatus } from './application-status';
+import type { ServiceUnavailableCause } from './applications';
+import type { OfferScheduleLineView, ReviewActorView } from './review';
+
+// Framework-free types and wording for booking, the booking check, the payout
+// and the records-agree view (AIM-7, AIM-8; design D2, D9, D12). The API and
+// the staff console both import them, so the same problem reads the same way
+// in both. Money is a decimal string (ADR-001 R3); nothing here does arithmetic.
+
+// ---------------------------------------------------------------------------
+// Requests and results
+// ---------------------------------------------------------------------------
+
+/**
+ * POST /api/applications/:id/booking (the maker). `version` is the case version the page was
+ * rendered from. `destinationAccount` is a synthetic settlement account of 10 to 16 digits.
+ */
+export interface SubmitBookingRequest {
+  readonly version: number;
+  readonly destinationAccount: string;
+}
+
+/**
+ * The body of the booking check, the booking retry and the payout retry (POST
+ * /api/applications/:id/booking/check, /booking/retry and /disbursement/retry).
+ */
+export interface BookingActionRequest {
+  readonly version: number;
+}
+
+/**
+ * What a booking action did, kept on the request's own result so a replay can rebuild it. A
+ * check or a retry that finds the payout already made by another request says so in `payout`.
+ */
+export const BOOKING_PAYOUT_COMPLETED_BY_ANOTHER = 'completed by another request';
+export type BookingPayoutNote = typeof BOOKING_PAYOUT_COMPLETED_BY_ANOTHER;
+
+/** The 200 body of submit, check, booking retry and payout retry. */
+export interface BookingActionResult {
+  readonly applicationId: string;
+  /** The status the request's own transaction left the case in. */
+  readonly status: ApplicationStatus;
+  /** The version the request's own transaction left the case at. */
+  readonly version: number;
+  /** A submit's outcome is the booking; a check's or a retry's is the attempts it made. */
+  readonly outcome: BookingView | readonly BookingAttemptView[];
+  /** Set only when the payout inside a check or booking retry was completed by another request. */
+  readonly payout?: BookingPayoutNote;
+}
+
+// ---------------------------------------------------------------------------
+// Differing fields (the staff wording of a mismatch)
+// ---------------------------------------------------------------------------
+
+/** The money and term figures compared between the offer, the loan account and the payout. */
+export type MismatchFigure =
+  | 'principal'
+  | 'tenorMonths'
+  | 'monthlyAddOnRatePercent'
+  | 'processingFeeRatePercent'
+  | 'interest'
+  | 'totalOfPayments'
+  | 'processingFee'
+  | 'instalmentCount'
+  | 'amount'
+  | 'accountNumber'
+  | 'destination';
+
+/** The parts of one schedule line that are compared; a due date never is. */
+export type MismatchLinePart = 'instalment' | 'principalPart' | 'interestPart';
+
+/**
+ * One differing field as stored and returned: a figure, or one part of one schedule line written
+ * `schedule.<instalment number>.<part>`, for example `schedule.36.principalPart`.
+ */
+export type MismatchField = MismatchFigure | `schedule.${number}.${MismatchLinePart}`;
+
+export const MISMATCH_FIGURE_LABELS: Readonly<Record<MismatchFigure, string>> = {
+  principal: 'principal',
+  tenorMonths: 'tenor',
+  monthlyAddOnRatePercent: 'monthly add-on rate',
+  processingFeeRatePercent: 'processing fee rate',
+  interest: 'interest',
+  totalOfPayments: 'total of payments',
+  processingFee: 'processing fee',
+  instalmentCount: 'number of instalments',
+  amount: 'amount',
+  accountNumber: 'account number',
+  destination: 'destination',
+};
+
+export const MISMATCH_LINE_PART_LABELS: Readonly<Record<MismatchLinePart, string>> = {
+  instalment: 'instalment amount',
+  principalPart: 'principal part',
+  interestPart: 'interest part',
+};
+
+const SCHEDULE_FIELD = new RegExp(`^schedule\\.([1-9]\\d*)\\.(${Object.keys(MISMATCH_LINE_PART_LABELS).join('|')})$`);
+
+/** The key of one compared part of one schedule line. */
+export function scheduleMismatchField(instalmentNumber: number, part: MismatchLinePart): MismatchField {
+  return `schedule.${instalmentNumber}.${part}`;
+}
+
+/**
+ * Staff wording for a differing field: "interest", "account number", or "instalment 36, principal
+ * part". An unknown key reads as itself, so a new figure never hides a difference.
+ */
+export function mismatchFieldLabel(field: string): string {
+  if (Object.hasOwn(MISMATCH_FIGURE_LABELS, field)) return MISMATCH_FIGURE_LABELS[field as MismatchFigure];
+  const line = SCHEDULE_FIELD.exec(field);
+  if (line?.[1] !== undefined && line[2] !== undefined) {
+    return `instalment ${line[1]}, ${MISMATCH_LINE_PART_LABELS[line[2] as MismatchLinePart]}`;
+  }
+  return field;
+}
+
+/** The labels of several differing fields, joined for one line of text, for example "interest, instalment 36, principal part". */
+export function mismatchFieldsText(fields: readonly string[]): string {
+  return fields.map(mismatchFieldLabel).join(', ');
+}
+
+// ---------------------------------------------------------------------------
+// Booking and its attempts
+// ---------------------------------------------------------------------------
+
+/** What an attempt called: the core (`book`) or the payout service (`disburse`). */
+export const BookingAttemptKind = {
+  Book: 'book',
+  Disburse: 'disburse',
+} as const;
+export type BookingAttemptKind = (typeof BookingAttemptKind)[keyof typeof BookingAttemptKind];
+
+/** The request that made an attempt. */
+export const BookingAttemptRequestKind = {
+  Check: 'check',
+  BookingRetry: 'booking_retry',
+  PayoutRetry: 'payout_retry',
+} as const;
+export type BookingAttemptRequestKind = (typeof BookingAttemptRequestKind)[keyof typeof BookingAttemptRequestKind];
+
+/** How an attempt ended. Only `unavailable` can be retried. */
+export const BookingAttemptOutcome = {
+  Succeeded: 'succeeded',
+  Unavailable: 'unavailable',
+  Rejected: 'rejected',
+  Mismatch: 'mismatch',
+} as const;
+export type BookingAttemptOutcome = (typeof BookingAttemptOutcome)[keyof typeof BookingAttemptOutcome];
+
+/** The outcomes of a failed attempt that a retry cannot fix. */
+export const RetryBlockingCause = {
+  Rejected: BookingAttemptOutcome.Rejected,
+  Mismatch: BookingAttemptOutcome.Mismatch,
+} as const;
+export type RetryBlockingCause = (typeof RetryBlockingCause)[keyof typeof RetryBlockingCause];
+
+/** One call to the core or the payout service, append-only. Oldest first in `BookingView.attempts`. */
+export interface BookingAttemptView {
+  /** 1, 2, 3 ... per booking, across both kinds. */
+  readonly sequence: number;
+  readonly kind: BookingAttemptKind;
+  readonly requestKind: BookingAttemptRequestKind;
+  readonly outcome: BookingAttemptOutcome;
+  /** Set for `unavailable`: "outage" (no account or payout was made) or "timeout" (the outcome is unknown). */
+  readonly unavailableCause: ServiceUnavailableCause | null;
+  /** Set for `rejected`: the service's code, for example "ALREADY_BOOKED". */
+  readonly rejectionCode: string | null;
+  /** Set for `mismatch`: the differing fields; use `mismatchFieldsText` to show them. */
+  readonly mismatchFields: readonly MismatchField[];
+  /** The loan account number the core returned or named, when it did. */
+  readonly accountNumber: string | null;
+  /** Account principal minus the processing fee. Present on a book attempt that succeeded and on a payout attempt. */
+  readonly netAmount: string | null;
+  readonly processingFee: string | null;
+  /** The disbursement reference, on a payout attempt that succeeded. */
+  readonly disbursementReference: string | null;
+  /** The amount the payout service paid, as it answered. */
+  readonly disbursedAmount: string | null;
+  /** What the attempt's transaction left the case in. */
+  readonly resultingStatus: ApplicationStatus;
+  readonly resultingVersion: number;
+  /** The staff user whose request made the attempt. */
+  readonly triggeredBy: ReviewActorView;
+  /** ISO 8601 instant. */
+  readonly createdAt: string;
+}
+
+/** The booking of one application: one per case, append-only. */
+export interface BookingView {
+  readonly id: string;
+  readonly maker: ReviewActorView;
+  /** Null until a different supervisor checks it. */
+  readonly checker: ReviewActorView | null;
+  /** The synthetic settlement account the payout goes to; show it labelled "Synthetic". */
+  readonly destinationAccount: string;
+  /** ISO 8601 instant of the submit. */
+  readonly createdAt: string;
+  /** ISO 8601 instant of the check; null until then. */
+  readonly checkedAt: string | null;
+  /** Oldest first. */
+  readonly attempts: readonly BookingAttemptView[];
+}
+
+// ---------------------------------------------------------------------------
+// Loan account, disbursement and records agree
+// ---------------------------------------------------------------------------
+
+/** The loan account as the simulated core holds it. */
+export interface LoanAccountDetailView {
+  /** For example "SIM-LA-" followed by six digits. */
+  readonly accountNumber: string;
+  readonly principal: string;
+  readonly tenorMonths: number;
+  /** Percent a month, for example "1.6000". */
+  readonly monthlyAddOnRatePercent: string;
+  /** Percent of the amount, for example "2.0000". */
+  readonly processingFeeRatePercent: string;
+  readonly interest: string;
+  readonly totalOfPayments: string;
+  readonly processingFee: string;
+  /** YYYY-MM-DD. */
+  readonly valueDate: string;
+  readonly maturityDate: string;
+  readonly schedule: readonly OfferScheduleLineView[];
+  /** For example "Simulated core banking". */
+  readonly provider: string;
+  readonly simulated: true;
+}
+
+/**
+ * The loan account read for the case page: the account, or why it could not be read together with
+ * the account number that is booked. The case is always returned either way.
+ */
+export type LoanAccountView =
+  | { readonly status: 'available'; readonly account: LoanAccountDetailView }
+  | {
+      readonly status: 'unavailable';
+      readonly cause: ServiceUnavailableCause;
+      readonly accountNumber: string;
+    };
+
+/** The payout once it is made, labelled simulated. */
+export interface DisbursementView {
+  /** For example "SIM-DB-" followed by six digits. */
+  readonly reference: string;
+  readonly accountNumber: string;
+  /** Net proceeds paid. */
+  readonly netAmount: string;
+  /** The processing fee deducted from the principal. */
+  readonly processingFeeDeducted: string;
+  /** The synthetic settlement account that was paid; show it labelled "Synthetic". */
+  readonly destinationAccount: string;
+  /** ISO 8601 instant. */
+  readonly disbursedAt: string;
+  /** For example "Simulated disbursement". */
+  readonly provider: string;
+  readonly simulated: true;
+}
+
+/** One field-by-field comparison. `text` reads "Agrees" or "Differs: interest, instalment 36, principal part". */
+export interface RecordsComparisonView {
+  readonly agrees: boolean;
+  readonly differingFields: readonly MismatchField[];
+  readonly text: string;
+}
+
+/**
+ * The three comparisons of a BOOKED or DISBURSED case. `offerAndLoanAccount` is null while the
+ * core can't be read; `payoutAndLoanAccount` is null until a payout has been made.
+ */
+export interface RecordsAgreeView {
+  /** The decision or approved terms against the offer: amount and tenor. */
+  readonly decisionAndOffer: RecordsComparisonView;
+  /** The offer against the loan account: the money figures and every line's parts, never dates. */
+  readonly offerAndLoanAccount: RecordsComparisonView | null;
+  /** The payout against the account: amount as principal minus fee, account number and destination. */
+  readonly payoutAndLoanAccount: RecordsComparisonView | null;
+}
+
+/** The comparison as the page words it: "Agrees", or "Differs: " and the differing fields. */
+export function recordsComparisonText(differingFields: readonly string[]): string {
+  return differingFields.length === 0 ? 'Agrees' : `Differs: ${mismatchFieldsText(differingFields)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Messages
+// ---------------------------------------------------------------------------
+
+/** Wording for the refusals and notices of booking and payout, defined once. */
+export const BOOKING_MESSAGES = {
+  /** The detail of SELF_CHECK_NOT_ALLOWED. */
+  selfCheck: 'You prepared this booking; a different user must check it.',
+  /** The detail of RETRY_NOT_AVAILABLE: names the cause and says to escalate. */
+  retryNotAvailable: (cause: RetryBlockingCause): string =>
+    `The latest attempt ended with the cause "${cause}". Retrying will not help. Escalate this case.`,
+  /** The loan account panel when the core could not be read. */
+  loanAccountUnavailable: (cause: ServiceUnavailableCause, accountNumber: string): string =>
+    `Loan account details are unavailable right now: core banking (simulated) is unavailable (${cause}). The account ${accountNumber} is booked.`,
+} as const;
