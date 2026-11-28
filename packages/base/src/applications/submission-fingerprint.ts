@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import { formatAmount, type SubmitApplicationRequest, toDecimal } from '@whitebank-lending-mvp/core';
+import { fingerprintOf } from '../idempotency';
 
 /**
  * SHA-256 of the validated body as canonical JSON (design D2): keys sorted,
@@ -7,7 +7,7 @@ import { formatAmount, type SubmitApplicationRequest, toDecimal } from '@whiteba
  * "150000" and "150000.00" are the same request; a different amount is not.
  */
 export function submissionFingerprint(request: SubmitApplicationRequest): string {
-  return createHash('sha256').update(canonicalJson(canonicalBody(request))).digest('hex');
+  return fingerprintOf(canonicalBody(request));
 }
 
 function canonicalBody(request: SubmitApplicationRequest): Record<string, unknown> {
@@ -19,15 +19,4 @@ function canonicalBody(request: SubmitApplicationRequest): Record<string, unknow
     verifiedMonthlyIncome: formatAmount(toDecimal(request.verifiedMonthlyIncome)),
     consents: [...new Set(request.consents)].sort(),
   };
-}
-
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map(canonicalJson).join(',')}]`;
-  }
-  if (value !== null && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([key, entry]) => `${JSON.stringify(key)}:${canonicalJson(entry)}`).join(',')}}`;
-  }
-  return JSON.stringify(value);
 }

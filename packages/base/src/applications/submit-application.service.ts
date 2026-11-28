@@ -11,17 +11,17 @@ import {
   DuplicateOpenApplicationError,
   type FieldError,
   formatAmount,
-  IdempotencyKeyReusedError,
   INPUT_MESSAGES,
   type Principal,
   type SubmitApplicationRequest,
   toDecimal,
   ValidationFailedError,
 } from '@whitebank-lending-mvp/core';
-import { DataSource, type EntityManager, QueryFailedError, Repository } from 'typeorm';
+import { DataSource, type EntityManager, Repository } from 'typeorm';
 import { Applicant } from '../applicants/applicant.entity';
 import { ApplicationLifecycle } from '../application-lifecycle/application-lifecycle';
 import type { LifecycleActor } from '../application-lifecycle/transitions';
+import { assertReplay, isUniqueViolationOn } from '../idempotency';
 import { DecisionRecordsRepository } from '../decisioning/decision-records.repository';
 import { decide, toStoredParts } from '../decisioning/engine';
 import type { DecisionInput, DecisionResult } from '../decisioning/engine';
@@ -37,9 +37,6 @@ import type { Application } from './application.entity';
 import { ApplicationsRepository, type NewApplication } from './applications.repository';
 import { ageOn, manilaDate } from './manila-date';
 import { submissionFingerprint } from './submission-fingerprint';
-
-/** Postgres unique_violation. */
-const UNIQUE_VIOLATION = '23505';
 
 /**
  * The two constraints that make a submission a conflict (design D3). Postgres
@@ -166,10 +163,11 @@ export class SubmitApplicationService {
     principal: Principal,
     fingerprint: string,
   ): SubmitApplicationResult {
-    if (existing.createdBy === principal.userId && existing.submissionFingerprint === fingerprint) {
-      return { applicationId: existing.id, replayed: true };
-    }
-    throw new IdempotencyKeyReusedError();
+    assertReplay(
+      { userId: existing.createdBy, fingerprint: existing.submissionFingerprint },
+      { userId: principal.userId, fingerprint },
+    );
+    return { applicationId: existing.id, replayed: true };
   }
 
   /**
@@ -403,12 +401,5 @@ function consentErrors(request: SubmitApplicationRequest): FieldError[] {
 
 /** True for a unique violation on the submission key or on the one-open-application index. */
 function isSubmissionConflict(error: unknown): boolean {
-  if (!(error instanceof QueryFailedError)) {
-    return false;
-  }
-  const driver = error.driverError as { code?: string; constraint?: string } | undefined;
-  return (
-    driver?.code === UNIQUE_VIOLATION &&
-    (driver.constraint === SUBMISSION_KEY_CONSTRAINT || driver.constraint === OPEN_APPLICATION_INDEX)
-  );
+  return isUniqueViolationOn(error, [SUBMISSION_KEY_CONSTRAINT, OPEN_APPLICATION_INDEX]);
 }
