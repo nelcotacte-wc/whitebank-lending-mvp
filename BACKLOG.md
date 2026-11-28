@@ -83,21 +83,21 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Story: As loan operations, I want to submit a booking that a loan operations supervisor approves, so that the simulated core creates exactly one loan account and repayment schedule per application.
 - Proves: capability 5 (booking maker-checker by user id, loan account and schedule, exact money and rounding per ADR-001, schedule reconciles, repeated booking cannot duplicate); simulated core banking behind its own port with an outage/timeout trigger, labelled; concurrency on the checker step and its limits written down (standard 5); video "loan account". Needs ADR-001 accepted.
 - PRD: LND-BKG-001, LND-BKG-002, LND-BKG-004, LND-WF-005, LND-CMP-011
-- Change: aim-7-8-simulated-core-and-disbursement (4a; 4b to follow)
+- Change: aim-7-8-simulated-core-and-disbursement (4a); aim-7-8-booking-and-disbursement (4b)
 
 ## AIM-8 Disburse a booked loan
 - Status: backlog
 - Priority: Must
-- Story: As loan operations, I want a booked loan disbursed through the simulated disbursement service, so that the case ends with a disbursement record that agrees with the loan account.
-- Proves: capability 5 (repeated disbursement cannot duplicate; status, decision record, loan account, schedule and disbursement record agree; every change in case history); simulated disbursement behind its own port with an outage/timeout trigger, labelled. Open: net or gross amount (mvp-definition A-2) and who triggers it (A-18).
+- Story: As a loan operations supervisor, I want my one booking check to book the loan and, in the same request, pay out the net proceeds (principal minus the processing fee) through the simulated disbursement service, so that the case ends with a disbursement record that agrees with the loan account.
+- Proves: capability 5 (repeated disbursement cannot duplicate; records agree (G-21): status, decision record, offer, loan account, schedule and disbursement record agree, compared on money figures; every change in case history); simulated disbursement behind its own port with an outage/timeout trigger, labelled. Net amount (mvp-definition A-2) and the trigger (A-18) are set by ADR-003 R1 and R2.
 - PRD: LND-BKG-003, LND-BKG-004
-- Change: aim-7-8-simulated-core-and-disbursement (4a; 4b to follow)
+- Change: aim-7-8-simulated-core-and-disbursement (4a); aim-7-8-booking-and-disbursement (4b)
 
 ## AIM-9 Bureau outage and core timeout are handled safely
 - Status: backlog
 - Priority: Must
-- Story: As loan operations, I want a core timeout during booking to land in a visible exception that I can retry with the same key, and a bureau outage to refer the case rather than decline it, so that failures never create duplicates or invented scores.
-- Proves: capability 6 (demonstrable failure and safe retry, including a timeout after the core committed); outage/timeout trigger for every simulated service, set in the admin console (A-19); video "failure or retry".
+- Story: As loan operations, I want a failed booking to land in BOOKING_FAILED with a stored cause that I can retry with the same key when the core was unavailable (outage or timeout), a failed payout to leave the case BOOKED for me to retry with the same key, and a bureau outage to refer the case rather than decline it, so that failures never create duplicates or invented scores.
+- Proves: capability 6 (demonstrable failure and safe retry, including a timeout after the core committed); only the "unavailable" cause is retryable, while "rejected" and "mismatch" are shown for escalation with no action in this release (ADR-003 R4, R8); outage/timeout trigger for every simulated service, set in the admin console (A-19); video "failure or retry". Slice 4b (aim-7-8-booking-and-disbursement) delivers the booking failure and retry and the payout retry; this item adds the admin-console fault control and the demo.
 - PRD: LND-NFR-005, LND-IH-003, LND-IH-008, LND-BKG-005
 - Change:
 
