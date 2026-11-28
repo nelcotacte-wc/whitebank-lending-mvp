@@ -442,6 +442,15 @@ describe('loan-disbursement: the case page shows the disbursement', () => {
       expect(attempts[1]?.querySelector('time')).toHaveAttribute('datetime', '2026-11-28T07:30:00.000Z');
     });
 
+    it('numbers the payout attempts 1 and 2, counted apart from the booking attempt before them', async () => {
+      const retried = { ...payoutUnavailable(3, 'outage', MARIA_ACCOUNT_NUMBER), createdAt: '2026-11-28T07:30:00.000Z' };
+      await renderCase(mariaBookedCase([MARIA_OUTAGE(), retried], { actions: CAN_RETRY_DISBURSEMENT }));
+
+      const attempts = within(panelWith(OUTAGE_STATUS)).getAllByRole('listitem');
+      expect(attempts[0]).toHaveTextContent(/^Attempt 1: failed/);
+      expect(attempts[1]).toHaveTextContent(/^Attempt 2: failed/);
+    });
+
     it('shows a "Retry disbursement" action', async () => {
       await renderCase(bookedAfterOutage());
 
