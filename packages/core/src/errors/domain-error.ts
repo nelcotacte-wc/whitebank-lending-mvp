@@ -1,7 +1,9 @@
+import type { ServiceUnavailableCause } from '../api/applications';
 import { APPLICATION_STATUS_LABELS, type ApplicationStatus } from '../api/application-status';
 import type { FieldError } from '../api/contracts';
 import { INPUT_MESSAGES } from '../api/limits';
 import { ProblemCode } from '../api/problem-codes';
+import { REVIEW_MESSAGES } from '../api/review';
 import { ROLE_LABELS, type Role } from '../api/roles';
 
 /**
@@ -65,6 +67,28 @@ export class DependencyUnavailableError extends DomainError {
   }
 }
 
+/**
+ * 503: a simulated service (core banking, e-signature) gave no answer in time or failed at once. The
+ * detail names the service as simulated and the cause, says what was left undone and to try again,
+ * for example "Core banking (simulated) is unavailable (outage). No offer was prepared. Try again shortly."
+ */
+export class SimulatedServiceUnavailableError extends DomainError {
+  readonly code = ProblemCode.DependencyUnavailable;
+
+  /**
+   * @param serviceLabel How staff call the service, for example "Core banking".
+   * @param unavailableCause Why it gave no answer.
+   * @param consequence What was left undone, one sentence, for example "No offer was prepared."
+   */
+  constructor(
+    serviceLabel: string,
+    readonly unavailableCause: ServiceUnavailableCause,
+    consequence: string,
+  ) {
+    super(`${serviceLabel} (simulated) is unavailable (${unavailableCause}). ${consequence} Try again shortly.`);
+  }
+}
+
 /** 409: the applicant already has an open application for this product. The detail names the applicant and case. */
 export class DuplicateOpenApplicationError extends DomainError {
   readonly code = ProblemCode.DuplicateOpenApplication;
@@ -104,5 +128,41 @@ export class ConcurrentUpdateError extends DomainError {
 
   constructor() {
     super('Someone else changed this case just now. Reload the case and try again.');
+  }
+}
+
+/** 403: the amount or grade is outside the approver's authority. `detail` names it (REVIEW_MESSAGES.*Detail). */
+export class AuthorityExceededError extends DomainError {
+  readonly code = ProblemCode.AuthorityExceeded;
+
+  constructor(detail: string) {
+    super(detail);
+  }
+}
+
+/** 403: the approver made the recommendation they are deciding. */
+export class SelfApprovalNotAllowedError extends DomainError {
+  readonly code = ProblemCode.SelfApprovalNotAllowed;
+
+  constructor() {
+    super(REVIEW_MESSAGES.selfApproval);
+  }
+}
+
+/** 409: the case can't be recommended or approved for an offer. `detail` says why (NOT_APPROVABLE_TEXT). */
+export class NotApprovableError extends DomainError {
+  readonly code = ProblemCode.NotApprovable;
+
+  constructor(detail: string) {
+    super(detail);
+  }
+}
+
+/** 409: no offer can be prepared or accepted for this case. `detail` says why. */
+export class OfferNotAvailableError extends DomainError {
+  readonly code = ProblemCode.OfferNotAvailable;
+
+  constructor(detail: string) {
+    super(detail);
   }
 }

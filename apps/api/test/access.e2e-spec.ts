@@ -434,12 +434,44 @@ describe('role-access: roles are checked on the server for every endpoint', () =
           return get(`/api/applications/${caseId}`, token);
         case 'GET /api/applications/:id/decision-record/replay':
           return get(`/api/applications/${caseId}/decision-record/replay`, token);
+        case 'POST /api/applications/:id/recommendation':
+          // An invalid decision: a loan officer passes the role check and is stopped by validation (422),
+          // so the shared REFERRED case is never moved. Every other role is refused before validation.
+          return testApp
+            .http()
+            .post(`/api/applications/${caseId}/recommendation`)
+            .set(bearer(token))
+            .set('Idempotency-Key', randomUUID())
+            .send({ version: 1, decision: 'not-a-decision' });
+        case 'POST /api/applications/:id/approval-decision':
+          // The shared case is REFERRED, outside the approver's view: an approver passes the role check and is
+          // stopped by the record-level refusal, so no decision is ever stored. Every other role is refused first.
+          return testApp
+            .http()
+            .post(`/api/applications/${caseId}/approval-decision`)
+            .set(bearer(token))
+            .set('Idempotency-Key', randomUUID())
+            .send({ version: 1, decision: 'approve' });
+        case 'POST /api/applications/:id/offer':
+          // The shared case is REFERRED, so a loan officer passes the role check and is stopped by the status
+          // (409 OFFER_NOT_AVAILABLE) before the core is asked and nothing is stored. Every other role is refused first.
+          return testApp.http().post(`/api/applications/${caseId}/offer`).set(bearer(token));
+        case 'POST /api/applications/:id/offer-acceptance':
+          // The borrower's confirmation is left out, so a loan officer passes the role check and is stopped by
+          // validation (422) before the e-signature service is asked. Every other role is refused first.
+          return testApp
+            .http()
+            .post(`/api/applications/${caseId}/offer-acceptance`)
+            .set(bearer(token))
+            .set('Idempotency-Key', randomUUID())
+            .send({ version: 1, borrowerAccepted: false });
         default:
           throw new Error(`Unknown endpoint ${endpoint}`);
       }
     }
 
     const LOAN_OFFICER_ONLY = ['loan_officer'];
+    const APPROVER_ONLY = ['approver'];
     const ANY_STAFF = ['loan_officer', 'approver', 'loan_operations', 'loan_operations_supervisor'];
     /** `answers` is the record-level answer for an allowed role that is not the loan officer, where the case is outside its view. */
     const APPLICATION_TABLE = [
@@ -448,6 +480,10 @@ describe('role-access: roles are checked on the server for every endpoint', () =
       { endpoint: 'GET /api/applications', allowed: ANY_STAFF, status: 200, outsideView: false },
       { endpoint: 'GET /api/applications/:id', allowed: ANY_STAFF, status: 200, outsideView: true },
       { endpoint: 'GET /api/applications/:id/decision-record/replay', allowed: ANY_STAFF, status: 200, outsideView: true },
+      { endpoint: 'POST /api/applications/:id/recommendation', allowed: LOAN_OFFICER_ONLY, status: 422, outsideView: false },
+      { endpoint: 'POST /api/applications/:id/approval-decision', allowed: APPROVER_ONLY, status: 200, outsideView: true },
+      { endpoint: 'POST /api/applications/:id/offer', allowed: LOAN_OFFICER_ONLY, status: 409, outsideView: false },
+      { endpoint: 'POST /api/applications/:id/offer-acceptance', allowed: LOAN_OFFICER_ONLY, status: 422, outsideView: false },
     ] as const;
 
     const applicationCases = APPLICATION_TABLE.flatMap((row) =>
@@ -478,8 +514,8 @@ describe('role-access: roles are checked on the server for every endpoint', () =
       },
     );
 
-    it('covers five endpoints against the five staff users and the tenant administrator', () => {
-      expect(applicationCases).toHaveLength(30);
+    it('covers nine endpoints against the five staff users and the tenant administrator', () => {
+      expect(applicationCases).toHaveLength(54);
     });
 
     it.each(ANY_STAFF.map((role) => ALL_STAFF.find((user) => user.role === role)!))(

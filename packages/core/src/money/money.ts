@@ -40,3 +40,8 @@ export function roundToCentavo(value: MoneyDecimal): MoneyDecimal {
 export function formatAmount(value: MoneyDecimal): string {
   return roundToCentavo(value).toFixed(2);
 }
+
+/** Like `formatAmount`, but a missing amount stays null (a decline or a return stores no terms). */
+export function formatAmountOrNull(value: MoneyDecimal | null): string | null {
+  return value === null ? null : formatAmount(value);
+}

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpStatus, Param, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Res } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -9,11 +9,19 @@ import {
   ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import {
+  AcceptOfferDto,
   ApplicationReadService,
+  ApproverDecisionDto,
+  ApproverDecisionService,
+  OfferAcceptanceService,
+  OfferService,
+  RecommendationService,
+  RecommendDto,
   SubmitApplicationDto,
   SubmitApplicationService,
 } from '@whitebank-lending-mvp/base';
@@ -23,6 +31,9 @@ import {
   type ApplicationDetail,
   type ApplicationFormOptions,
   type ApplicationSummary,
+  APPROVER_DECISION_KINDS,
+  ApproverDecisionKind,
+  type CaseResponse,
   CONSENT_TYPES,
   Console,
   CurrentPrincipal,
@@ -31,7 +42,11 @@ import {
   IdempotencyKey,
   MAX_MONTHLY_INCOME,
   type Principal,
+  RECOMMEND_DECISIONS,
+  REVIEW_REASON_CODES,
   type ReplayResult,
+  MAX_REVIEW_NOTE_LENGTH,
+  type OfferView,
   Role,
   UuidParamPipe,
 } from '@whitebank-lending-mvp/core';
@@ -57,6 +72,51 @@ const SUBMIT_APPLICATION_BODY: ApiBodyOptions = {
   },
 };
 
+/** OpenAPI description of the recommendation body. The DTO lives in packages/base, which carries no Swagger metadata. */
+const RECOMMEND_BODY: ApiBodyOptions = {
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['version', 'decision'],
+    properties: {
+      version: { type: 'integer', minimum: 1, description: 'The case version the page was rendered from.' },
+      decision: { type: 'string', enum: [...RECOMMEND_DECISIONS] },
+      amount: { type: 'string', pattern: AMOUNT_PATTERN.source, example: '120000.00', description: 'Counter-offer only.' },
+      tenorMonths: { type: 'integer', example: 36, description: 'Counter-offer only.' },
+      reasonCode: { type: 'string', enum: [...REVIEW_REASON_CODES], description: 'Required with a counter-offer or a decline.' },
+      note: { type: 'string', maxLength: MAX_REVIEW_NOTE_LENGTH, description: 'Required with a counter-offer or a decline.' },
+    },
+  },
+};
+
+/** OpenAPI description of the approver decision body. There is no amount or tenor: the approver can't change the terms. */
+const APPROVER_DECISION_BODY: ApiBodyOptions = {
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['version', 'decision'],
+    properties: {
+      version: { type: 'integer', minimum: 1, description: 'The case version the page was rendered from.' },
+      decision: { type: 'string', enum: [...APPROVER_DECISION_KINDS] },
+      reasonCode: { type: 'string', enum: [...REVIEW_REASON_CODES], description: 'Required with a decline; refused with an approval or a return.' },
+      note: { type: 'string', maxLength: MAX_REVIEW_NOTE_LENGTH, description: 'Required with a decline or a return; optional with an approval.' },
+    },
+  },
+};
+
+/** OpenAPI description of the acceptance body. `borrowerAccepted` must be true. */
+const ACCEPT_OFFER_BODY: ApiBodyOptions = {
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['version', 'borrowerAccepted'],
+    properties: {
+      version: { type: 'integer', minimum: 1, description: 'The case version the page was rendered from.' },
+      borrowerAccepted: { type: 'boolean', enum: [true], description: 'The loan officer confirms that the borrower accepted the offer.' },
+    },
+  },
+};
+
 interface HeaderResponse {
   status(code: number): unknown;
   setHeader(name: string, value: string): unknown;
@@ -74,6 +134,10 @@ export class ApplicationsController {
   constructor(
     private readonly submission: SubmitApplicationService,
     private readonly reads: ApplicationReadService,
+    private readonly recommendation: RecommendationService,
+    private readonly approverDecision: ApproverDecisionService,
+    private readonly offers: OfferService,
+    private readonly offerAcceptance: OfferAcceptanceService,
   ) {}
 
   /** The applicants and product limits the new-application form offers. */
@@ -124,6 +188,166 @@ export class ApplicationsController {
       response.setHeader('Location', `/${API_PREFIX}/applications/${applicationId}`);
     }
     return detail;
+  }
+
+  /**
+   * A loan officer's recommendation on a REFERRED case. 200 with the case, also
+   * for a replay of the same key (then with `Idempotent-Replayed: true`).
+   */
+  @Post(':id/recommendation')
+  @HttpCode(HttpStatus.OK)
+  @Access({ console: Console.Backoffice, roles: [Role.LoanOfficer] })
+  @ApiBody(RECOMMEND_BODY)
+  @ApiHeader({
+    name: IDEMPOTENCY_KEY_HEADER,
+    required: true,
+    description: 'A UUID that identifies this recommendation. Sending the same key and body again returns the same result.',
+  })
+  @ApiOkResponse({ description: `The case, now RECOMMENDED. A repeat of the same request answers the same way with header ${IDEMPOTENT_REPLAYED_HEADER}: true.` })
+  @ApiForbiddenResponse({ description: 'ROLE_NOT_ALLOWED: only the loan officer recommends.' })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND: no case with this id in your tenant.' })
+  @ApiConflictResponse({
+    description:
+      'INVALID_STATUS_TRANSITION: the case is not REFERRED. CONCURRENT_UPDATE: the case changed since the version sent. NOT_APPROVABLE: no grade, no sanctions screening or identity not verified (decline instead). IDEMPOTENCY_KEY_REUSED: the key was used for a different request.',
+  })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'VALIDATION_FAILED: unknown or malformed fields, a counter-offer outside the product or above the request, a missing reason code or note, no recommended terms to approve, or a missing or invalid Idempotency-Key.',
+  })
+  async recommend(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidParamPipe) id: string,
+    @Body() body: RecommendDto,
+    @IdempotencyKey() idempotencyKey: string,
+    @Res({ passthrough: true }) response: HeaderResponse,
+  ): Promise<CaseResponse> {
+    const { applicationId, replayed } = await this.recommendation.recommend(principal, id, body, idempotencyKey);
+    if (replayed) {
+      response.setHeader(IDEMPOTENT_REPLAYED_HEADER, 'true');
+    }
+    return { case: await this.reads.getDetail(principal, applicationId) };
+  }
+
+  /**
+   * An approver's decision on a RECOMMENDED case: approve, decline or return. 200
+   * with the case, also for a replay of the same key (then with `Idempotent-Replayed: true`).
+   */
+  @Post(':id/approval-decision')
+  @HttpCode(HttpStatus.OK)
+  @Access({ console: Console.Backoffice, roles: [Role.Approver] })
+  @ApiBody(APPROVER_DECISION_BODY)
+  @ApiHeader({
+    name: IDEMPOTENCY_KEY_HEADER,
+    required: true,
+    description: 'A UUID that identifies this decision. Sending the same key and body again returns the same result.',
+  })
+  @ApiOkResponse({ description: `The case, now APPROVED, DECLINED or REFERRED (returned). A repeat of the same request answers the same way with header ${IDEMPOTENT_REPLAYED_HEADER}: true.` })
+  @ApiForbiddenResponse({
+    description:
+      'ROLE_NOT_ALLOWED: only an approver decides. SELF_APPROVAL_NOT_ALLOWED: you made the current recommendation. AUTHORITY_EXCEEDED: the amount or grade is outside your approval authority (approval only).',
+  })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND: no case with this id in your tenant.' })
+  @ApiConflictResponse({
+    description:
+      'INVALID_STATUS_TRANSITION: the case is not RECOMMENDED. CONCURRENT_UPDATE: the case changed since the version sent. NOT_APPROVABLE: the recommendation is a decline, or the case has no grade, no sanctions screening or an unverified identity (approval only). IDEMPOTENCY_KEY_REUSED: the key was used for a different request.',
+  })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'VALIDATION_FAILED: unknown or malformed fields (including any amount or tenor), a decline without a reason code or note, a return without a note, or a missing or invalid Idempotency-Key.',
+  })
+  async decide(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidParamPipe) id: string,
+    @Body() body: ApproverDecisionDto,
+    @IdempotencyKey() idempotencyKey: string,
+    @Res({ passthrough: true }) response: HeaderResponse,
+  ): Promise<CaseResponse> {
+    const { applicationId, decision, approvalDecisionId, replayed } = await this.approverDecision.decide(principal, id, body, idempotencyKey);
+    if (replayed) {
+      response.setHeader(IDEMPOTENT_REPLAYED_HEADER, 'true');
+    }
+    // Design D7: a return leaves the approver's view (REFERRED), so only its response skips the view filter,
+    // and only while that return is still the case's latest move (a later replay is read through the filter).
+    const detail =
+      decision === ApproverDecisionKind.Return
+        ? await this.reads.getDetailAfterReturn(principal, applicationId, approvalDecisionId)
+        : await this.reads.getDetail(principal, applicationId);
+    return { case: detail };
+  }
+
+  /**
+   * The loan officer prepares the offer for an AUTO_APPROVED or APPROVED case: the simulated core banking
+   * service quotes the terms and the figures are stored as it returned them. 201 with the offer when it is
+   * created; 200 with the stored offer when the case already had one (the core is not asked again).
+   * There is no Idempotency-Key: a case has one offer, and the database allows no second.
+   */
+  @Post(':id/offer')
+  @Access({ console: Console.Backoffice, roles: [Role.LoanOfficer] })
+  @ApiCreatedResponse({ description: 'The offer was prepared from the simulated core banking quote.' })
+  @ApiOkResponse({ description: 'The case already had an offer; it is returned unchanged.' })
+  @ApiForbiddenResponse({ description: 'ROLE_NOT_ALLOWED: only the loan officer prepares an offer.' })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND: no case with this id in your tenant.' })
+  @ApiConflictResponse({
+    description: 'OFFER_NOT_AVAILABLE: the case is not AUTO_APPROVED or APPROVED, or it has no amount to offer.',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'DEPENDENCY_UNAVAILABLE: the simulated core banking service is in outage or timed out. No offer was prepared; try again.',
+  })
+  @ApiUnprocessableEntityResponse({ description: 'VALIDATION_FAILED: the id is not a UUID.' })
+  async prepareOffer(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidParamPipe) id: string,
+    @Res({ passthrough: true }) response: HeaderResponse,
+  ): Promise<OfferView> {
+    const { applicationId, created } = await this.offers.prepare(principal, id);
+    response.status(created ? HttpStatus.CREATED : HttpStatus.OK);
+    const { offer } = await this.reads.getDetail(principal, applicationId);
+    if (!offer) {
+      // The offer was stored or found a moment ago and offers are never deleted, so this is a defect.
+      throw new Error('The prepared offer could not be read back');
+    }
+    return offer;
+  }
+
+  /**
+   * The loan officer records that the borrower accepted the offer and signed it with the simulated
+   * e-signature service. 200 with the case, also for a replay of the same key (then with
+   * `Idempotent-Replayed: true`).
+   */
+  @Post(':id/offer-acceptance')
+  @HttpCode(HttpStatus.OK)
+  @Access({ console: Console.Backoffice, roles: [Role.LoanOfficer] })
+  @ApiBody(ACCEPT_OFFER_BODY)
+  @ApiHeader({
+    name: IDEMPOTENCY_KEY_HEADER,
+    required: true,
+    description: 'A UUID that identifies this acceptance. Sending the same key and body again returns the same result.',
+  })
+  @ApiOkResponse({ description: `The case, now OFFER_ACCEPTED. A repeat of the same request answers the same way with header ${IDEMPOTENT_REPLAYED_HEADER}: true.` })
+  @ApiForbiddenResponse({ description: 'ROLE_NOT_ALLOWED: only the loan officer records an acceptance.' })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND: no case with this id in your tenant.' })
+  @ApiConflictResponse({
+    description:
+      'INVALID_STATUS_TRANSITION: the case is not AUTO_APPROVED or APPROVED. CONCURRENT_UPDATE: the case changed since the version sent. OFFER_NOT_AVAILABLE: prepare the offer first. IDEMPOTENCY_KEY_REUSED: the key was used for a different request.',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'DEPENDENCY_UNAVAILABLE: the simulated e-signature service is in outage or timed out. Nothing was recorded; try again.',
+  })
+  @ApiUnprocessableEntityResponse({
+    description: 'VALIDATION_FAILED: borrowerAccepted is not true, unknown or malformed fields, or a missing or invalid Idempotency-Key.',
+  })
+  async acceptOffer(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidParamPipe) id: string,
+    @Body() body: AcceptOfferDto,
+    @IdempotencyKey() idempotencyKey: string,
+    @Res({ passthrough: true }) response: HeaderResponse,
+  ): Promise<CaseResponse> {
+    const { applicationId, replayed } = await this.offerAcceptance.accept(principal, id, body, idempotencyKey);
+    if (replayed) {
+      response.setHeader(IDEMPOTENT_REPLAYED_HEADER, 'true');
+    }
+    return { case: await this.reads.getDetail(principal, applicationId) };
   }
 
   /** The cases this role may see, newest first. */

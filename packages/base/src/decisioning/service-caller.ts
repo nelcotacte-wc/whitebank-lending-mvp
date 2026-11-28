@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  abortReason,
   CREDIT_BUREAU_PORT,
   type CreditBureauPort,
   type CreditBureauRequest,
@@ -11,10 +10,10 @@ import {
   SIMULATED_CREDIT_BUREAU_PROVIDER,
   SIMULATED_KYC_AML_PROVIDER,
   type ServiceUnavailableCause,
-  ServiceUnavailableError,
 } from '@whitebank-lending-mvp/contracts';
 import { CLOCK, type Clock } from '@whitebank-lending-mvp/core';
 import type { BureauOutcome, KycAmlOutcome, ServiceOutcome, Unavailable } from './engine/types';
+import { callWithDeadline } from './port-deadline';
 
 /** Injection token for the per-call deadline in milliseconds (SIM_SERVICE_TIMEOUT_MS). */
 export const SERVICE_TIMEOUT_MS = Symbol('ServiceTimeoutMs');
@@ -58,33 +57,11 @@ export class ServiceCaller {
   }
 
   private async call<T>(provider: string, invoke: (options: PortCallOptions) => Promise<T>): Promise<ServiceOutcome<T>> {
-    const signal = AbortSignal.timeout(this.timeoutMs);
-    try {
-      const result = await Promise.race([invoke({ signal }), rejectOnAbort(signal)]);
-      return { status: 'available', result };
-    } catch (error) {
-      if (error instanceof ServiceUnavailableError) {
-        return this.unavailable(provider, error.cause);
-      }
-      if (signal.aborted) {
-        return this.unavailable(provider, 'timeout');
-      }
-      throw error;
-    }
+    const outcome = await callWithDeadline(this.timeoutMs, invoke);
+    return outcome.status === 'available' ? outcome : this.unavailable(provider, outcome.cause);
   }
 
   private unavailable(provider: string, cause: ServiceUnavailableCause): Unavailable {
     return { status: 'unavailable', cause, simulated: true, provider, at: this.clock.now().toISOString() };
   }
-}
-
-/** Rejects when the signal aborts; never resolves. The listener lives only as long as the signal. */
-function rejectOnAbort(signal: AbortSignal): Promise<never> {
-  return new Promise<never>((_resolve, reject) => {
-    if (signal.aborted) {
-      reject(abortReason(signal));
-      return;
-    }
-    signal.addEventListener('abort', () => reject(abortReason(signal)), { once: true });
-  });
 }

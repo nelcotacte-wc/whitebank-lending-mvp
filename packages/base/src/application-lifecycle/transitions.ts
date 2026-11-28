@@ -2,6 +2,9 @@ import { ApplicationStatus, Role } from '@whitebank-lending-mvp/core';
 import type { EntityManager } from 'typeorm';
 import type { JsonObject } from '../database/json-object';
 import type { Application } from '../applications/application.entity';
+import { offerAcceptanceGuard } from '../offers/offer-acceptance-guard';
+import { approvalGuard, declineGuard, returnGuard } from '../referral-review/approver-decision-guard';
+import { recommendationGuard } from '../referral-review/recommendation-guard';
 
 /** A signed-in staff member making a move. Both values come from the verified session, never from the client. */
 export interface StaffActor {
@@ -56,6 +59,28 @@ export const APPLICATION_TRANSITIONS: readonly ApplicationTransition[] = [
   { from: ApplicationStatus.Submitted, to: ApplicationStatus.AutoApproved, actor: 'system' },
   { from: ApplicationStatus.Submitted, to: ApplicationStatus.AutoDeclined, actor: 'system' },
   { from: ApplicationStatus.Submitted, to: ApplicationStatus.Referred, actor: 'system' },
+  // AIM-4, AIM-5 and AIM-6 (change aim-4-5-6-recommend-approve-accept, design D1).
+  {
+    from: ApplicationStatus.Referred,
+    to: ApplicationStatus.Recommended,
+    actor: [Role.LoanOfficer],
+    guard: recommendationGuard,
+  },
+  { from: ApplicationStatus.Recommended, to: ApplicationStatus.Approved, actor: [Role.Approver], guard: approvalGuard },
+  { from: ApplicationStatus.Recommended, to: ApplicationStatus.Declined, actor: [Role.Approver], guard: declineGuard },
+  { from: ApplicationStatus.Recommended, to: ApplicationStatus.Referred, actor: [Role.Approver], guard: returnGuard },
+  {
+    from: ApplicationStatus.AutoApproved,
+    to: ApplicationStatus.OfferAccepted,
+    actor: [Role.LoanOfficer],
+    guard: offerAcceptanceGuard,
+  },
+  {
+    from: ApplicationStatus.Approved,
+    to: ApplicationStatus.OfferAccepted,
+    actor: [Role.LoanOfficer],
+    guard: offerAcceptanceGuard,
+  },
 ];
 
 export function findTransition(

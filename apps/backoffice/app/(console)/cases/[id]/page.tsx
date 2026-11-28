@@ -46,5 +46,8 @@ export default async function CasePage({ params, searchParams }: CasePageProps) 
     }
   }
 
-  return <CaseDetailView application={application} replay={replay} />;
+  // One key per rendered page: a double submit or a retry after a network error of a recommendation,
+  // a decision or an acceptance sends the same key. A success re-renders the page with a new one.
+  const idempotencyKey = crypto.randomUUID();
+  return <CaseDetailView application={application} replay={replay} idempotencyKey={idempotencyKey} />;
 }

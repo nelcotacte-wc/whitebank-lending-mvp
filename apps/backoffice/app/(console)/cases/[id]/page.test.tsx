@@ -138,6 +138,13 @@ const JOEL: ApplicationDetail = {
     },
   ],
   createdAt: '2026-11-28T02:00:00+00:00',
+  recommendations: [],
+  approverDecisions: [],
+  viewerAuthority: null,
+  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: false },
+  pricing: null,
+  offer: null,
+  acceptance: null,
 };
 
 /** Ramon Cruz: a sanctions match, auto-declined without a score. */

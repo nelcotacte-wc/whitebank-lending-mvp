@@ -15,14 +15,25 @@ export {
   INITIAL_APPLICATION_FORM_STATE,
   isApplicationFormField,
 } from './components/application-form-schema';
+export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog';
+export { Fact, FactList, type FactListProps, type FactProps } from './components/fact-list';
+export { formatCalendarDate } from './components/format-date';
 export { formatInstant } from './components/format-instant';
 export { HistoryTimeline, type HistoryTimelineProps } from './components/history-timeline';
-export { Money, type MoneyProps } from './components/money';
+export { Money, type MoneyProps, pesos } from './components/money';
+export {
+  OfferFigures,
+  type OfferFiguresData,
+  type OfferFiguresProps,
+  offerInstalmentsText,
+  quoteDateText,
+} from './components/offer-figures';
 export { OutcomeBanner, type OutcomeBannerProps } from './components/outcome-banner';
 export { ReasonList, type ReasonListProps } from './components/reason-list';
 export { RuleResultList, type RuleResultListProps } from './components/rule-result-list';
 export { ScoreBreakdown, type ScoreBreakdownProps } from './components/score-breakdown';
 export { SimulatedBadge, type SimulatedBadgeProps } from './components/simulated-badge';
+export { SimulatedNote, type SimulatedNoteProps } from './components/simulated-note';
 export { StatusPill, type StatusPillProps } from './components/status-pill';
 export { ErrorView, type ErrorViewProps } from './components/error-view';
 export { LandingView, type LandingViewProps } from './components/landing-view';
@@ -36,6 +47,8 @@ export { Button } from './primitives/button';
 export { Card, CardContent, CardDescription, CardHeader, CardTitle } from './primitives/card';
 export { Input } from './primitives/input';
 export { Label } from './primitives/label';
+export { Select } from './primitives/select';
+export { Textarea } from './primitives/textarea';
 export {
   isSessionEndReason,
   SESSION_END_MESSAGES,

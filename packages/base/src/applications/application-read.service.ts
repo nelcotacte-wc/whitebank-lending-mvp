@@ -4,11 +4,16 @@ import {
   type ApplicationDetail,
   type ApplicationFormOptions,
   type ApplicationSummary,
+  ApplicationStatus,
+  ApproverDecisionKind,
+  type CasePricingView,
   formatAmount,
   NotFoundError,
   type Principal,
   type ReplayResult,
+  Role,
   RoleNotAllowedError,
+  type ViewerAuthorityView,
 } from '@whitebank-lending-mvp/core';
 import { In, Repository } from 'typeorm';
 import { Applicant } from '../applicants/applicant.entity';
@@ -16,16 +21,34 @@ import { CaseEventsRepository } from '../application-lifecycle/case-events.repos
 import { DecisionRecord } from '../decisioning/decision-record.entity';
 import { DecisionRecordsRepository } from '../decisioning/decision-records.repository';
 import { replay } from '../decisioning/engine/replay';
+import { hasTermsToOffer } from '../offers/offer-basis';
+import { OfferAcceptancesRepository } from '../offers/offer-acceptances.repository';
+import { OffersRepository } from '../offers/offers.repository';
+import { LoanProductGradeRate } from '../products/loan-product-grade-rate.entity';
+import type { LoanProduct } from '../products/loan-product.entity';
 import { ProductsRepository } from '../products/products.repository';
+import type { Recommendation } from '../referral-review/recommendation.entity';
+import { ApprovalDecisionsRepository } from '../referral-review/approval-decisions.repository';
+import { RecommendationsRepository } from '../referral-review/recommendations.repository';
+import { toViewerAuthority } from '../referral-review/viewer-authority';
+import { recommendedTermsOf } from '../referral-review/approvability';
 import { RuleSet } from '../rule-sets/rule-set.entity';
 import { ScorecardsRepository } from '../scorecards/scorecards.repository';
+import { ApprovalAuthoritiesRepository } from '../staff/approval-authorities.repository';
 import { StaffUsersRepository } from '../staff/staff-users.repository';
 import {
   productLabel,
+  toApproverDecisionView,
   toCaseEventView,
   toConsentView,
   toDecisionView,
+  toAcceptanceView,
+  toCaseActions,
   toDetail,
+  toOfferView,
+  offerDifference,
+  toPricingView,
+  toRecommendationView,
   toStoredDecision,
   toSummary,
   versionsOf,
@@ -53,6 +76,12 @@ export class ApplicationReadService {
     private readonly products: ProductsRepository,
     @InjectRepository(Applicant) private readonly applicants: Repository<Applicant>,
     @InjectRepository(RuleSet) private readonly ruleSets: Repository<RuleSet>,
+    private readonly recommendations: RecommendationsRepository,
+    private readonly approvals: ApprovalDecisionsRepository,
+    private readonly authorities: ApprovalAuthoritiesRepository,
+    @InjectRepository(LoanProductGradeRate) private readonly gradeRates: Repository<LoanProductGradeRate>,
+    private readonly offers: OffersRepository,
+    private readonly acceptances: OfferAcceptancesRepository,
   ) {}
 
   /** The seeded applicants and the newest personal loan version's limits, for the application form. */
@@ -108,13 +137,66 @@ export class ApplicationReadService {
    * @throws RoleNotAllowedError (403 ROLE_NOT_ALLOWED) when the status is outside the caller's view.
    */
   async getDetail(principal: Principal, id: string): Promise<ApplicationDetail> {
-    const application = await this.loadVisible(principal, id);
-    const [decision, applicant, product, events, consents] = await Promise.all([
+    return this.detailOf(principal, await this.loadVisible(principal, id));
+  }
+
+  /**
+   * The case a return has just moved to REFERRED, for the 200 response of
+   * POST .../approval-decision with decision "return" (design D7). REFERRED is
+   * outside the approver's case view (A-28), so a return's response skips the
+   * view check, but only while that return is still the case's latest move:
+   * the case is REFERRED, the application's newest approver decision is
+   * `approvalDecisionId`, it is a return by this principal, and no
+   * recommendation newer than it exists. Otherwise (for example a replay of the
+   * key after the case moved on) this is the normal filtered read, so a saved
+   * key never becomes a lasting read past the approver's view. Tenant scope
+   * always applies. Use it for nothing else; every GET and every approve or
+   * decline response goes through getDetail.
+   *
+   * @throws NotFoundError (404 NOT_FOUND) when the id is unknown or belongs to another tenant.
+   * @throws RoleNotAllowedError (403 ROLE_NOT_ALLOWED) when the return is no longer the latest move and the status is outside the caller's view.
+   */
+  async getDetailAfterReturn(principal: Principal, id: string, approvalDecisionId: string): Promise<ApplicationDetail> {
+    const application = await this.applications.findByIdInTenant(id, principal.tenantId);
+    if (!application) {
+      throw new NotFoundError();
+    }
+    if (!(await this.isLatestReturnBy(principal, application, approvalDecisionId))) {
+      return this.getDetail(principal, id);
+    }
+    return this.detailOf(principal, application);
+  }
+
+  private async isLatestReturnBy(principal: Principal, application: Application, approvalDecisionId: string): Promise<boolean> {
+    if (application.status !== ApplicationStatus.Referred) {
+      return false;
+    }
+    const [newestDecision, newestRecommendation] = await Promise.all([
+      this.approvals.findNewestForApplication(application.id),
+      this.recommendations.findNewestForApplication(application.id),
+    ]);
+    return (
+      newestDecision !== null &&
+      newestDecision.id === approvalDecisionId &&
+      newestDecision.decision === ApproverDecisionKind.Return &&
+      newestDecision.approverId === principal.userId &&
+      // A decision always names the newest recommendation at the time it is stored, so a different newest one is a newer recommendation.
+      newestRecommendation !== null &&
+      newestRecommendation.id === newestDecision.recommendationId
+    );
+  }
+
+  private async detailOf(principal: Principal, application: Application): Promise<ApplicationDetail> {
+    const [decision, applicant, product, events, consents, recommendations, approverDecisions, offer, acceptance] = await Promise.all([
       this.requireDecision(application),
       this.applicants.findOneByOrFail({ id: application.applicantId, tenantId: application.tenantId }),
       this.products.getById(application.loanProductId),
       this.events.listForApplication(application.id),
       this.consents.listForApplication(application.id),
+      this.recommendations.listNewestFirst(application.id),
+      this.approvals.listForApplication(application.id),
+      this.offers.findByApplicationId(application.id),
+      this.acceptances.findByApplicationId(application.id),
     ]);
     const [ruleSet, scorecard] = await Promise.all([
       this.ruleSets.findOneByOrFail({ id: decision.ruleSetId }),
@@ -123,7 +205,13 @@ export class ApplicationReadService {
     const staffNames = await this.staff.displayNamesByIds(application.tenantId, [
       ...events.flatMap((event) => (event.actorUserId ? [event.actorUserId] : [])),
       ...consents.map((consent) => consent.recordedBy),
+      ...recommendations.map((recommendation) => recommendation.recommenderId),
+      ...approverDecisions.map((approverDecision) => approverDecision.approverId),
+      ...(offer ? [offer.preparedBy] : []),
+      ...(acceptance ? [acceptance.recordedBy] : []),
     ]);
+    const viewerAuthority = await this.viewerAuthority(principal, decision, recommendations[0] ?? null);
+    const recommendedTerms = recommendedTermsOf(decision);
     return toDetail({
       application,
       applicant,
@@ -131,7 +219,46 @@ export class ApplicationReadService {
       consents: consents.map((consent) => toConsentView(consent, staffNames)),
       events: events.map((event) => toCaseEventView(event, staffNames)),
       productLabel: productLabel(product),
+      recommendations: recommendations.map((recommendation) => toRecommendationView(recommendation, staffNames)),
+      approverDecisions: [...approverDecisions].reverse().map((approverDecision) => toApproverDecisionView(approverDecision, staffNames)),
+      viewerAuthority,
+      actions: toCaseActions(principal.role, application.status, {
+        offerPrepared: offer !== null,
+        hasTermsToOffer: hasTermsToOffer(application.status, decision),
+      }),
+      pricing: await this.pricing(product, decision),
+      offer: offer ? toOfferView(offer, offerDifference(offer, application, recommendedTerms), staffNames) : null,
+      acceptance: acceptance ? toAcceptanceView(acceptance, applicant.fullName, staffNames) : null,
     });
+  }
+
+  /**
+   * The rates the pinned product version stores for the decided grade, read as
+   * stored. Null when the decision has no grade.
+   */
+  private async pricing(product: LoanProduct, decision: DecisionRecord): Promise<CasePricingView | null> {
+    if (decision.grade === null) {
+      return null;
+    }
+    const gradeRate = await this.gradeRates.findOneByOrFail({ loanProductId: product.id, grade: decision.grade });
+    return toPricingView(product, gradeRate);
+  }
+
+  /**
+   * An approver's own authority and whether it covers the case's current
+   * recommendation, computed by the function the API applies on POST. Null for
+   * every other role: the authority is the approver's own, not the case's.
+   */
+  private async viewerAuthority(
+    principal: Principal,
+    decision: DecisionRecord,
+    recommendation: Recommendation | null,
+  ): Promise<ViewerAuthorityView | null> {
+    if (principal.role !== Role.Approver) {
+      return null;
+    }
+    const authority = await this.authorities.findForStaffUser(principal.tenantId, principal.userId);
+    return toViewerAuthority(authority, recommendation, decision);
   }
 
   /**

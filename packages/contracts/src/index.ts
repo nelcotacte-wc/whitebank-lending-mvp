@@ -5,6 +5,7 @@ export * from './abort-reason';
 export * from './core-banking.port';
 export * from './credit-bureau.port';
 export * from './disbursement.port';
+export * from './e-signature.port';
 export * from './kyc-aml.port';
 export * from './service-rejected.error';
 export * from './service-unavailable.error';

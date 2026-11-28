@@ -104,6 +104,6 @@ flowchart LR
 | Model | Cold-start scorecard plus rules (AIS-004) | Scorecard v1, our own points (A-25); no trained model (mechanics) |
 | Outputs | Score, grade, reasons, recommended terms (AIS-001) | No probability of default |
 | Reason codes | Staff wording, plus borrower-safe wording for declines (DEC-007) | Staff wording only; borrower wording Deferred (no borrower channel) |
-| Recommended terms | Lower of the request and the income-supported amount (A-27) | In scope; what an auto-approved offer carries when they differ is G-12 |
+| Recommended terms | Lower of the request and the income-supported amount (A-27) | In scope; an auto-approved offer carries the recommended terms and the case shows any difference from the request (ADR-004 R4; G-12, closed) |
 | Reproducibility | Stored inputs, service results, rule set, scorecard and engine versions; replay | In scope (NFR-011) |
 | Kill switch, shadow mode, model registry, test harness | PRD 7.5, AIS-007/008, DEC-004 | Deferred (mechanics: no production ML model, not the whole platform) |

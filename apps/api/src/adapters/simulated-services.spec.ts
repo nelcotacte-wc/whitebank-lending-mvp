@@ -1,7 +1,16 @@
-import { CREDIT_BUREAU_PORT, KYC_AML_PORT, type CreditBureauPort, type KycAmlPort, ServiceUnavailableError } from '@whitebank-lending-mvp/contracts';
+import {
+  CREDIT_BUREAU_PORT,
+  E_SIGNATURE_PORT,
+  KYC_AML_PORT,
+  type CreditBureauPort,
+  type ESignaturePort,
+  type KycAmlPort,
+  ServiceUnavailableError,
+} from '@whitebank-lending-mvp/contracts';
 import { Test } from '@nestjs/testing';
 import { type Clock, ClockModule } from '@whitebank-lending-mvp/core';
 import { SimulatedCreditBureauAdapter } from './credit-bureau/simulated-credit-bureau.adapter';
+import { SimulatedESignatureAdapter } from './e-signature/simulated-e-signature.adapter';
 import { SimulatedKycAmlAdapter } from './kyc-aml/simulated-kyc-aml.adapter';
 import { SimulatedServiceFaults } from './simulated-service-faults';
 import { SimulatedServicesModule } from './simulated-services.module';
@@ -154,6 +163,68 @@ describe('fault modes (simulated-services spec, design D6)', () => {
     faults.setMode('credit_bureau', 'normal');
     await expect(bureau.getReport({ ...ids, customerRef: 'SYN-0001' }, {})).resolves.toBeDefined();
     await expect(kyc.screen({ ...ids, customerRef: 'SYN-0001' }, {})).resolves.toBeDefined();
+    await moduleRef.close();
+  });
+});
+
+describe('simulated e-signature (simulated-e-signature spec)', () => {
+  const request = {
+    tenantId: 'tenant-1',
+    idempotencyKey: 'key-1',
+    signerReference: 'SYN-0001',
+    documentReference: 'offer-1',
+    documentFingerprint: 'a'.repeat(64),
+  };
+
+  it('signs with a SIM-ES reference, the provider name, the clock time and the simulated label', async () => {
+    const signature = await new SimulatedESignatureAdapter(new SimulatedServiceFaults(), clock).sign(request);
+
+    expect(signature).toEqual({
+      simulated: true,
+      provider: 'Simulated e-signature',
+      signatureReference: expect.stringMatching(/^SIM-ES-[0-9A-F]{12}$/),
+      signedAt: NOW.toISOString(),
+    });
+  });
+
+  it('gives the same reference for the same key and a different one for another key', async () => {
+    const esign = new SimulatedESignatureAdapter(new SimulatedServiceFaults(), clock);
+
+    const first = await esign.sign(request);
+    const again = await esign.sign({ ...request, documentReference: 'offer-2' });
+    const other = await esign.sign({ ...request, idempotencyKey: 'key-2' });
+
+    expect(again.signatureReference).toBe(first.signatureReference);
+    expect(other.signatureReference).not.toBe(first.signatureReference);
+  });
+
+  it('In outage: fails at once as unavailable, and the bureau is unaffected', async () => {
+    const faults = new SimulatedServiceFaults({ e_signature: 'outage' });
+
+    await expect(new SimulatedESignatureAdapter(faults, clock).sign(request)).rejects.toMatchObject({
+      name: 'ServiceUnavailableError',
+      service: 'e_signature',
+      cause: 'outage',
+    });
+    await expect(new SimulatedCreditBureauAdapter(faults, clock).getReport({ ...ids, customerRef: 'SYN-0001' }, {})).resolves.toBeDefined();
+  });
+
+  it('In timeout: rejects when the caller aborts', async () => {
+    const faults = new SimulatedServiceFaults({ e_signature: 'timeout' });
+
+    await expect(new SimulatedESignatureAdapter(faults, clock).sign(request, { signal: AbortSignal.abort() })).rejects.toBeDefined();
+  });
+
+  it('the module provides the e-signature port, seeded from config', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [ClockModule, SimulatedServicesModule.forRoot({ e_signature: 'outage' })],
+    }).compile();
+    const port = moduleRef.get<ESignaturePort>(E_SIGNATURE_PORT);
+
+    await expect(port.sign(request)).rejects.toBeInstanceOf(ServiceUnavailableError);
+
+    moduleRef.get(SimulatedServiceFaults).setMode('e_signature', 'normal');
+    await expect(port.sign(request)).resolves.toBeDefined();
     await moduleRef.close();
   });
 });

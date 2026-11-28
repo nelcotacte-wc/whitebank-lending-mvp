@@ -9,6 +9,8 @@ import {
   ConsolesModule,
   ENTITIES,
   HealthModule,
+  OfferFlowModule,
+  ReferralReviewModule,
   StaffAuthModule,
   StaffModule,
   SubmitApplicationModule,
@@ -34,7 +36,9 @@ export class AppModule {
       kyc_aml: config.simulatedServices.kycAmlMode,
       core_banking: config.simulatedCore.coreBankingMode,
       disbursement: config.simulatedCore.disbursementMode,
+      e_signature: config.simulatedServices.eSignatureMode,
     });
+    const corePorts = SimulatedCoreModule.register({ servicePorts });
     return {
       module: AppModule,
       imports: [
@@ -55,7 +59,9 @@ export class AppModule {
         servicePorts,
         SubmitApplicationModule.register({ serviceTimeoutMs: config.simulatedServices.timeoutMs, servicePorts }),
         ApplicationReadModule,
-        SimulatedCoreModule.register({ servicePorts }),
+        corePorts,
+        OfferFlowModule.register({ serviceTimeoutMs: config.simulatedServices.timeoutMs, corePorts, servicePorts }),
+        ReferralReviewModule,
       ],
       controllers: [HealthController, SignInController, BackofficeHomeController, AdminHomeController, ApplicationsController],
       providers: [

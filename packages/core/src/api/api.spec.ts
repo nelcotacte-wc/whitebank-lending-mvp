@@ -28,8 +28,19 @@ describe('problem codes', () => {
     ['IDEMPOTENCY_KEY_REUSED', '/problems/idempotency-key-reused'],
     ['INVALID_STATUS_TRANSITION', '/problems/invalid-status-transition'],
     ['CONCURRENT_UPDATE', '/problems/concurrent-update'],
+    ['NOT_APPROVABLE', '/problems/not-approvable'],
+    ['OFFER_NOT_AVAILABLE', '/problems/offer-not-available'],
   ] as const)('%s is a 409 with its own type', (code, type) => {
     expect(PROBLEMS[code].status).toBe(409);
+    expect(problemType(code)).toBe(type);
+  });
+
+  it.each([
+    ['AUTHORITY_EXCEEDED', '/problems/authority-exceeded', 'Above your approval authority'],
+    ['SELF_APPROVAL_NOT_ALLOWED', '/problems/self-approval-not-allowed', "You can't decide your own recommendation"],
+  ] as const)('%s is a 403 with its own type and title', (code, type, title) => {
+    expect(PROBLEMS[code].status).toBe(403);
+    expect(PROBLEMS[code].title).toBe(title);
     expect(problemType(code)).toBe(type);
   });
 });

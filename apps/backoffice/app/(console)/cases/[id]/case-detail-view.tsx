@@ -10,10 +10,8 @@ import {
   type ServiceResultView,
 } from '@whitebank-lending-mvp/core/api';
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
+  Fact,
+  FactList,
   formatInstant,
   HistoryTimeline,
   Money,
@@ -29,39 +27,19 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { NO_VALUE } from '../../no-value';
 import { LINK_CLASS } from '../../problem-view';
+import { ApproverPanel } from './approver-panel';
+import { OfferPanel } from './offer-panel';
+import { showsOfferPanel } from './offer-text';
+import { PanelCard } from './panel-card';
+import { RecommendationPanel } from './recommendation-panel';
+import { hasReviewHistory, ReviewHistory } from './review-summaries';
 
 export interface CaseDetailViewProps {
   readonly application: ApplicationDetail;
   /** The replay section's content, present only when `?replay=1` was requested. */
   readonly replay?: ReactNode;
-}
-
-function Facts({ children }: { readonly children: ReactNode }) {
-  return <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">{children}</dl>;
-}
-
-function Fact({ label, children }: { readonly label: string; readonly children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 break-words font-medium">{children}</dd>
-    </div>
-  );
-}
-
-function Section({ id, title, children }: { readonly id: string; readonly title: string; readonly children: ReactNode }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle id={id}>{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <section aria-labelledby={id} className="flex flex-col gap-4">
-          {children}
-        </section>
-      </CardContent>
-    </Card>
-  );
+  /** The key a recommendation, decision or acceptance sent from this render carries. */
+  readonly idempotencyKey: string;
 }
 
 /** "fileDepth" is shown as "File depth". */
@@ -102,14 +80,13 @@ function ServiceResult({ result }: { readonly result: ServiceResultView }) {
         {result.reference ? ` · Reference ${result.reference}` : ''}
       </p>
       {details.length > 0 ? (
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+        <FactList className="text-sm">
           {details.map(([key, value]) => (
-            <div key={key} className="flex min-w-0 flex-wrap gap-x-2">
-              <dt className="text-muted-foreground">{humanize(key)}</dt>
-              <dd className="min-w-0 break-words">{detailValue(value)}</dd>
-            </div>
+            <Fact key={key} label={humanize(key)}>
+              {detailValue(value)}
+            </Fact>
           ))}
-        </dl>
+        </FactList>
       ) : null}
       <time dateTime={result.at} className="text-sm text-muted-foreground">
         {formatInstant(result.at)}
@@ -134,7 +111,7 @@ function RecommendedTerms({ terms }: { readonly terms: ApplicationDetail['decisi
 }
 
 /** The whole case: header facts, outcome, request, consents, decision, decision record and history. */
-export function CaseDetailView({ application, replay }: CaseDetailViewProps) {
+export function CaseDetailView({ application, replay, idempotencyKey }: CaseDetailViewProps) {
   const { decision } = application;
   const { inputs, derived, versions } = decision;
   return (
@@ -148,31 +125,49 @@ export function CaseDetailView({ application, replay }: CaseDetailViewProps) {
           <StatusPill status={application.status} />
         </div>
         <PrototypeLabel />
-        <Facts>
+        <FactList>
           <Fact label="Applicant">{application.applicant.displayName}</Fact>
           <Fact label="Customer reference">{application.applicant.customerReference}</Fact>
           <Fact label="Age">{application.applicant.ageYears}</Fact>
           <Fact label="Product">{application.productLabel}</Fact>
-        </Facts>
+        </FactList>
       </header>
 
       <OutcomeBanner outcome={decision.outcome} score={decision.score} grade={decision.grade} />
 
-      <Section id="request-heading" title="Request and income">
+      {application.actions.recommend ? (
+        <RecommendationPanel application={application} idempotencyKey={idempotencyKey} />
+      ) : null}
+      {application.actions.decide ? (
+        <ApproverPanel
+          application={application}
+          idempotencyKey={idempotencyKey}
+          monthlyRatePercent={application.pricing?.monthlyAddOnRatePercent ?? null}
+        />
+      ) : null}
+      {showsOfferPanel(application) ? <OfferPanel application={application} idempotencyKey={idempotencyKey} /> : null}
+
+      {hasReviewHistory(application) ? (
+        <PanelCard id="review-heading" title={application.actions.decide ? 'Earlier on this case' : 'Review'}>
+          <ReviewHistory application={application} />
+        </PanelCard>
+      ) : null}
+
+      <PanelCard id="request-heading" title="Request and income">
         <p className="text-lg font-semibold">
           <Money amount={application.amount} /> over {application.tenorMonths} months
         </p>
-        <Facts>
+        <FactList>
           <Fact label="Declared monthly income">
             <Money amount={application.declaredMonthlyIncome} />
           </Fact>
           <Fact label="Verified monthly income">
             <Money amount={application.verifiedMonthlyIncome} />
           </Fact>
-        </Facts>
-      </Section>
+        </FactList>
+      </PanelCard>
 
-      <Section id="consents-heading" title="Consents">
+      <PanelCard id="consents-heading" title="Consents">
         <ul role="list" className="flex flex-col gap-2">
           {application.consents.map((consent) => (
             <li key={consent.type} className="flex flex-col gap-1 rounded-md border border-border p-3">
@@ -187,13 +182,13 @@ export function CaseDetailView({ application, replay }: CaseDetailViewProps) {
             </li>
           ))}
         </ul>
-      </Section>
+      </PanelCard>
 
-      <Section id="decision-heading" title="Decision summary">
-        <Facts>
+      <PanelCard id="decision-heading" title="Decision summary">
+        <FactList>
           <Fact label="Score">{decision.score === null ? NOT_SCORED_LABEL : decision.score}</Fact>
           <Fact label="Grade">{decision.grade ?? NO_VALUE}</Fact>
-        </Facts>
+        </FactList>
         <div className="flex flex-col gap-2">
           <h3 className="font-semibold">Reasons</h3>
           <ReasonList reasons={decision.reasons} />
@@ -212,12 +207,12 @@ export function CaseDetailView({ application, replay }: CaseDetailViewProps) {
         </div>
         <div className="flex flex-col gap-2">
           <h3 className="font-semibold">Versions used</h3>
-          <Facts>
+          <FactList>
             <Fact label="Product">{versions.product}</Fact>
             <Fact label="Rule set">{versions.ruleSet}</Fact>
             <Fact label="Scorecard">{versions.scorecard}</Fact>
             <Fact label="Engine">{versions.engine}</Fact>
-          </Facts>
+          </FactList>
         </div>
         <div className="flex flex-col gap-2">
           <h3 className="font-semibold">Service results</h3>
@@ -231,13 +226,13 @@ export function CaseDetailView({ application, replay }: CaseDetailViewProps) {
             </ul>
           )}
         </div>
-      </Section>
+      </PanelCard>
 
-      <Section id="record-heading" title="Decision record">
+      <PanelCard id="record-heading" title="Decision record">
         <p className="text-sm text-muted-foreground">
           The record is stored once and never changed. It holds the inputs below and the service results above.
         </p>
-        <Facts>
+        <FactList>
           <Fact label="Amount">
             <Money amount={inputs.amount} /> over {inputs.tenorMonths} months
           </Fact>
@@ -258,16 +253,16 @@ export function CaseDetailView({ application, replay }: CaseDetailViewProps) {
           <Fact label="Recorded">
             <time dateTime={decision.recordedAt}>{formatInstant(decision.recordedAt)}</time>
           </Fact>
-        </Facts>
+        </FactList>
         <Link href="?replay=1" className={LINK_CLASS}>
           Run replay check
         </Link>
         {replay}
-      </Section>
+      </PanelCard>
 
-      <Section id="history-heading" title="History">
+      <PanelCard id="history-heading" title="History">
         <HistoryTimeline events={application.history} />
-      </Section>
+      </PanelCard>
     </main>
   );
 }

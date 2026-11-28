@@ -1,25 +1,45 @@
 import type { CreditBureauReport, KycAmlResult } from '@whitebank-lending-mvp/contracts';
 import {
+  type AcceptanceView,
   type ApplicationApplicantView,
   type ApplicationDetail,
   type ApplicationSummary,
+  ApplicationStatus,
+  type ApproverDecisionView,
   type CaseEventActorView,
   type CaseEventChangesView,
+  type CaseActions,
   type CaseEventView,
+  type CasePricingView,
   type ConsentView,
   type DecisionView,
   formatAmount,
+  formatAmountOrNull,
+  type OfferDifferenceView,
+  type OfferView,
   type ReasonInstance,
+  type RecommendationView,
   renderReason,
+  REVIEW_MESSAGES,
+  REVIEW_REASON_TEXT,
+  Role,
   ROLE_LABELS,
   type ServiceResultView,
+  toDecimal,
   type VersionsView,
+  type ViewerAuthorityView,
 } from '@whitebank-lending-mvp/core';
 import type { Applicant } from '../applicants/applicant.entity';
 import type { CaseEvent } from '../application-lifecycle/case-event.entity';
 import type { DecisionRecord } from '../decisioning/decision-record.entity';
 import type { DecisionEvaluation, DecisionInput, StoredDecision, Unavailable } from '../decisioning/engine/types';
+import type { OfferAcceptance } from '../offers/offer-acceptance.entity';
+import type { Offer } from '../offers/offer.entity';
+import type { ApprovalDecision } from '../referral-review/approval-decision.entity';
+import { sortedGrades } from '../referral-review/authority';
+import type { LoanProductGradeRate } from '../products/loan-product-grade-rate.entity';
 import type { LoanProduct } from '../products/loan-product.entity';
+import type { Recommendation } from '../referral-review/recommendation.entity';
 import type { RuleSet } from '../rule-sets/rule-set.entity';
 import type { Scorecard } from '../scorecards/scorecard.entity';
 import type { ApplicationConsent } from './application-consent.entity';
@@ -236,6 +256,199 @@ export function toConsentView(consent: ApplicationConsent, staffNames: ReadonlyM
   };
 }
 
+/**
+ * One recommendation as the case page shows it. Only a loan officer can make
+ * one (the REFERRED to RECOMMENDED row names that role alone), so the role
+ * label is the loan officer's.
+ */
+export function toRecommendationView(
+  recommendation: Recommendation,
+  staffNames: ReadonlyMap<string, string>,
+): RecommendationView {
+  return {
+    id: recommendation.id,
+    sequence: recommendation.sequence,
+    decision: recommendation.decision,
+    amount: formatAmountOrNull(recommendation.amount),
+    tenorMonths: recommendation.tenorMonths,
+    matchesAutomated: recommendation.matchesAutomated,
+    reasonCode: recommendation.reasonCode,
+    reasonText: recommendation.reasonCode === null ? null : REVIEW_REASON_TEXT[recommendation.reasonCode],
+    note: recommendation.note,
+    recommender: {
+      displayName: staffNames.get(recommendation.recommenderId) ?? UNKNOWN_STAFF_NAME,
+      roleLabel: ROLE_LABELS[Role.LoanOfficer],
+    },
+    createdAt: recommendation.createdAt.toISOString(),
+  };
+}
+
+/**
+ * One approver decision as the case page shows it. Only an approver can make
+ * one (the moves out of RECOMMENDED name that role alone), so the role label is
+ * the approver's. An approval shows the authority it was checked against, as
+ * stored with it, not the approver's current authority (G-23).
+ */
+export function toApproverDecisionView(
+  decision: ApprovalDecision,
+  staffNames: ReadonlyMap<string, string>,
+): ApproverDecisionView {
+  const { authorityMaxAmount, authorityGrades } = decision;
+  return {
+    id: decision.id,
+    recommendationId: decision.recommendationId,
+    decision: decision.decision,
+    amount: formatAmountOrNull(decision.amount),
+    tenorMonths: decision.tenorMonths,
+    grade: decision.grade,
+    authority:
+      authorityMaxAmount !== null && authorityGrades !== null
+        ? { maxAmount: formatAmount(authorityMaxAmount), grades: sortedGrades(authorityGrades) }
+        : null,
+    reasonCode: decision.reasonCode,
+    reasonText: decision.reasonCode === null ? null : REVIEW_REASON_TEXT[decision.reasonCode],
+    note: decision.note,
+    approver: {
+      displayName: staffNames.get(decision.approverId) ?? UNKNOWN_STAFF_NAME,
+      roleLabel: ROLE_LABELS[Role.Approver],
+    },
+    createdAt: decision.createdAt.toISOString(),
+  };
+}
+
+/** What the case's offer looks like to the actions: whether one was prepared, and whether the case has terms to offer. */
+export interface OfferActionState {
+  readonly offerPrepared: boolean;
+  /** False for an auto-approved case whose decision recommended no amount; true otherwise. */
+  readonly hasTermsToOffer: boolean;
+}
+
+/**
+ * What the API would accept now from this viewer, by role and status: the loan
+ * officer's `recommend` on a REFERRED case, the approver's `decide` on a
+ * RECOMMENDED one, and the loan officer's `prepareOffer` (an AUTO_APPROVED or
+ * APPROVED case with terms and no offer) and `acceptOffer` (the same statuses,
+ * with an offer). The record-level refusals (the recommender deciding, an
+ * authority that does not cover the case) stay with the API and the viewer's
+ * authority.
+ */
+export function toCaseActions(role: Role, status: ApplicationStatus, offer: OfferActionState): CaseActions {
+  const offerable =
+    role === Role.LoanOfficer && (status === ApplicationStatus.AutoApproved || status === ApplicationStatus.Approved);
+  return {
+    recommend: role === Role.LoanOfficer && status === ApplicationStatus.Referred,
+    decide: role === Role.Approver && status === ApplicationStatus.Recommended,
+    prepareOffer: offerable && !offer.offerPrepared && offer.hasTermsToOffer,
+    acceptOffer: offerable && offer.offerPrepared,
+  };
+}
+
+/**
+ * How the offer differs from the request, in staff words, or null when it is what was asked for. An
+ * offer that carries the automated decision's recommended terms says so (a lower amount is "supported
+ * by verified income"); any other offer is an approver's counter-offer.
+ */
+export function offerDifference(
+  offer: Pick<Offer, 'amount' | 'tenorMonths'>,
+  request: Pick<Application, 'amount' | 'tenorMonths'>,
+  recommended: { readonly amount: string | null; readonly tenorMonths: number } | null,
+): OfferDifferenceView | null {
+  const amountDiffers = !offer.amount.equals(request.amount);
+  const tenorDiffers = offer.tenorMonths !== request.tenorMonths;
+  if (!amountDiffers && !tenorDiffers) {
+    return null;
+  }
+  const requestedAmount = formatAmount(request.amount);
+  const isRecommendedTerms =
+    recommended !== null &&
+    recommended.amount !== null &&
+    toDecimal(recommended.amount).equals(offer.amount) &&
+    recommended.tenorMonths === offer.tenorMonths;
+  let text: string;
+  if (!isRecommendedTerms) {
+    text = REVIEW_MESSAGES.offerIsCounterOffer(requestedAmount, request.tenorMonths);
+  } else if (amountDiffers && !tenorDiffers && offer.amount.lessThan(request.amount)) {
+    text = REVIEW_MESSAGES.offerLowerThanRequested(formatAmount(offer.amount), requestedAmount);
+  } else {
+    text = REVIEW_MESSAGES.offerIsRecommendedTerms(requestedAmount, request.tenorMonths);
+  }
+  return { requestedAmount, requestedTenorMonths: request.tenorMonths, amountDiffers, tenorDiffers, text };
+}
+
+/** The offer as the API returns it: every figure as the core quoted it, labelled simulated (ADR-004 R1, R2). */
+export function toOfferView(
+  offer: Offer,
+  difference: OfferDifferenceView | null,
+  staffNames: ReadonlyMap<string, string>,
+): OfferView {
+  return {
+    id: offer.id,
+    basis: offer.basis,
+    amount: formatAmount(offer.amount),
+    tenorMonths: offer.tenorMonths,
+    grade: offer.grade,
+    monthlyAddOnRatePercent: offer.monthlyAddOnRate.toFixed(4),
+    processingFeeRatePercent: offer.processingFeeRate.toFixed(4),
+    interest: formatAmount(offer.interest),
+    totalOfPayments: formatAmount(offer.totalOfPayments),
+    processingFee: formatAmount(offer.processingFee),
+    regularInstalment: formatAmount(offer.regularInstalment),
+    finalInstalment: formatAmount(offer.finalInstalment),
+    instalmentCount: offer.instalmentCount,
+    valueDate: offer.valueDate,
+    maturityDate: offer.maturityDate,
+    schedule: offer.schedule,
+    quoteProvider: offer.quoteProvider,
+    quoteReference: offer.quoteReference,
+    simulated: true,
+    preparedBy: {
+      displayName: staffNames.get(offer.preparedBy) ?? UNKNOWN_STAFF_NAME,
+      roleLabel: ROLE_LABELS[Role.LoanOfficer],
+    },
+    preparedAt: offer.createdAt.toISOString(),
+    differenceFromRequest: difference,
+  };
+}
+
+/** The borrower's acceptance, with the simulated e-signature that recorded it. Only a loan officer records one. */
+export function toAcceptanceView(
+  acceptance: OfferAcceptance,
+  applicantName: string,
+  staffNames: ReadonlyMap<string, string>,
+): AcceptanceView {
+  return {
+    id: acceptance.id,
+    offerId: acceptance.offerId,
+    acceptedByName: applicantName,
+    recordedBy: {
+      displayName: staffNames.get(acceptance.recordedBy) ?? UNKNOWN_STAFF_NAME,
+      roleLabel: ROLE_LABELS[Role.LoanOfficer],
+    },
+    signatureReference: acceptance.signatureReference,
+    signatureProvider: acceptance.signatureProvider,
+    simulated: true,
+    signedAt: acceptance.signedAt.toISOString(),
+  };
+}
+
+/**
+ * The pinned product version's stored rates for the decided grade, as the
+ * strings the columns hold (scale 4). Null when the decision has no grade.
+ * Nothing is computed here (ADR-001 R7).
+ */
+export function toPricingView(
+  product: Pick<LoanProduct, 'processingFeeRate'>,
+  gradeRate: Pick<LoanProductGradeRate, 'monthlyAddOnRate'> | null,
+): CasePricingView | null {
+  if (gradeRate === null) {
+    return null;
+  }
+  return {
+    monthlyAddOnRatePercent: gradeRate.monthlyAddOnRate.toFixed(4),
+    processingFeeRatePercent: product.processingFeeRate.toFixed(4),
+  };
+}
+
 export function toSummary(
   application: Application,
   applicant: Pick<Applicant, 'fullName' | 'customerRef'>,
@@ -263,6 +476,19 @@ export function toDetail(parts: {
   /** Oldest first, as the repository returns them; the detail lists them newest first. */
   readonly events: readonly CaseEventView[];
   readonly productLabel: string;
+  /** Newest first, as the repository returns them. */
+  readonly recommendations: readonly RecommendationView[];
+  /** Newest first. */
+  readonly approverDecisions: readonly ApproverDecisionView[];
+  /** Present for an approver only. */
+  readonly viewerAuthority: ViewerAuthorityView | null;
+  readonly actions: CaseActions;
+  /** Null when the decision has no grade. */
+  readonly pricing: CasePricingView | null;
+  /** Null until the loan officer prepares it. */
+  readonly offer: OfferView | null;
+  /** Null until the borrower's acceptance is recorded. */
+  readonly acceptance: AcceptanceView | null;
 }): ApplicationDetail {
   const { application, applicant } = parts;
   const applicantView: ApplicationApplicantView = {
@@ -286,5 +512,12 @@ export function toDetail(parts: {
     decision: parts.decision,
     history: [...parts.events].sort((a, b) => b.sequence - a.sequence),
     createdAt: application.createdAt.toISOString(),
+    recommendations: parts.recommendations,
+    approverDecisions: parts.approverDecisions,
+    viewerAuthority: parts.viewerAuthority,
+    actions: parts.actions,
+    pricing: parts.pricing,
+    offer: parts.offer,
+    acceptance: parts.acceptance,
   };
 }

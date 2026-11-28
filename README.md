@@ -87,9 +87,11 @@ one, edit the `ports:` entry in `compose.yaml`.
 
 ## Simulated services and fault modes
 
-The credit bureau and the KYC/AML screening are simulations that run inside the
-API. Each gives the same fixed result for each seeded applicant every time, and
-neither ever contacts a real provider or a real watchlist. Their results are
+The credit bureau, the KYC/AML screening and the e-signature service are
+simulations that run inside the API. The bureau and KYC/AML give the same fixed
+result for each seeded applicant every time; the e-signature service gives the
+same signature reference (`SIM-ES-` and 12 hex characters) for the same
+acceptance key. None ever contacts a real provider or a real watchlist. Their results are
 labelled "Simulated" in the API, in the decision record and in the console.
 
 The simulated core banking and disbursement services run inside the API too. They
@@ -103,6 +105,7 @@ Each service has its own fault mode, set with an environment variable:
 | `SIM_KYC_AML_MODE` | `normal`, `outage`, `timeout` | `normal` |
 | `SIM_CORE_BANKING_MODE` | `normal`, `outage`, `timeout`, `timeout_after_commit` | `normal` |
 | `SIM_DISBURSEMENT_MODE` | `normal`, `outage`, `timeout` | `normal` |
+| `SIM_E_SIGNATURE_MODE` | `normal`, `outage`, `timeout` | `normal` |
 | `SIM_SERVICE_TIMEOUT_MS` | whole milliseconds, 100 to 10000 | `3000` |
 
 - `normal`: the service answers with its fixed result.
@@ -148,11 +151,120 @@ sign in on the staff console (3001) and reach the case list from the landing pag
 | `GET /api/applications` (the cases in the caller's role view, newest first, at most 200) | loan officer, approver, loan operations, loan operations supervisor |
 | `GET /api/applications/:id` (the case, its decision and its history, newest first) | loan officer, approver, loan operations, loan operations supervisor |
 | `GET /api/applications/:id/decision-record/replay` (recomputes the decision from its stored inputs and versions) | loan officer, approver, loan operations, loan operations supervisor |
+| `POST /api/applications/:id/recommendation` (needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | loan officer |
+| `POST /api/applications/:id/approval-decision` (approve, decline or return a RECOMMENDED case; needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | approver |
+| `POST /api/applications/:id/offer` (prepares the offer of an AUTO_APPROVED or APPROVED case from the simulated core's quote; no body and no `Idempotency-Key`; 201 with the offer, or 200 with the stored offer when the case already has one) | loan officer |
+| `POST /api/applications/:id/offer-acceptance` (records that the borrower accepted the offer, signed with the simulated e-signature, and moves the case to OFFER_ACCEPTED; body `{ "version", "borrowerAccepted": true }`; needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | loan officer |
 
 A case outside the caller's role view answers 403 `ROLE_NOT_ALLOWED`; an unknown id
 answers 404. In this release the loan officer sees every case, the approver sees
 RECOMMENDED, APPROVED and DECLINED, and loan operations and its supervisor see
 OFFER_ACCEPTED, BOOKING_PENDING_CHECK, BOOKING_FAILED, BOOKED and DISBURSED.
+
+### Recommending on a referred case
+
+A loan officer reviews a REFERRED case and recommends one of three things; the case
+moves to RECOMMENDED, with one history entry, in the same transaction. The body is
+`{ version, decision, amount?, tenorMonths?, reasonCode?, note? }` and unknown fields
+are refused with 422. `version` is the case version the page was rendered from.
+
+| `decision` | Terms | Reason code and note |
+|---|---|---|
+| `approve` | none sent: the recommended terms of the automated decision are copied | optional |
+| `counter_offer` | `amount` (a decimal string, at most two decimals) and `tenorMonths`; within the product limits, no more than the requested amount, and not equal to the recommended terms | required: `reasonCode` is one of `RVW_AFFORDABILITY`, `RVW_CREDIT_HISTORY`, `RVW_INCOME_EVIDENCE`, `RVW_POLICY`, `RVW_OTHER`, and `note` is 1 to 1000 characters |
+| `decline` | none | required, as above |
+
+Errors, as RFC 9457 problem details:
+
+| Status and code | When |
+|---|---|
+| 403 `ROLE_NOT_ALLOWED` | the caller is not a loan officer |
+| 404 `NOT_FOUND` | no case with this id in the caller's tenant |
+| 409 `INVALID_STATUS_TRANSITION` | the case is not REFERRED |
+| 409 `CONCURRENT_UPDATE` | the case changed since `version`; reload it |
+| 409 `NOT_APPROVABLE` | an approval or counter-offer on a case with no risk grade (bureau unavailable), no sanctions screening (KYC/AML unavailable) or an unverified identity; the detail says why and that a decline is the way forward |
+| 409 `IDEMPOTENCY_KEY_REUSED` | the key was used for another body, case or user |
+| 422 `VALIDATION_FAILED` | a missing or malformed field, a missing reason code or note, a counter-offer outside the product limits or above the request, no recommended terms to approve, or a missing or invalid `Idempotency-Key` |
+
+`GET /api/applications/:id` lists the case's `recommendations` (newest first) and
+`actions.recommend`, which is true only for a loan officer on a REFERRED case.
+Recommendations are append-only: a case returned by an approver keeps its earlier ones.
+
+### Approving, declining or returning a recommended case
+
+An approver decides a RECOMMENDED case; the case moves to APPROVED, DECLINED or back to
+REFERRED, with one history entry, in the same transaction. The body is
+`{ version, decision, reasonCode?, note? }`; unknown fields, such as `amount` or
+`tenorMonths`, are refused with 422, because the approver can't change the terms.
+`version` is the case version the page was rendered from.
+
+| `decision` | Moves the case to | `reasonCode` and `note` | Authority |
+|---|---|---|---|
+| `approve` | APPROVED, with the recommended or counter-offered terms | `note` optional, no `reasonCode` | the amount being approved is at most the approver's limit and the case's grade is one of the approver's grades |
+| `decline` | DECLINED (closed) | both required: `reasonCode` is one of the five review codes, `note` is 1 to 1000 characters | not checked |
+| `return` | REFERRED, keeping the earlier recommendation | `note` required | not checked |
+
+The checks run in this order and the first failure answers: the role, the case view,
+the version, the status, the recommender, then for an approval the recommendation, the
+case's approvability and the authority. A request from a stale page therefore gets
+409 `CONCURRENT_UPDATE` (reload the case), even when the case has since moved on.
+
+A successful `return` answers 200 with the case, now REFERRED, even though REFERRED is
+outside the approver's usual view: the approver held the case a moment ago. Repeating
+the same return gets that answer only while it is still the case's latest move. After
+that, and for any other read, a case outside the approver's view answers 403. Each approval stores the approver's limit and
+grades as they were when it was checked, so a later change to the authority does not
+alter it. The database refuses an approval whose authority, grade or terms differ from
+the records, and a decision by the recommender.
+
+Errors, as RFC 9457 problem details:
+
+| Status and code | When |
+|---|---|
+| 403 `ROLE_NOT_ALLOWED` | the caller is not an approver, or the case is outside the approver's view |
+| 403 `SELF_APPROVAL_NOT_ALLOWED` | the caller made the case's current recommendation; applies to approve, decline and return |
+| 403 `AUTHORITY_EXCEEDED` | approval only: the amount is above the caller's limit, the grade is outside the caller's grades, or no authority is recorded; the detail names which |
+| 404 `NOT_FOUND` | no case with this id in the caller's tenant |
+| 409 `INVALID_STATUS_TRANSITION` | the case is not RECOMMENDED |
+| 409 `CONCURRENT_UPDATE` | the case changed since `version`, or another decision won; reload it |
+| 409 `NOT_APPROVABLE` | approval only: the recommendation is a decline (return the case or decline it), or the case has no risk grade, no sanctions screening or an unverified identity |
+| 409 `IDEMPOTENCY_KEY_REUSED` | the key was used for another body, case or user |
+| 422 `VALIDATION_FAILED` | an unknown or malformed field, a decline without a reason code or note, a return without a note, a reason code on an approval or return, or a missing or invalid `Idempotency-Key` |
+
+`GET /api/applications/:id` lists the case's `approverDecisions` (newest first),
+`actions.decide` (true only for an approver on a RECOMMENDED case) and, for an approver
+only, `viewerAuthority`: `{ maxAmount, grades, covers, reason }` for the case's current
+recommendation. The page reflects it; the API still decides on POST. The new problem
+codes of this release are `AUTHORITY_EXCEEDED`, `SELF_APPROVAL_NOT_ALLOWED`,
+`NOT_APPROVABLE` and `OFFER_NOT_AVAILABLE`.
+
+### Offer and acceptance
+
+Offer figures come from the simulated core banking service's quote, not from lending.
+`POST /api/applications/:id/offer` sends the offer's terms (the recommended terms of an
+auto-approved case, or the terms an approver approved) with the grade's monthly add-on
+rate and the product's processing fee rate, and stores what the core returns: interest,
+total of payments, processing fee, the regular and final instalment, the value and
+maturity dates and the whole schedule. Lending computes none of it. A case has one offer
+and it never changes; preparing it again returns the stored offer without asking the
+core. The offer carries the quote's reference (starting `SIM-QT-`), is labelled
+simulated, and shows the date it was quoted for (due dates are fixed at booking).
+`GET /api/applications/:id` returns `offer` (with `differenceFromRequest` when it is not
+what was requested), `acceptance`, `actions.prepareOffer` and `actions.acceptOffer`.
+
+| Status | Meaning |
+|---|---|
+| 403 `ROLE_NOT_ALLOWED` | not a loan officer, or the case is outside the caller's view |
+| 409 `OFFER_NOT_AVAILABLE` | prepare: the case is not AUTO_APPROVED or APPROVED, or has no amount to offer. Accept: no offer was prepared yet |
+| 409 `INVALID_STATUS_TRANSITION`, `CONCURRENT_UPDATE` | accept: the case is not AUTO_APPROVED or APPROVED, or changed since the `version` sent (the version is checked first) |
+| 409 `IDEMPOTENCY_KEY_REUSED` | accept: the key was used for another body, case or user |
+| 422 `VALIDATION_FAILED` | accept: `borrowerAccepted` is not `true`, or a missing or invalid `Idempotency-Key` |
+| 503 `DEPENDENCY_UNAVAILABLE` | the simulated core banking service (prepare) or e-signature service (accept) is in outage or timed out; nothing was stored and the detail says to try again |
+
+Accepting asks the simulated e-signature service to sign first, with the acceptance's
+`Idempotency-Key`, so a retried request gets the same `SIM-ES-` reference. The
+acceptance and the move to OFFER_ACCEPTED are then stored in one transaction with a
+history entry that names the simulated signature.
 
 The seeded applicants decide as follows when the simulated services work normally
 (personal loan v1, rule set v1, scorecard v1):
@@ -224,12 +336,12 @@ before running it again.
 
 - All data is synthetic: staff, applicants, the personal loan product and rule set v1.
 - Built: application capture, the automated decision, the case list and case page,
-  and the replay check. Not built yet: referral review, approvals, offers and
-  e-signature, booking and disbursement. Each console's landing page lists what is
-  planned and which backlog item delivers it.
-- The credit bureau, KYC/AML screening, core banking and disbursement are
+  and the replay check, referral review, approvals, and the offer and acceptance API.
+  Not built yet: the console's offer and acceptance screens, booking and disbursement
+  screens. Each console's landing page lists what is planned and which backlog item
+  delivers it.
+- The credit bureau, KYC/AML screening, core banking, e-signature and disbursement are
   simulations behind interfaces in `packages/contracts`, labelled as simulated.
-  E-signature does not exist yet; when it arrives it will be a simulation too.
   No real provider is called. Core banking and disbursement have no screens or
   booking flow yet; their records and fault modes are described in
   [docs/simulated-core.md](docs/simulated-core.md).

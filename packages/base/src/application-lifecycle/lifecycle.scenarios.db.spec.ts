@@ -23,7 +23,8 @@ import {
   type LifecycleActor,
 } from './index';
 
-// Scenarios of openspec/changes/aim-2-3-capture-and-decide/specs/application-lifecycle/spec.md.
+// Scenarios of openspec/changes/aim-2-3-capture-and-decide/specs/application-lifecycle/spec.md, with the transition
+// table as openspec/changes/aim-4-5-6-recommend-approve-accept/specs/application-lifecycle/spec.md modifies it.
 // The lifecycle runs on the API's limited database login, like production; set-up and reads use the owner login.
 
 const DEMO_PASSWORD = 'WhiteBank-Demo-2026';
@@ -209,10 +210,10 @@ describe('application lifecycle scenarios (application-lifecycle spec)', () => {
   }
 
   describe('The transition table for this release', () => {
-    it('lists exactly the five moves of the release with their actors', () => {
+    it('lists exactly the eleven moves of the release with their actors', () => {
       const listed = APPLICATION_TRANSITIONS.map((row) => [row.from, row.to, row.actor]);
 
-      expect(listed).toHaveLength(5);
+      expect(listed).toHaveLength(11);
       expect(listed).toEqual(
         expect.arrayContaining([
           [null, ApplicationStatus.Draft, [Role.LoanOfficer]],
@@ -220,8 +221,20 @@ describe('application lifecycle scenarios (application-lifecycle spec)', () => {
           [ApplicationStatus.Submitted, ApplicationStatus.AutoApproved, 'system'],
           [ApplicationStatus.Submitted, ApplicationStatus.AutoDeclined, 'system'],
           [ApplicationStatus.Submitted, ApplicationStatus.Referred, 'system'],
+          [ApplicationStatus.Referred, ApplicationStatus.Recommended, [Role.LoanOfficer]],
+          [ApplicationStatus.Recommended, ApplicationStatus.Approved, [Role.Approver]],
+          [ApplicationStatus.Recommended, ApplicationStatus.Declined, [Role.Approver]],
+          [ApplicationStatus.Recommended, ApplicationStatus.Referred, [Role.Approver]],
+          [ApplicationStatus.AutoApproved, ApplicationStatus.OfferAccepted, [Role.LoanOfficer]],
+          [ApplicationStatus.Approved, ApplicationStatus.OfferAccepted, [Role.LoanOfficer]],
         ]),
       );
+    });
+
+    it('lists no move twice', () => {
+      const pairs = APPLICATION_TRANSITIONS.map((row) => `${row.from ?? '(new)'}->${row.to}`);
+
+      expect(new Set(pairs).size).toBe(pairs.length);
     });
 
     it('finds no other move among all (from, to) pairs of the thirteen statuses', () => {
@@ -241,6 +254,12 @@ describe('application lifecycle scenarios (application-lifecycle spec)', () => {
           'SUBMITTED->AUTO_APPROVED',
           'SUBMITTED->AUTO_DECLINED',
           'SUBMITTED->REFERRED',
+          'REFERRED->RECOMMENDED',
+          'RECOMMENDED->APPROVED',
+          'RECOMMENDED->DECLINED',
+          'RECOMMENDED->REFERRED',
+          'AUTO_APPROVED->OFFER_ACCEPTED',
+          'APPROVED->OFFER_ACCEPTED',
         ].sort(),
       );
     });
@@ -311,23 +330,18 @@ describe('application lifecycle scenarios (application-lifecycle spec)', () => {
       expect(await snapshot(id)).toEqual({ status: 'AUTO_APPROVED', version: 3, history: 1 });
     });
 
-    it('refuses a move planned for a later release (REFERRED to RECOMMENDED) even for the role that will own it', async () => {
-      const id = await insertApplication(ApplicationStatus.Referred, 3);
+    it('refuses a move planned for a later release (OFFER_ACCEPTED to BOOKING_PENDING_CHECK) even for the role that will own it', async () => {
+      const id = await insertApplication(ApplicationStatus.OfferAccepted, 3);
 
       await expectRefusedAndUnchanged(
         id,
-        move(id, ApplicationStatus.Referred, ApplicationStatus.Recommended, paolo, 3),
+        move(id, ApplicationStatus.OfferAccepted, ApplicationStatus.BookingPendingCheck, staff(Role.LoanOperations), 3),
         Problem.InvalidStatusTransition,
         409,
       );
     });
 
     it.each([
-      [ApplicationStatus.Recommended, ApplicationStatus.Approved, Role.Approver],
-      [ApplicationStatus.Recommended, ApplicationStatus.Declined, Role.Approver],
-      [ApplicationStatus.Recommended, ApplicationStatus.Referred, Role.Approver],
-      [ApplicationStatus.AutoApproved, ApplicationStatus.OfferAccepted, Role.LoanOfficer],
-      [ApplicationStatus.Approved, ApplicationStatus.OfferAccepted, Role.LoanOfficer],
       [ApplicationStatus.OfferAccepted, ApplicationStatus.BookingPendingCheck, Role.LoanOperations],
       [ApplicationStatus.BookingPendingCheck, ApplicationStatus.Booked, Role.LoanOperationsSupervisor],
       [ApplicationStatus.Booked, ApplicationStatus.Disbursed, Role.LoanOperations],
@@ -345,6 +359,150 @@ describe('application lifecycle scenarios (application-lifecycle spec)', () => {
         await expectRefusedAndUnchanged(
           id,
           move(id, finished, ApplicationStatus.Referred, system, 3),
+          Problem.InvalidStatusTransition,
+          409,
+        );
+      },
+    );
+
+    it('refuses approving a declined application (DECLINED to APPROVED) even by an approver', async () => {
+      const id = await insertApplication(ApplicationStatus.Declined, 4);
+      await insertHistory(id, 1, null, ApplicationStatus.Draft);
+
+      await expectRefusedAndUnchanged(
+        id,
+        move(id, ApplicationStatus.Declined, ApplicationStatus.Approved, rina, 4),
+        Problem.InvalidStatusTransition,
+        409,
+      );
+    });
+
+    it.each(ALL_ROLES)('refuses approving a declined application when a %s tries it', async (role) => {
+      const id = await insertApplication(ApplicationStatus.Declined, 4);
+
+      await expectRefusedAndUnchanged(
+        id,
+        move(id, ApplicationStatus.Declined, ApplicationStatus.Approved, staff(role), 4),
+        Problem.InvalidStatusTransition,
+        409,
+      );
+    });
+
+    it.each([ApplicationStatus.Recommended, ApplicationStatus.Approved, ApplicationStatus.OfferAccepted])(
+      'refuses reopening a declined application: DECLINED to %s',
+      async (to) => {
+        const id = await insertApplication(ApplicationStatus.Declined, 4);
+
+        await expectRefusedAndUnchanged(
+          id,
+          move(id, ApplicationStatus.Declined, to, rina, 4),
+          Problem.InvalidStatusTransition,
+          409,
+        );
+      },
+    );
+
+    it.each([ApplicationStatus.Approved, ApplicationStatus.OfferAccepted])(
+      'refuses a referred application skipping the approver: REFERRED to %s even by an approver',
+      async (to) => {
+        const id = await insertApplication(ApplicationStatus.Referred, 3);
+        await insertHistory(id, 1, null, ApplicationStatus.Draft);
+
+        await expectRefusedAndUnchanged(
+          id,
+          move(id, ApplicationStatus.Referred, to, rina, 3),
+          Problem.InvalidStatusTransition,
+          409,
+        );
+      },
+    );
+
+    it.each(ALL_ROLES)('refuses a referred application skipping the approver when a %s moves it to APPROVED', async (role) => {
+      const id = await insertApplication(ApplicationStatus.Referred, 3);
+
+      await expectRefusedAndUnchanged(
+        id,
+        move(id, ApplicationStatus.Referred, ApplicationStatus.Approved, staff(role), 3),
+        Problem.InvalidStatusTransition,
+        409,
+      );
+    });
+
+    it.each(ALL_ROLES)('refuses a referred application being offer-accepted when a %s tries it', async (role) => {
+      const id = await insertApplication(ApplicationStatus.Referred, 3);
+
+      await expectRefusedAndUnchanged(
+        id,
+        move(id, ApplicationStatus.Referred, ApplicationStatus.OfferAccepted, staff(role), 3),
+        Problem.InvalidStatusTransition,
+        409,
+      );
+    });
+
+    it('refuses the system moving a referred application to APPROVED or OFFER_ACCEPTED', async () => {
+      const id = await insertApplication(ApplicationStatus.Referred, 3);
+
+      await expectRefusedAndUnchanged(
+        id,
+        move(id, ApplicationStatus.Referred, ApplicationStatus.Approved, system, 3),
+        Problem.InvalidStatusTransition,
+        409,
+      );
+      await expectRefusedAndUnchanged(
+        id,
+        move(id, ApplicationStatus.Referred, ApplicationStatus.OfferAccepted, system, 3),
+        Problem.InvalidStatusTransition,
+        409,
+      );
+    });
+
+    it('refuses a finished declined application being decided again (DECLINED to REFERRED by the system)', async () => {
+      const id = await insertApplication(ApplicationStatus.Declined, 4);
+
+      await expectRefusedAndUnchanged(
+        id,
+        move(id, ApplicationStatus.Declined, ApplicationStatus.Referred, system, 4),
+        Problem.InvalidStatusTransition,
+        409,
+      );
+    });
+
+    it.each(ALL_STATUSES.filter((status) => status !== ApplicationStatus.Draft && status !== ApplicationStatus.Referred))(
+      'refuses a move to RECOMMENDED out of %s (only REFERRED may be recommended)',
+      async (from) => {
+        const id = await insertApplication(from, 2);
+
+        await expectRefusedAndUnchanged(
+          id,
+          move(id, from, ApplicationStatus.Recommended, paolo, 2),
+          Problem.InvalidStatusTransition,
+          409,
+        );
+      },
+    );
+
+    it.each(ALL_STATUSES.filter((status) => status !== ApplicationStatus.AutoApproved && status !== ApplicationStatus.Approved))(
+      'refuses a move to OFFER_ACCEPTED out of %s (only AUTO_APPROVED and APPROVED may be accepted)',
+      async (from) => {
+        const id = await insertApplication(from, 2);
+
+        await expectRefusedAndUnchanged(
+          id,
+          move(id, from, ApplicationStatus.OfferAccepted, paolo, 2),
+          Problem.InvalidStatusTransition,
+          409,
+        );
+      },
+    );
+
+    it.each(ALL_STATUSES.filter((status) => status !== ApplicationStatus.Recommended))(
+      'refuses a move to APPROVED out of %s (only RECOMMENDED may be approved)',
+      async (from) => {
+        const id = await insertApplication(from, 2);
+
+        await expectRefusedAndUnchanged(
+          id,
+          move(id, from, ApplicationStatus.Approved, rina, 2),
           Problem.InvalidStatusTransition,
           409,
         );

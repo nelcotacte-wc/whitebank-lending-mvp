@@ -9,14 +9,48 @@ import {
 } from '@whitebank-lending-mvp/core/api';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { Fact, FactList } from './components/fact-list';
 import { HistoryTimeline } from './components/history-timeline';
-import { Money } from './components/money';
+import { Money, pesos } from './components/money';
 import { OutcomeBanner } from './components/outcome-banner';
 import { ReasonList } from './components/reason-list';
 import { RuleResultList } from './components/rule-result-list';
 import { ScoreBreakdown } from './components/score-breakdown';
 import { SimulatedBadge } from './components/simulated-badge';
+import { SimulatedNote } from './components/simulated-note';
 import { StatusPill } from './components/status-pill';
+
+describe('FactList', () => {
+  it('shows each fact as a term and its value in one definition list', () => {
+    const { container } = render(
+      <FactList>
+        <Fact label="Age">34</Fact>
+        <Fact label="Product">Personal loan</Fact>
+      </FactList>,
+    );
+
+    expect(container.querySelectorAll('dl')).toHaveLength(1);
+    expect(screen.getByText('Age', { selector: 'dt' })).toBeVisible();
+    expect(screen.getByText('34', { selector: 'dd' })).toBeVisible();
+    expect(screen.getByText('Personal loan', { selector: 'dd' })).toBeVisible();
+  });
+});
+
+describe('SimulatedNote', () => {
+  it('shows the Simulated badge beside the text it is given', () => {
+    render(<SimulatedNote>Simulated e-signature</SimulatedNote>);
+
+    expect(screen.getByText('Simulated')).toBeVisible();
+    expect(screen.getByText('Simulated e-signature')).toBeVisible();
+  });
+});
+
+describe('pesos', () => {
+  it('formats a decimal string and returns anything else as received', () => {
+    expect(pesos('5253.45')).toBe('₱5,253.45');
+    expect(pesos('not an amount')).toBe('not an amount');
+  });
+});
 
 describe('Money', () => {
   it('formats a decimal string as pesos to the centavo', () => {
