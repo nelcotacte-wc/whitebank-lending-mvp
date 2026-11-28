@@ -24,6 +24,8 @@ import {
   RecommendDto,
   SubmitApplicationDto,
   SubmitApplicationService,
+  SubmitBookingDto,
+  SubmitBookingService,
 } from '@whitebank-lending-mvp/base';
 import {
   Access,
@@ -34,6 +36,8 @@ import {
   type ApplicationSummary,
   APPROVER_DECISION_KINDS,
   ApproverDecisionKind,
+  BOOKING_MESSAGES,
+  type BookingActionResult,
   type CaseResponse,
   CONSENT_TYPES,
   Console,
@@ -117,6 +121,24 @@ const ACCEPT_OFFER_BODY: ApiBodyOptions = {
   },
 };
 
+/** OpenAPI description of the booking submit body. The DTO lives in packages/base, which carries no Swagger metadata. */
+const SUBMIT_BOOKING_BODY: ApiBodyOptions = {
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['version', 'destinationAccount'],
+    properties: {
+      version: { type: 'integer', minimum: 1, description: 'The case version the page was rendered from.' },
+      destinationAccount: {
+        type: 'string',
+        pattern: '^[0-9]{10,16}$',
+        example: '100200300401',
+        description: 'A synthetic settlement account for the simulated payout: 10 to 16 digits.',
+      },
+    },
+  },
+};
+
 interface HeaderResponse {
   status(code: number): unknown;
   setHeader(name: string, value: string): unknown;
@@ -138,6 +160,7 @@ export class ApplicationsController {
     private readonly approverDecision: ApproverDecisionService,
     private readonly offers: OfferService,
     private readonly offerAcceptance: OfferAcceptanceService,
+    private readonly bookingSubmission: SubmitBookingService,
   ) {}
 
   /** The applicants and product limits the new-application form offers. */
@@ -348,6 +371,46 @@ export class ApplicationsController {
       response.setHeader(IDEMPOTENT_REPLAYED_HEADER, 'true');
     }
     return { case: await this.reads.getDetail(principal, applicationId) };
+  }
+
+  /**
+   * Loan operations submits the booking of an OFFER_ACCEPTED case with a synthetic payout destination. 200
+   * with `{ applicationId, status, version, outcome }`, the outcome being the booking; a replay of the same
+   * key answers the original result (then with `Idempotent-Replayed: true`). No simulated service is called.
+   */
+  @Post(':id/booking')
+  @HttpCode(HttpStatus.OK)
+  @Access({ console: Console.Backoffice, roles: [Role.LoanOperations] })
+  @ApiBody(SUBMIT_BOOKING_BODY)
+  @ApiHeader({
+    name: IDEMPOTENCY_KEY_HEADER,
+    required: true,
+    description: 'A UUID that identifies this submit. Sending the same key and body again returns the original result.',
+  })
+  @ApiOkResponse({
+    description: `The booking was submitted for check: the case is BOOKING_PENDING_CHECK. A repeat of the same request answers the original result with header ${IDEMPOTENT_REPLAYED_HEADER}: true.`,
+  })
+  @ApiForbiddenResponse({ description: 'ROLE_NOT_ALLOWED: only loan operations submits a booking.' })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND: no case with this id in your tenant.' })
+  @ApiConflictResponse({
+    description:
+      'CONCURRENT_UPDATE: the case changed since the version sent. INVALID_STATUS_TRANSITION: the case is not OFFER_ACCEPTED. IDEMPOTENCY_KEY_REUSED: the key was used for a different request.',
+  })
+  @ApiUnprocessableEntityResponse({
+    description: `VALIDATION_FAILED: unknown or malformed fields, a destinationAccount that is not 10 to 16 digits ("${BOOKING_MESSAGES.destinationAccountInvalid}"), or a missing or invalid Idempotency-Key.`,
+  })
+  async submitBooking(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidParamPipe) id: string,
+    @Body() body: SubmitBookingDto,
+    @IdempotencyKey() idempotencyKey: string,
+    @Res({ passthrough: true }) response: HeaderResponse,
+  ): Promise<BookingActionResult> {
+    const { result, replayed } = await this.bookingSubmission.submit(principal, id, body, idempotencyKey);
+    if (replayed) {
+      response.setHeader(IDEMPOTENT_REPLAYED_HEADER, 'true');
+    }
+    return result;
   }
 
   /** The cases this role may see, newest first. */
