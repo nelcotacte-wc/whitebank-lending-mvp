@@ -1,7 +1,11 @@
 import {
+  APPLICATION_LIST_VIEWS,
+  ApplicationListView,
   BOOKING_EXCEPTION_LABELS,
   BOOKING_MESSAGES,
   bookingAttemptCauseText,
+  DESTINATION_ACCOUNT_PATTERN,
+  isMismatchField,
   mismatchFieldLabel,
   mismatchFieldsText,
   recordsComparisonText,
@@ -57,7 +61,48 @@ describe('records agree wording', () => {
   });
 });
 
+describe('isMismatchField', () => {
+  it.each(['interest', 'accountNumber', 'destination', 'schedule.1.instalment', 'schedule.36.principalPart', 'schedule.12.interestPart'])(
+    'accepts %s',
+    (value) => {
+      expect(isMismatchField(value)).toBe(true);
+    },
+  );
+
+  it.each(['', 'toString', 'schedule.0.instalment', 'schedule.3.dueDate', 'schedule.x.instalment', 'Interest', 42, null, undefined])(
+    'refuses %p',
+    (value) => {
+      expect(isMismatchField(value)).toBe(false);
+    },
+  );
+});
+
+describe('DESTINATION_ACCOUNT_PATTERN', () => {
+  it.each(['1234567890', '1234567890123456'])('accepts %s', (value) => {
+    expect(DESTINATION_ACCOUNT_PATTERN.test(value)).toBe(true);
+  });
+
+  it.each(['123456789', '12345678901234567', '12345 67890', 'abcdefghij', '1234567890\n'])('refuses %p', (value) => {
+    expect(DESTINATION_ACCOUNT_PATTERN.test(value)).toBe(false);
+  });
+});
+
+describe('ApplicationListView', () => {
+  it('lists every view the API accepts, derived from the named views', () => {
+    expect(ApplicationListView.BookingExceptions).toBe('booking-exceptions');
+    expect(APPLICATION_LIST_VIEWS).toEqual(['booking-exceptions']);
+  });
+});
+
 describe('booking messages', () => {
+  it('words a loan account the core holds no record of honestly, not as an outage', () => {
+    const text = BOOKING_MESSAGES.loanAccountUnavailable('not_found', 'SIM-LA-000001');
+    expect(text).toBe(
+      'Loan account details are unavailable: core banking (simulated) holds no record of account SIM-LA-000001, which this case records as booked.',
+    );
+    expect(text).not.toContain('outage');
+  });
+
   it('words the unavailable loan account as loan-disbursement does', () => {
     expect(BOOKING_MESSAGES.loanAccountUnavailable('outage', 'SIM-LA-000001')).toBe(
       'Loan account details are unavailable right now: core banking (simulated) is unavailable (outage). The account SIM-LA-000001 is booked.',
@@ -138,7 +183,6 @@ describe('payout failure messages (loan-disbursement spec and accepted wording)'
 
   it('words the retry notices', () => {
     expect(BOOKING_MESSAGES.retryDidNotSucceed).toBe('The retry did not succeed. The attempt is listed on this page.');
-    expect(BOOKING_MESSAGES.payoutCompletedByAnother).toBe('Another request already completed the payout. Reload the case to see it.');
   });
 });
 

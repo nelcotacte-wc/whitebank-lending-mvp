@@ -7,6 +7,9 @@ import type { OfferScheduleLineView, ReviewActorView } from './review';
 // the staff console both import them, so the same problem reads the same way
 // in both. Money is a decimal string (ADR-001 R3); nothing here does arithmetic.
 
+/** A synthetic settlement account: 10 to 16 digits. The API, the database CHECK and the console share this shape. */
+export const DESTINATION_ACCOUNT_PATTERN = /^[0-9]{10,16}$/;
+
 // ---------------------------------------------------------------------------
 // Requests and results
 // ---------------------------------------------------------------------------
@@ -96,6 +99,11 @@ export const MISMATCH_LINE_PART_LABELS: Readonly<Record<MismatchLinePart, string
 };
 
 const SCHEDULE_FIELD = new RegExp(`^schedule\\.([1-9]\\d*)\\.(${Object.keys(MISMATCH_LINE_PART_LABELS).join('|')})$`);
+
+/** True when `value` is a figure key or a `schedule.<n>.<part>` key, so a stored string can be narrowed to MismatchField. */
+export function isMismatchField(value: unknown): value is MismatchField {
+  return typeof value === 'string' && (Object.hasOwn(MISMATCH_FIGURE_LABELS, value) || SCHEDULE_FIELD.test(value));
+}
 
 /** The key of one compared part of one schedule line. */
 export function scheduleMismatchField(instalmentNumber: number, part: MismatchLinePart): MismatchField {
@@ -238,6 +246,12 @@ export interface LoanAccountDetailView {
 }
 
 /**
+ * Why the loan account could not be read: the core did not answer (`outage`, `timeout`), or it answered
+ * that it holds no record of the booked account number (`not_found`).
+ */
+export type LoanAccountUnavailableCause = ServiceUnavailableCause | 'not_found';
+
+/**
  * The loan account read for the case page: the account, or why it could not be read together with
  * the account number that is booked. The case is always returned either way.
  */
@@ -245,7 +259,7 @@ export type LoanAccountView =
   | { readonly status: 'available'; readonly account: LoanAccountDetailView }
   | {
       readonly status: 'unavailable';
-      readonly cause: ServiceUnavailableCause;
+      readonly cause: LoanAccountUnavailableCause;
       readonly accountNumber: string;
     };
 
@@ -297,8 +311,9 @@ export function recordsComparisonText(differingFields: readonly string[]): strin
 // ---------------------------------------------------------------------------
 
 /** The case-list views the API accepts besides the plain role view. */
-export const APPLICATION_LIST_VIEWS = ['booking-exceptions'] as const;
-export type ApplicationListView = (typeof APPLICATION_LIST_VIEWS)[number];
+export const ApplicationListView = { BookingExceptions: 'booking-exceptions' } as const;
+export type ApplicationListView = (typeof ApplicationListView)[keyof typeof ApplicationListView];
+export const APPLICATION_LIST_VIEWS: readonly ApplicationListView[] = Object.values(ApplicationListView);
 
 /**
  * Why a case is in the booking exceptions list: a booking that failed, a booked case whose payout failed,
@@ -397,8 +412,10 @@ export const BOOKING_MESSAGES = {
   /** The 422 message for a `view` other than APPLICATION_LIST_VIEWS. */
   listViewInvalid: `The view must be one of: ${APPLICATION_LIST_VIEWS.join(', ')}.`,
   /** The loan account panel when the core could not be read. */
-  loanAccountUnavailable: (cause: ServiceUnavailableCause, accountNumber: string): string =>
-    `Loan account details are unavailable right now: core banking (simulated) is unavailable (${cause}). The account ${accountNumber} is booked.`,
+  loanAccountUnavailable: (cause: LoanAccountUnavailableCause, accountNumber: string): string =>
+    cause === 'not_found'
+      ? `Loan account details are unavailable: core banking (simulated) holds no record of account ${accountNumber}, which this case records as booked.`
+      : `Loan account details are unavailable right now: core banking (simulated) is unavailable (${cause}). The account ${accountNumber} is booked.`,
   /** A BOOKING_FAILED case with no stored attempt (a defect; the page still says what it knows). */
   bookingFailedNoAttempt: 'Booking failed. No attempt is recorded for this case.',
   /** The booking got no answer. A timeout leaves the outcome unknown, so the retry is safe; an outage created nothing. */
@@ -427,6 +444,4 @@ export const BOOKING_MESSAGES = {
     `The payout disbursement (simulated) made doesn't match the loan account${fieldsDetail(mismatchFields)}.${accountSentence(accountNumber)} ${ESCALATE}`,
   /** The problem shown when a retry ran and failed again. */
   retryDidNotSucceed: 'The retry did not succeed. The attempt is listed on this page.',
-  /** The problem shown when another request completed the payout first. */
-  payoutCompletedByAnother: 'Another request already completed the payout. Reload the case to see it.',
 } as const;
