@@ -126,6 +126,19 @@ describe('Booking exceptions tab (loan-booking: Booked cases in the exceptions t
     exceptions.mockResolvedValue([PAYOUT_FAILED, BOOKING_FAILED, NOT_STARTED]);
   });
 
+  it('names the list with a visible "Booking exceptions" heading under the tabs', async () => {
+    render(await CasesPage(pageProps('booking-exceptions')));
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Booking exceptions' })).toBeVisible();
+  });
+
+  it('shows no such heading on the plain list', async () => {
+    list.mockResolvedValue([]);
+    render(await CasesPage(pageProps(undefined)));
+
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+  });
+
   it('marks the tab as chosen and asks the API for the exceptions only', async () => {
     render(await CasesPage(pageProps('booking-exceptions')));
 

@@ -1091,6 +1091,20 @@ describe('getApplication with the booking, loan account, disbursement and record
     expect(result.recordsAgree?.offerAndLoanAccount).toBeNull();
   });
 
+  it('accepts a loan account the core holds no record of (not_found), with the booked account number', async () => {
+    const notFound = { status: 'unavailable', cause: 'not_found', accountNumber: 'SIM-LA-100001' };
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...BOOKED, loanAccount: notFound, recordsAgree: { ...RECORDS_AGREE, offerAndLoanAccount: null } }));
+
+    expect((await getApplication(CASE_ID)).loanAccount).toEqual(notFound);
+  });
+
+  it('accepts a rejected attempt with no unavailable cause', async () => {
+    const rejected = { ...ATTEMPT, outcome: 'rejected', unavailableCause: null, rejectionCode: 'ALREADY_BOOKED' };
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...BOOKED, booking: { ...BOOKING, attempts: [rejected] } }));
+
+    expect((await getApplication(CASE_ID)).booking?.attempts[0]).toMatchObject({ outcome: 'rejected', unavailableCause: null });
+  });
+
   it('accepts a comparison that differs in a figure and in one schedule line part', async () => {
     const differs = {
       agrees: false,
@@ -1118,6 +1132,7 @@ describe('getApplication with the booking, loan account, disbursement and record
     ['an attempt kind that is not book or disburse', { booking: { ...BOOKING, attempts: [{ ...ATTEMPT, kind: 'void' }] } }],
     ['an attempt outcome that is unknown', { booking: { ...BOOKING, attempts: [{ ...ATTEMPT, outcome: 'maybe' }] } }],
     ['an attempt unavailable cause that is unknown', { booking: { ...BOOKING, attempts: [{ ...ATTEMPT, unavailableCause: 'slow' }] } }],
+    ['an unavailable attempt with no cause', { booking: { ...BOOKING, attempts: [{ ...ATTEMPT, outcome: 'unavailable', unavailableCause: null }] } }],
     ['an attempt net amount that is a number', { booking: { ...BOOKING, attempts: [{ ...ATTEMPT, netAmount: 147000 }] } }],
     ['an attempt mismatch field that is not a known figure', { booking: { ...BOOKING, attempts: [{ ...ATTEMPT, mismatchFields: ['colour'] }] } }],
     ['an attempt mismatch field on schedule line 0', { booking: { ...BOOKING, attempts: [{ ...ATTEMPT, mismatchFields: ['schedule.0.instalment'] }] } }],

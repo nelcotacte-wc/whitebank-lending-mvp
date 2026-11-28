@@ -8,6 +8,7 @@ import {
   type BookingAttemptView,
   type BookingView,
   type OfferView,
+  type ServiceUnavailableCause,
 } from '@whitebank-lending-mvp/core/api';
 import { offerInstalmentsText, pesos } from '@whitebank-lending-mvp/ui';
 import { termsText } from './review-text';
@@ -16,8 +17,10 @@ import { termsText } from './review-text';
 // alone. The refusal and failure wording is the API package's (BOOKING_MESSAGES). Amounts, net proceeds and fees are
 // decimal strings the API sends, shown through the shared pesos; nothing here does arithmetic.
 
-/** A synthetic settlement account: 10 to 16 digits, nothing else (design assumption 4b-1). */
-export const DESTINATION_ACCOUNT_PATTERN = /^\d{10,16}$/;
+/** "₱147,000.00 (net of the ₱3,000.00 processing fee) is paid to synthetic account 100200300401". */
+function netPaidText(booking: Pick<BookingView, 'destinationAccount' | 'netProceeds' | 'processingFee'>): string {
+  return `${pesos(booking.netProceeds)} (net of the ${pesos(booking.processingFee)} processing fee) is paid to synthetic account ${booking.destinationAccount}`;
+}
 
 /** "Net proceeds ₱147,000.00 after the ₱3,000.00 processing fee", from the figures the API sends. */
 function netAfterFeeText(figures: Pick<OfferView, 'netProceeds' | 'processingFee'>): string {
@@ -50,10 +53,9 @@ export function checkConfirmationText(
   offer: Pick<OfferView, 'amount' | 'tenorMonths'>,
   booking: Pick<BookingView, 'destinationAccount' | 'maker' | 'netProceeds' | 'processingFee'>,
 ): string {
-  const paid = `${pesos(booking.netProceeds)} (net of the ${pesos(booking.processingFee)} processing fee) is paid to synthetic account ${booking.destinationAccount}`;
   return (
     `Book and disburse? Core banking (simulated) opens the loan account for ${termsText(offer.amount, offer.tenorMonths)}, ` +
-    `and ${paid} (Simulated disbursement). Prepared by ${booking.maker.displayName}.`
+    `and ${netPaidText(booking)} (Simulated disbursement). Prepared by ${booking.maker.displayName}.`
   );
 }
 
@@ -64,7 +66,7 @@ export const RETRY_BOOKING_CONFIRMATION =
 export function retryDisbursementConfirmationText(
   booking: Pick<BookingView, 'destinationAccount' | 'netProceeds' | 'processingFee'>,
 ): string {
-  return `${pesos(booking.netProceeds)} (net of the ${pesos(booking.processingFee)} processing fee) is paid to synthetic account ${booking.destinationAccount} (Simulated disbursement).`;
+  return `${netPaidText(booking)} (Simulated disbursement).`;
 }
 
 export const RETRY_DISBURSEMENT_CONFIRMATION = 'The payout is retried with the same key, so it cannot pay twice.';
@@ -87,6 +89,17 @@ export function latestAttempt(booking: BookingView | null, kind: BookingAttemptK
   return attemptsOfKind(booking, kind).at(-1) ?? null;
 }
 
+/**
+ * The cause of an `unavailable` attempt. The API client refuses such an attempt without one, so a missing cause is a
+ * defect to surface, not a reason to guess "outage" and tell the person no account was created.
+ */
+function unavailableCauseOf(attempt: BookingAttemptView): ServiceUnavailableCause {
+  if (attempt.unavailableCause === null) {
+    throw new Error(`Attempt ${attempt.sequence} is unavailable but names no cause.`);
+  }
+  return attempt.unavailableCause;
+}
+
 /** The words for a failed booking's latest attempt, from the API package's BOOKING_MESSAGES. */
 export function bookingFailureMessage(attempt: BookingAttemptView | null): string {
   if (attempt === null) {
@@ -94,7 +107,7 @@ export function bookingFailureMessage(attempt: BookingAttemptView | null): strin
   }
   switch (attempt.outcome) {
     case BookingAttemptOutcome.Unavailable:
-      return BOOKING_MESSAGES.bookingUnavailable(attempt.unavailableCause ?? 'outage');
+      return BOOKING_MESSAGES.bookingUnavailable(unavailableCauseOf(attempt));
     case BookingAttemptOutcome.Rejected:
       return BOOKING_MESSAGES.bookingRejected(attempt.rejectionCode, attempt.accountNumber);
     case BookingAttemptOutcome.Mismatch:
@@ -116,7 +129,7 @@ export function payoutStatusText(attempt: BookingAttemptView | null): { readonly
   const label = BOOKING_EXCEPTION_LABELS.payout_failed;
   switch (attempt.outcome) {
     case BookingAttemptOutcome.Unavailable:
-      return { label, message: BOOKING_MESSAGES.payoutUnavailable(attempt.unavailableCause ?? 'outage') };
+      return { label, message: BOOKING_MESSAGES.payoutUnavailable(unavailableCauseOf(attempt)) };
     case BookingAttemptOutcome.Rejected:
       return { label, message: BOOKING_MESSAGES.payoutRejected(attempt.rejectionCode) };
     case BookingAttemptOutcome.Mismatch:

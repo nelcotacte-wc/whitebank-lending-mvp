@@ -29,7 +29,7 @@ export function BookingFailurePanel({ application, idempotencyKey }: BookingFail
   return (
     <PanelCard id={HEADING_ID} title={BOOKING_EXCEPTION_LABELS.booking_failed}>
       <SimulatedNote>Core banking is simulated. No real account was opened.</SimulatedNote>
-      <Alert variant="info">
+      <Alert variant="destructive">
         <p className="break-words">{bookingFailureMessage(latestAttempt(booking, BookingAttemptKind.Book))}</p>
       </Alert>
       {booking ? (

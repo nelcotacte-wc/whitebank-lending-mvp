@@ -119,6 +119,8 @@ export function BookingStepForm({
         open={confirming}
         title={dialogTitle}
         confirmLabel={confirmLabel}
+        pending={pending}
+        pendingLabel={pendingLabel}
         onConfirm={send}
         onCancel={() => setConfirming(false)}
       >

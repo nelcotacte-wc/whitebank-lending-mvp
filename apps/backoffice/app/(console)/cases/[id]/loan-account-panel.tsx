@@ -1,5 +1,5 @@
 import { BOOKING_MESSAGES, type LoanAccountView } from '@whitebank-lending-mvp/core/api';
-import { Alert, Fact, FactList, formatCalendarDate, ScheduleTable } from '@whitebank-lending-mvp/ui';
+import { Alert, Fact, FactList, formatCalendarDate, ScheduleTable, SyntheticBadge } from '@whitebank-lending-mvp/ui';
 import { PanelCard } from './panel-card';
 
 export interface LoanAccountPanelProps {
@@ -31,7 +31,12 @@ export function LoanAccountPanel({ loanAccount }: LoanAccountPanelProps) {
   return (
     <PanelCard id={HEADING_ID} title="Loan account">
       <FactList>
-        <Fact label="Account number">{account.accountNumber}</Fact>
+        <Fact label="Account number">
+          <span className="flex flex-wrap items-center gap-2">
+            <span>{account.accountNumber}</span>
+            <SyntheticBadge />
+          </span>
+        </Fact>
         <Fact label="Value date">{formatCalendarDate(account.valueDate)}</Fact>
         <Fact label="Maturity date">{formatCalendarDate(account.maturityDate)}</Fact>
         <Fact label="Instalments">{account.schedule.length}</Fact>

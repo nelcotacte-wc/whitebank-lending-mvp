@@ -1,7 +1,7 @@
 'use client';
 
 import { type ApplicationDetail, BookingAttemptKind } from '@whitebank-lending-mvp/core/api';
-import { Alert, Badge, Fact, FactList, formatInstant, Money, SimulatedNote } from '@whitebank-lending-mvp/ui';
+import { Alert, Fact, FactList, formatInstant, Money, SimulatedNote, SyntheticBadge } from '@whitebank-lending-mvp/ui';
 import { retryDisbursementAction } from './actions';
 import { BookingAttempts } from './booking-attempts';
 import { BookingStepForm } from './booking-step-form';
@@ -47,7 +47,7 @@ export function DisbursementPanel({ application, idempotencyKey }: DisbursementP
           <Fact label="Destination account">
             <span className="flex flex-wrap items-center gap-2">
               <span>{disbursement.destinationAccount}</span>
-              <Badge variant="outline">Synthetic</Badge>
+              <SyntheticBadge />
             </span>
           </Fact>
           <Fact label="Disbursed">
@@ -60,14 +60,14 @@ export function DisbursementPanel({ application, idempotencyKey }: DisbursementP
     );
   }
 
-  const status = payoutStatusText(latestAttempt(booking, BookingAttemptKind.Disburse));
+  const latest = latestAttempt(booking, BookingAttemptKind.Disburse);
+  const status = payoutStatusText(latest);
   return (
     <PanelCard id={HEADING_ID} title="Disbursement">
       <SimulatedNote>Disbursement is simulated. No money has moved.</SimulatedNote>
-      <Alert variant="info">
-        <p className="break-words">
-          {`${status.label}. ${status.message}`}
-        </p>
+      {/* A failed payout is an error; "payout not started" (no attempt yet) is only a status. */}
+      <Alert variant={latest === null ? 'info' : 'destructive'}>
+        <p className="break-words">{`${status.label}. ${status.message}`}</p>
       </Alert>
       {booking ? (
         <FactList>

@@ -409,6 +409,12 @@ describe('loan-disbursement: the case page shows the disbursement', () => {
   });
 
   describe('Scenario: Failed payout on the case page', () => {
+    it('announces the failed payout as an error', async () => {
+      await renderCase(bookedAfterOutage());
+
+      expect(screen.getByRole('alert')).toHaveTextContent(OUTAGE_STATUS);
+    });
+
     it('reads "Booked, not yet disbursed. Disbursement (simulated) is unavailable (outage). Retry the disbursement; the same key cannot pay twice."', async () => {
       await renderCase(bookedAfterOutage());
 
@@ -450,6 +456,13 @@ describe('loan-disbursement: the case page shows the disbursement', () => {
   });
 
   describe('Scenario: Booked case whose payout never started (page part)', () => {
+    it('shows it as a status, not an error, since no payout failed', async () => {
+      await renderCase(mariaBookedCase([], { actions: CAN_RETRY_DISBURSEMENT }));
+
+      expect(screen.getByText(NOT_STARTED_STATUS).closest('[role="status"]')).not.toBeNull();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
     it('reads "Booked, payout not started. Retry the disbursement; the same key cannot pay twice."', async () => {
       await renderCase(mariaBookedCase([], { actions: CAN_RETRY_DISBURSEMENT }));
 
@@ -700,6 +713,11 @@ describe('loan-disbursement: the case page retries a payout only after a confirm
       }
       pending.resolve(retryResult());
       await waitFor(() => expect(nav.revalidatePath).toHaveBeenCalled());
+      await waitFor(() => {
+        for (const action of screen.getAllByRole('button', { name: /retry/i })) {
+          expect(action).toBeEnabled();
+        }
+      });
     });
   });
 

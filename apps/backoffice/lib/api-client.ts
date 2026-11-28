@@ -3,7 +3,7 @@ import {
   type AcceptOfferRequest,
   type ApplicationDetail,
   type ApplicationFormOptions,
-  APPLICATION_LIST_VIEWS,
+  ApplicationListView,
   type ApproverDecisionRequest,
   type BookingActionRequest,
   type BookingActionResult,
@@ -29,10 +29,10 @@ import {
   IDEMPOTENT_REPLAYED_HEADER,
   isApplicationStatus,
   isConsole,
+  isMismatchField,
   isRole,
+  type LoanAccountUnavailableCause,
   type LoanAccountView,
-  MISMATCH_FIGURE_LABELS,
-  MISMATCH_LINE_PART_LABELS,
   type MismatchField,
   type OfferView,
   PROBLEM_CODES,
@@ -139,6 +139,8 @@ const decisionOutcomeSchema = oneOf(Object.values(DecisionOutcome));
 const decisionGradeSchema = z.enum(['A', 'B', 'C', 'D', 'E'] satisfies DecisionGrade[]);
 const reviewReasonCodeSchema = oneOf(REVIEW_REASON_CODES);
 const unavailableCauseSchema = oneOf<ServiceUnavailableCause>(['outage', 'timeout']);
+// The loan account read adds `not_found`: the core answered that it holds no record of the booked account.
+const loanAccountCauseSchema = oneOf<LoanAccountUnavailableCause>(['outage', 'timeout', 'not_found']);
 
 const applicationFormOptionsSchema = z.object({
   applicants: z.array(z.object({ id: uuid, displayName: z.string(), customerReference: z.string() })),
@@ -332,33 +334,35 @@ const caseActionsSchema = z.object({
 // Every amount and rate is a decimal string; nothing here turns one into a number.
 // ---------------------------------------------------------------------------
 
-const SCHEDULE_FIELD = new RegExp(`^schedule\\.[1-9]\\d*\\.(${Object.keys(MISMATCH_LINE_PART_LABELS).join('|')})$`);
-
-/** A differing field as the API stores it: a known figure, or `schedule.<instalment number>.<part>`. */
-const mismatchFieldSchema = z.custom<MismatchField>(
-  (value) => typeof value === 'string' && (Object.hasOwn(MISMATCH_FIGURE_LABELS, value) || SCHEDULE_FIELD.test(value)),
-);
+/** A differing field as the API stores it: a known figure, or `schedule.<instalment number>.<part>` (core decides which). */
+const mismatchFieldSchema = z.custom<MismatchField>(isMismatchField);
 
 const attemptOutcomeSchema = oneOf(Object.values(BookingAttemptOutcome));
 
-const bookingAttemptSchema = z.object({
-  sequence: z.number().int().positive(),
-  kind: oneOf(Object.values(BookingAttemptKind)),
-  requestKind: oneOf(Object.values(BookingAttemptRequestKind)),
-  outcome: attemptOutcomeSchema,
-  unavailableCause: unavailableCauseSchema.nullable(),
-  rejectionCode: z.string().nullable(),
-  mismatchFields: z.array(mismatchFieldSchema),
-  accountNumber: z.string().nullable(),
-  netAmount: decimalString.nullable(),
-  processingFee: decimalString.nullable(),
-  disbursementReference: z.string().nullable(),
-  disbursedAmount: decimalString.nullable(),
-  resultingStatus: applicationStatusSchema,
-  resultingVersion: z.number().int(),
-  triggeredBy: reviewActorSchema,
-  createdAt: instant,
-});
+const bookingAttemptSchema = z
+  .object({
+    sequence: z.number().int().positive(),
+    kind: oneOf(Object.values(BookingAttemptKind)),
+    requestKind: oneOf(Object.values(BookingAttemptRequestKind)),
+    outcome: attemptOutcomeSchema,
+    unavailableCause: unavailableCauseSchema.nullable(),
+    rejectionCode: z.string().nullable(),
+    mismatchFields: z.array(mismatchFieldSchema),
+    accountNumber: z.string().nullable(),
+    netAmount: decimalString.nullable(),
+    processingFee: decimalString.nullable(),
+    disbursementReference: z.string().nullable(),
+    disbursedAmount: decimalString.nullable(),
+    resultingStatus: applicationStatusSchema,
+    resultingVersion: z.number().int(),
+    triggeredBy: reviewActorSchema,
+    createdAt: instant,
+  })
+  // An unavailable attempt names why (outage or timeout); the console never guesses a cause for the words it shows.
+  .refine((attempt) => attempt.outcome !== BookingAttemptOutcome.Unavailable || attempt.unavailableCause !== null, {
+    path: ['unavailableCause'],
+    message: 'An unavailable attempt needs a cause.',
+  });
 
 const bookingSchema: z.ZodType<BookingView> = z.object({
   id: uuid,
@@ -392,7 +396,7 @@ const loanAccountSchema: z.ZodType<LoanAccountView> = z.discriminatedUnion('stat
       simulated: z.literal(true),
     }),
   }),
-  z.object({ status: z.literal('unavailable'), cause: unavailableCauseSchema, accountNumber: z.string() }),
+  z.object({ status: z.literal('unavailable'), cause: loanAccountCauseSchema, accountNumber: z.string() }),
 ]);
 
 const disbursementSchema: z.ZodType<DisbursementView> = z.object({
@@ -654,9 +658,8 @@ export async function listApplications(): Promise<readonly ApplicationSummary[]>
  */
 export async function listBookingExceptions(): Promise<readonly BookingExceptionRow[]> {
   const token = await requireToken();
-  const [view] = APPLICATION_LIST_VIEWS;
   return call(
-    { method: 'GET', path: `${API_V1_BASE_PATH}/applications?view=${view}`, token },
+    { method: 'GET', path: `${API_V1_BASE_PATH}/applications?view=${ApplicationListView.BookingExceptions}`, token },
     z.array(bookingExceptionRowSchema),
   );
 }

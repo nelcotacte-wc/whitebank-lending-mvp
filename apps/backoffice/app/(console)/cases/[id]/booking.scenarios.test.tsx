@@ -68,7 +68,7 @@ const retryMock = vi.mocked(retryBooking);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const SUBMIT_ACTION = 'Submit booking for check';
-const CHECK_ACTION = 'Check and book';
+const CHECK_ACTION = 'Check, book and disburse';
 const RETRY_BOOKING_ACTION = 'Retry booking';
 const SELF_CHECK_TITLE = "You can't check your own booking";
 const MAKER_LINE = 'You prepared this booking; a different user must check it.';
@@ -466,6 +466,11 @@ describe('loan-booking: the case page lets loan operations submit the booking af
       expect(nav.revalidatePath).not.toHaveBeenCalled();
       pending.resolve(submitResult());
       await waitFor(() => expect(nav.revalidatePath).toHaveBeenCalled());
+      await waitFor(() => {
+        for (const action of screen.getAllByRole('button', { name: /submit/i })) {
+          expect(action).toBeEnabled();
+        }
+      });
     });
   });
 
@@ -565,6 +570,12 @@ describe('loan-booking: the case page lets a different supervisor check the book
       expect(dialog).toHaveTextContent(CHECK_CONFIRMATION);
     });
 
+    it('titles the dialog "Book and disburse this loan?" so it says the payout follows', async () => {
+      await renderCase(asElla());
+
+      expect(within(openCheckConfirmation()).getByRole('heading', { name: 'Book and disburse this loan?' })).toBeVisible();
+    });
+
     it('sends nothing until Ella confirms', async () => {
       await renderCase(asElla());
 
@@ -634,6 +645,7 @@ describe('loan-booking: the case page lets a different supervisor check the book
       expect(nav.revalidatePath).not.toHaveBeenCalled();
       pending.resolve(checkResult());
       await waitFor(() => expect(nav.revalidatePath).toHaveBeenCalled());
+      await waitFor(() => expect(checkAction()).toBeEnabled());
     });
   });
 
@@ -654,6 +666,25 @@ describe('loan-booking: the case page lets a different supervisor check the book
       await renderCase(asElla());
 
       expect(screen.queryByText(MAKER_LINE)).not.toBeInTheDocument();
+    });
+
+    it('says the offer figures are missing, not that another supervisor must check, when Ella may check but the case has no offer', async () => {
+      await renderCase(asElla({ offer: null }));
+
+      const panel = checkPanel();
+      expect(within(panel).getByRole('alert')).toHaveTextContent('The offer figures for this booking are missing');
+      expect(within(panel).queryByText('A loan operations supervisor other than the maker must check this booking.')).not.toBeInTheDocument();
+      expect(within(panel).queryByText(MAKER_LINE)).not.toBeInTheDocument();
+      expect(within(panel).queryAllByRole('button')).toHaveLength(0);
+    });
+
+    it('still shows the booking\'s processing fee and net proceeds when the offer is missing', async () => {
+      await renderCase(asElla({ offer: null }));
+
+      const panel = checkPanel();
+      expect(within(panel).getByRole('alert')).toHaveTextContent('The offer figures for this booking are missing');
+      expect(within(panel).getByText('Processing fee').nextElementSibling).toHaveTextContent('₱3,000.00');
+      expect(within(panel).getByText('Net proceeds').nextElementSibling).toHaveTextContent('₱147,000.00');
     });
 
     it('shows a viewer who is not the maker but cannot check the other-than-the-maker line, not the maker line', async () => {
@@ -786,6 +817,12 @@ describe('loan-booking: the case page explains a failed booking and offers a ret
       expect(screen.getByText(OUTAGE_MESSAGE)).toBeVisible();
     });
 
+    it('announces the failed booking as an error, not as information', async () => {
+      await renderCase(mariaBookingFailedCase([outageAttempt(1)], { actions: NO_CASE_ACTIONS }));
+
+      expect(screen.getByRole('alert')).toHaveTextContent(OUTAGE_MESSAGE);
+    });
+
     it('shows Ella Reyes no "Retry booking" action', async () => {
       await renderCase(mariaBookingFailedCase([outageAttempt(1)], { actions: NO_CASE_ACTIONS }));
 
@@ -890,6 +927,11 @@ describe('loan-booking: the case page explains a failed booking and offers a ret
       }
       pending.resolve(retryResult());
       await waitFor(() => expect(nav.revalidatePath).toHaveBeenCalled());
+      await waitFor(() => {
+        for (const action of screen.getAllByRole('button', { name: /retry/i })) {
+          expect(action).toBeEnabled();
+        }
+      });
     });
   });
 

@@ -1,11 +1,16 @@
 'use client';
 
-import { type ApplicationDetail, BOOKING_MESSAGES, DecisionOutcome } from '@whitebank-lending-mvp/core/api';
-import { Badge, Fact, FactList, Input, Label, Money, offerInstalmentsText, SimulatedNote } from '@whitebank-lending-mvp/ui';
+import {
+  type ApplicationDetail,
+  BOOKING_MESSAGES,
+  DecisionOutcome,
+  DESTINATION_ACCOUNT_PATTERN,
+} from '@whitebank-lending-mvp/core/api';
+import { BookingFigures, Input, Label, SimulatedNote, SyntheticBadge } from '@whitebank-lending-mvp/ui';
 import { useEffect, useState } from 'react';
 import { submitBookingAction } from './actions';
 import { BookingStepForm } from './booking-step-form';
-import { DESTINATION_ACCOUNT_PATTERN, submitConfirmationText } from './booking-text';
+import { submitConfirmationText } from './booking-text';
 import { PanelCard } from './panel-card';
 import { describedBy, Field, FieldMessage } from './review-fields';
 import { fieldMessage, type ReviewActionState } from './review-state';
@@ -55,7 +60,7 @@ function DestinationField({
   return (
     <Field>
       <Label htmlFor={DESTINATION_ID} className="flex flex-wrap items-center gap-2">
-        Destination account <Badge variant="outline">Synthetic</Badge>
+        Destination account <SyntheticBadge />
       </Label>
       <Input
         id={DESTINATION_ID}
@@ -116,16 +121,7 @@ export function BookingPanel({ application, idempotencyKey }: BookingPanelProps)
         <div className="flex flex-col gap-2">
           <h3 className="font-semibold">Figures to book</h3>
           <SimulatedNote>Quoted by core banking</SimulatedNote>
-          <FactList>
-            <Fact label="Amount">
-              <Money amount={offer.amount} /> over {offer.tenorMonths} months
-            </Fact>
-            <Fact label="Instalments">{offerInstalmentsText(offer)}</Fact>
-            <Fact label="Processing fee">
-              <Money amount={offer.processingFee} />
-            </Fact>
-            <Fact label="Net proceeds"><Money amount={offer.netProceeds} /></Fact>
-          </FactList>
+          <BookingFigures offer={offer} processingFee={offer.processingFee} netProceeds={offer.netProceeds} />
         </div>
       ) : null}
 

@@ -47,6 +47,22 @@ describe('LoanAccountPanel with the account', () => {
     expect(within(panel).getByText('Simulated core banking')).toBeVisible();
   });
 
+  it('labels the loan account number "Synthetic"', () => {
+    render(<LoanAccountPanel loanAccount={AVAILABLE} />);
+
+    const number = within(screen.getByRole('region', { name: 'Loan account' })).getByText('Account number').parentElement as HTMLElement;
+    expect(number).toHaveTextContent('SIM-LA-000321');
+    expect(number).toHaveTextContent('Synthetic');
+  });
+
+  it('says no instalments were returned when the account has no schedule lines', () => {
+    const account = AVAILABLE.status === 'available' ? AVAILABLE.account : null;
+    render(<LoanAccountPanel loanAccount={{ status: 'available', account: { ...(account as NonNullable<typeof account>), schedule: [] } }} />);
+
+    expect(screen.getByText('No instalments were returned by the simulated core banking service.')).toBeVisible();
+    expect(screen.queryByRole('table', { hidden: true })).not.toBeInTheDocument();
+  });
+
   it('lists all 36 lines, the last one with its own due date and amounts', () => {
     render(<LoanAccountPanel loanAccount={AVAILABLE} />);
 
@@ -62,6 +78,12 @@ describe('LoanAccountPanel with the account', () => {
 });
 
 describe('LoanAccountPanel when the core could not be read', () => {
+  it('Core holds no record of the booked account (page part): words a core that holds no record of the account as the API package words it', () => {
+    render(<LoanAccountPanel loanAccount={{ status: 'unavailable', cause: 'not_found', accountNumber: 'SIM-LA-000321' }} />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('core banking (simulated) holds no record of account SIM-LA-000321');
+  });
+
   it.each(['outage', 'timeout'] as const)('names the %s cause and the booked account, with no schedule', (cause) => {
     render(<LoanAccountPanel loanAccount={{ status: 'unavailable', cause, accountNumber: 'SIM-LA-000321' }} />);
 

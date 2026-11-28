@@ -3,15 +3,11 @@ import { Card, CardContent, Money, StatusPill } from '@whitebank-lending-mvp/ui'
 import Link from 'next/link';
 import { NO_VALUE } from '../no-value';
 import { LINK_CLASS } from '../problem-view';
+import { newestFirst } from './newest-first';
 
 const LIST_NAME = 'Booking exceptions, newest first';
 const EMPTY_TEXT =
   'There are no booking exceptions. Failed bookings, and booked cases that have no payout yet, are listed here.';
-
-/** Newest first, whatever order the API used. */
-function newestFirst(rows: readonly BookingExceptionRow[]): readonly BookingExceptionRow[] {
-  return [...rows].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-}
 
 /** The case page's wording of the exception: "Booking failed", "Booked, not yet disbursed" or "Booked, payout not started". */
 function exceptionLabel(row: BookingExceptionRow): string {

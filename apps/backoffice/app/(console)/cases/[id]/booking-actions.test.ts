@@ -49,8 +49,8 @@ function form(fields: Record<string, string> = {}): FormData {
   return data;
 }
 
-function result(status: ApplicationStatus, payout?: 'completed by another request'): BookingActionResult {
-  return { applicationId: CASE_ID, status, version: 7, outcome: [], ...(payout ? { payout } : {}) };
+function result(status: ApplicationStatus): BookingActionResult {
+  return { applicationId: CASE_ID, status, version: 7, outcome: [] };
 }
 
 function problem(status: number, code: ProblemCode, detail: string, fieldErrors: { field: string; message: string }[] = []) {
@@ -169,20 +169,21 @@ describe('retryBookingAction and retryDisbursementAction (loan-booking, loan-dis
     expect(cache.revalidatePath).toHaveBeenCalledWith(`/cases/${CASE_ID}`);
   });
 
+  it('leaves a booking retry whose payout another request completed to the re-read case page', async () => {
+    retryBook.mockResolvedValue({ ...result(ApplicationStatus.Booked), payout: 'completed by another request' });
+
+    const state = await retryBookingAction(INITIAL_REVIEW_STATE, form());
+
+    expect(state).toEqual(INITIAL_REVIEW_STATE);
+    expect(cache.revalidatePath).toHaveBeenCalledWith(`/cases/${CASE_ID}`);
+  });
+
   it('says so when a payout retry leaves the case booked', async () => {
     retryPayout.mockResolvedValue(result(ApplicationStatus.Booked));
 
     const state = await retryDisbursementAction(INITIAL_REVIEW_STATE, form());
 
     expect(state.problem?.message).toMatch(/did not succeed/);
-  });
-
-  it('says another request completed the payout', async () => {
-    retryPayout.mockResolvedValue(result(ApplicationStatus.Booked, 'completed by another request'));
-
-    const state = await retryDisbursementAction(INITIAL_REVIEW_STATE, form());
-
-    expect(state.problem).toEqual({ message: 'Another request already completed the payout. Reload the case to see it.', reload: true });
   });
 
   it('shows the API sentence and offers a reload when the cause cannot be retried', async () => {
