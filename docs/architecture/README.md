@@ -2,7 +2,7 @@
 
 The solution architecture of the WhiteBank Lending MVP, designed from the requirements: the PRD says what the product must do, the mechanics say how much of it this release builds. Slices are proposed against this design (AGENTS.md), and the design notes (AIM-21) are cut from it once the code is frozen.
 
-Written 2026-11-28. The delivery view reflects `main` at 5a22ca7 and the two open branches named there. The solutions-architect agent keeps it current; the product owner decides every open point.
+Written 2026-11-28. The delivery view reflects `main` at 707b5b1 and the one open branch named there (updated after slice 4a was archived on it). The solutions-architect agent keeps it current; the product owner decides every open point.
 
 ## Files
 
@@ -46,7 +46,7 @@ Higher wins when two disagree. Disagreements are listed as gaps, never resolved 
 |---|---|---|---|
 | 1 | Challenge mechanics | **Scope**: one personal loan, application to booking, staff only, web only, simulated services, no production infrastructure; the engineering standards and deliverables | Organiser material outside the repo; paraphrased in `docs/product/mvp-definition.md` §1 |
 | 2 | WhiteBank Lending PRD, Draft v0.1 | **Requirements**: principles P1–P3, roles, flows, 139 requirement IDs, non-functional targets, integrations, data ownership | Confidential, outside the repo; summarised in `docs/product/prd-analysis.md`. Cited by ID and paraphrased only |
-| 3 | AGENTS.md non-negotiables, `docs/adr/` | **Binding decisions** the design follows (ADR-001 money, Accepted; ADR-002 sign-in, Proposed). Where a requirement argues against one, it is an open decision | This repo |
+| 3 | AGENTS.md non-negotiables, `docs/adr/` | **Binding decisions** the design follows (ADR-001 money, Accepted, amended 2026-11-28; ADR-002 sign-in, Proposed). Where a requirement argues against one, it is an open decision | This repo |
 | 4 | `docs/product/` (brief.md assumptions, decisions.md, prototype-analysis.md) | **Gaps the materials leave**, filled by recorded assumptions (A-n) | This repo |
 
 Specs (`openspec/specs/`), open changes on their branches, BACKLOG.md and the code are **delivery**, not design sources. They are read to report what is built and to find where delivery differs from the design.

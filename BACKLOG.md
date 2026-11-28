@@ -4,7 +4,7 @@ Acceptance lives in each item's OpenSpec change as GIVEN/WHEN/THEN Scenarios, wr
 
 Sources: `docs/product/mvp-definition.md` (scope; "capability n" and "standard n" mean its §1 lists), `prd-analysis.md`, `prototype-analysis.md`, `brief.md`. PRD ids use the PRD's own `LND-` form. Users are seeded staff only; applicants are seeded synthetic data. Web only. The Must order splits the five slices in mvp-definition §8 into ten thinner items (see `decisions.md`, 2026-11-27), so the keys here replace the §8 keys.
 
-**Slices** (one OpenSpec change and one PR each; commits keep one ticket key each, see `decisions.md`): AIM-1 · AIM-2 + AIM-3 · AIM-4 + AIM-5 + AIM-6 · AIM-7 + AIM-8 · AIM-9 · AIM-10. Each item's "Change:" names its slice's change once proposed.
+**Slices** (one OpenSpec change and one PR each; commits keep one ticket key each, see `decisions.md`): AIM-1 · AIM-2 + AIM-3 · AIM-4 + AIM-5 + AIM-6 · AIM-7 + AIM-8 4a (simulated core and disbursement) · AIM-7 + AIM-8 4b (booking and disbursement on the lending side) · AIM-9 · AIM-10. Each item's "Change:" names its slice's change once proposed.
 
 ## Definition of done (every item)
 An item is done only when all of these hold, on top of its own Scenarios:
@@ -83,7 +83,7 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Story: As loan operations, I want to submit a booking that a loan operations supervisor approves, so that the simulated core creates exactly one loan account and repayment schedule per application.
 - Proves: capability 5 (booking maker-checker by user id, loan account and schedule, exact money and rounding per ADR-001, schedule reconciles, repeated booking cannot duplicate); simulated core banking behind its own port with an outage/timeout trigger, labelled; concurrency on the checker step and its limits written down (standard 5); video "loan account". Needs ADR-001 accepted.
 - PRD: LND-BKG-001, LND-BKG-002, LND-BKG-004, LND-WF-005, LND-CMP-011
-- Change:
+- Change: aim-7-8-simulated-core-and-disbursement (4a; 4b to follow)
 
 ## AIM-8 Disburse a booked loan
 - Status: backlog
@@ -91,7 +91,7 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Story: As loan operations, I want a booked loan disbursed through the simulated disbursement service, so that the case ends with a disbursement record that agrees with the loan account.
 - Proves: capability 5 (repeated disbursement cannot duplicate; status, decision record, loan account, schedule and disbursement record agree; every change in case history); simulated disbursement behind its own port with an outage/timeout trigger, labelled. Open: net or gross amount (mvp-definition A-2) and who triggers it (A-18).
 - PRD: LND-BKG-003, LND-BKG-004
-- Change:
+- Change: aim-7-8-simulated-core-and-disbursement (4a; 4b to follow)
 
 ## AIM-9 Bureau outage and core timeout are handled safely
 - Status: backlog

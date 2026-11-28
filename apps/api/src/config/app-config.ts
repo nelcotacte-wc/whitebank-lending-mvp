@@ -6,7 +6,13 @@ import {
   type StaffAuthConfig,
 } from '@whitebank-lending-mvp/base';
 import { ENVIRONMENTS, Environment, isEnvironment, MAX_SESSION_MINUTES } from '@whitebank-lending-mvp/core';
-import { FAULT_MODES, type FaultMode, isFaultMode } from '../adapters/simulated-service-faults';
+import {
+  CORE_BANKING_FAULT_MODES,
+  FAULT_MODES,
+  type FaultMode,
+  isCoreBankingFaultMode,
+  isFaultMode,
+} from '../adapters/simulated-service-faults';
 
 /**
  * The JWT secret this repository once published in .env.example. Anyone could
@@ -36,6 +42,12 @@ export interface SimulatedServicesConfig {
 
 export const DEFAULT_SERVICE_TIMEOUT_MS = 3000;
 
+/** Fault modes for the simulated core banking and disbursement services (simulated-core-banking and simulated-disbursement specs, design D7). */
+export interface SimulatedCoreConfig {
+  readonly coreBankingMode: FaultMode;
+  readonly disbursementMode: FaultMode;
+}
+
 export interface AppConfig {
   readonly environment: Environment;
   readonly port: number;
@@ -43,6 +55,7 @@ export interface AppConfig {
   readonly database: DatabaseConfig;
   readonly auth: StaffAuthConfig;
   readonly simulatedServices: SimulatedServicesConfig;
+  readonly simulatedCore: SimulatedCoreConfig;
   /** True when JWT_SECRET was unset and `auth.jwtSecret` is a random key for this process. */
   readonly jwtSecretGenerated: boolean;
 }
@@ -86,6 +99,10 @@ export function loadAppConfig(env: Env): AppConfig {
       creditBureauMode: reader.enumeration('SIM_CREDIT_BUREAU_MODE', FAULT_MODES, isFaultMode, 'normal'),
       kycAmlMode: reader.enumeration('SIM_KYC_AML_MODE', FAULT_MODES, isFaultMode, 'normal'),
       timeoutMs: reader.integer('SIM_SERVICE_TIMEOUT_MS', { min: 100, max: 10_000, fallback: DEFAULT_SERVICE_TIMEOUT_MS }),
+    },
+    simulatedCore: {
+      coreBankingMode: reader.enumeration('SIM_CORE_BANKING_MODE', CORE_BANKING_FAULT_MODES, isCoreBankingFaultMode, 'normal'),
+      disbursementMode: reader.enumeration('SIM_DISBURSEMENT_MODE', FAULT_MODES, isFaultMode, 'normal'),
     },
   };
   reader.throwIfInvalid();

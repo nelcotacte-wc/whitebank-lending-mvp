@@ -100,6 +100,6 @@ erDiagram
 | AuditEvent beyond case history, Document, Task, Collateral, CollectionCase, ModelVersion | Lending | Deferred (G-27; mechanics scope) | none |
 | Core product catalogue, customer, settlement accounts | Core | Deferred: lending passes rate and fee rate per call (G-26) | none |
 
-Money (ADR-001): `numeric(15,2)` amounts and `numeric(7,4)` percent rates; decimal strings in JSON; arithmetic through one decimal.js helper. Add-on interest rounded half-up to the centavo (the R4 wording is G-6); instalments half-up with the remainder on the last; the schedule must reconcile before it is stored.
+Money (ADR-001): `numeric(15,2)` amounts and `numeric(7,4)` percent rates; decimal strings in JSON; arithmetic through one decimal.js helper. Add-on interest rounded half-up to the centavo (ADR-001 amendment, 2026-11-28, R4); instalments half-up with the remainder on the last; the schedule must reconcile before it is stored.
 
 **MVP scope:** both schemas share one database and one login (MVP-only, G-16); no foreign key crosses them, and the application id travels to the core as an opaque external reference.
