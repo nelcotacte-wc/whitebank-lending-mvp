@@ -93,7 +93,8 @@ erDiagram
 | Application, ConsentRecord | Lending | In scope | `applications`, `application_consents` |
 | Check result | Lending | Kept inside the decision record, not its own entity | `decision_records.service_results` |
 | DecisionRecord | Lending | In scope | `decision_records` |
-| Recommendation, ApprovalDecision, Offer, BookingRequest | Lending | In scope | not delivered yet (§13) |
+| Recommendation, ApprovalDecision, Offer | Lending | In scope | `recommendations`, `approval_decisions`, `offers`, plus `offer_acceptances` for the acceptance (§13; the entity is missing above, G-36) |
+| BookingRequest | Lending | In scope | not delivered yet (§13) |
 | LoanReference, DisbursementReference | Lending, pointing at the core | In scope | not delivered yet |
 | CaseEvent | Lending | In scope (WF-011) | `case_events` |
 | LoanAccount, ScheduleLine, Disbursement, ProcessedKey | Core | Simulated | `core_sim.*` |
