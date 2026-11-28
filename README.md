@@ -92,26 +92,36 @@ API. Each gives the same fixed result for each seeded applicant every time, and
 neither ever contacts a real provider or a real watchlist. Their results are
 labelled "Simulated" in the API, in the decision record and in the console.
 
+The simulated core banking and disbursement services run inside the API too. They
+are described in [docs/simulated-core.md](docs/simulated-core.md).
+
 Each service has its own fault mode, set with an environment variable:
 
 | Variable | Values | Default |
 |---|---|---|
 | `SIM_CREDIT_BUREAU_MODE` | `normal`, `outage`, `timeout` | `normal` |
 | `SIM_KYC_AML_MODE` | `normal`, `outage`, `timeout` | `normal` |
+| `SIM_CORE_BANKING_MODE` | `normal`, `outage`, `timeout`, `timeout_after_commit` | `normal` |
+| `SIM_DISBURSEMENT_MODE` | `normal`, `outage`, `timeout` | `normal` |
 | `SIM_SERVICE_TIMEOUT_MS` | whole milliseconds, 100 to 10000 | `3000` |
 
 - `normal`: the service answers with its fixed result.
 - `outage`: every call to the service fails at once as unavailable.
-- `timeout`: the service gives no answer, and the call is treated as unavailable
-  once `SIM_SERVICE_TIMEOUT_MS` has passed.
+- `timeout`: the service gives no answer. For the credit bureau and KYC/AML, the call
+  is treated as unavailable once `SIM_SERVICE_TIMEOUT_MS` has passed. Core banking and
+  disbursement calls wait for the caller's own deadline instead; `SIM_SERVICE_TIMEOUT_MS`
+  does not apply to them.
+- `timeout_after_commit` (core banking only): the account is stored, then the call gives
+  no answer. A retry with the same idempotency key returns the stored account. See
+  [the safe retry](docs/simulated-core.md#timeout_after_commit-and-the-safe-retry).
 
 An unavailable service never approves an application and never invents a score.
 The case is referred to a person, unless the data that is available is already
 enough to decline it. The decision record shows which service was unavailable and
 why (outage or timeout).
 
-The API refuses to start if a mode is not one of the three values or the timeout
-is outside 100 to 10000. The error names the variable and never prints its value.
+The API refuses to start if a mode is not one of the values in the table, or if the
+timeout is outside 100 to 10000. The error names the variable and never prints its value.
 
 To start the stack with the credit bureau down:
 
@@ -217,10 +227,12 @@ before running it again.
   and the replay check. Not built yet: referral review, approvals, offers and
   e-signature, booking and disbursement. Each console's landing page lists what is
   planned and which backlog item delivers it.
-- The credit bureau and KYC/AML screening are simulations behind interfaces in
-  `packages/contracts`, labelled as simulated. Core banking, e-signature and
-  disbursement do not exist yet; when they arrive they will be simulations too.
-  No real provider is called.
+- The credit bureau, KYC/AML screening, core banking and disbursement are
+  simulations behind interfaces in `packages/contracts`, labelled as simulated.
+  E-signature does not exist yet; when it arrives it will be a simulation too.
+  No real provider is called. Core banking and disbursement have no screens or
+  booking flow yet; their records and fault modes are described in
+  [docs/simulated-core.md](docs/simulated-core.md).
 - The customer site is a placeholder page. It has no sign-in and no application form.
 - Sign-in is for local testing only: no SSO and no MFA.
 
