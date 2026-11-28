@@ -471,9 +471,10 @@ before running it again.
 - Reading a case with a stored loan account asks the simulated core for it, so the read can
   wait up to `SIM_SERVICE_TIMEOUT_MS` while the core is in `timeout` mode. The page shows the
   cause; nothing is hidden.
-- The page behaviour of the consoles (layout at phone and desktop width, the
-  sign-in and landing screens) is checked by hand only. There are no browser
-  tests yet.
+- Browser journeys (Playwright, Chromium, desktop and phone widths) cover sign-in and
+  landing, application capture, outcomes and the decision record, duplicates and
+  unauthorized access, in `apps/e2e`; see `apps/e2e/README.md`. The booking, payout and
+  exceptions screens (slice 4b) have no browser journey yet, so check them by hand.
 
 ## Where things live
 
