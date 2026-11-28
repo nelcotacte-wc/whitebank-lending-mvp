@@ -1,5 +1,6 @@
 import {
   type ApplicationDetail,
+  ApplicationStatus,
   APPLICATION_STATUS_LABELS,
   CONSENT_CHANNEL_LABELS,
   CONSENT_LABELS,
@@ -28,17 +29,24 @@ import type { ReactNode } from 'react';
 import { NO_VALUE } from '../../no-value';
 import { LINK_CLASS } from '../../problem-view';
 import { ApproverPanel } from './approver-panel';
+import { BookingCheckPanel } from './booking-check-panel';
+import { BookingFailurePanel } from './booking-failure-panel';
+import { BookingPanel } from './booking-panel';
+import { showsDisbursementPanel } from './booking-text';
+import { DisbursementPanel } from './disbursement-panel';
+import { LoanAccountPanel } from './loan-account-panel';
 import { OfferPanel } from './offer-panel';
 import { showsOfferPanel } from './offer-text';
 import { PanelCard } from './panel-card';
 import { RecommendationPanel } from './recommendation-panel';
+import { RecordsAgreePanel } from './records-agree-panel';
 import { hasReviewHistory, ReviewHistory } from './review-summaries';
 
 export interface CaseDetailViewProps {
   readonly application: ApplicationDetail;
   /** The replay section's content, present only when `?replay=1` was requested. */
   readonly replay?: ReactNode;
-  /** The key a recommendation, decision or acceptance sent from this render carries. */
+  /** The key a recommendation, decision, acceptance or booking step sent from this render carries. */
   readonly idempotencyKey: string;
 }
 
@@ -146,6 +154,19 @@ export function CaseDetailView({ application, replay, idempotencyKey }: CaseDeta
         />
       ) : null}
       {showsOfferPanel(application) ? <OfferPanel application={application} idempotencyKey={idempotencyKey} /> : null}
+
+      {application.actions.submitBooking ? <BookingPanel application={application} idempotencyKey={idempotencyKey} /> : null}
+      {application.status === ApplicationStatus.BookingPendingCheck && application.booking !== null ? (
+        <BookingCheckPanel application={application} idempotencyKey={idempotencyKey} />
+      ) : null}
+      {application.status === ApplicationStatus.BookingFailed ? (
+        <BookingFailurePanel application={application} idempotencyKey={idempotencyKey} />
+      ) : null}
+      {showsDisbursementPanel(application) ? (
+        <DisbursementPanel application={application} idempotencyKey={idempotencyKey} />
+      ) : null}
+      {application.loanAccount !== null ? <LoanAccountPanel loanAccount={application.loanAccount} /> : null}
+      {application.recordsAgree !== null ? <RecordsAgreePanel recordsAgree={application.recordsAgree} /> : null}
 
       {hasReviewHistory(application) ? (
         <PanelCard id="review-heading" title={application.actions.decide ? 'Earlier on this case' : 'Review'}>

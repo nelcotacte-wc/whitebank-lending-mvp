@@ -58,8 +58,8 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - Smaller fixes: base and API tests shared one test database and could race (separate databases now); the throttler needed a clock-driven store to test the 60-second window; the Dockerfiles installed turbo with npm (now `pnpm dlx`); an ESLint path setting only worked from the repo root.
   - Next.js 16 differs from the design in small ways (the `proxy.ts` name, async `cookies()`, `retry` in `error.tsx`, streamed redirects); recorded in design D11.
   - CI caught what the local run missed: on the PR, the API e2e `beforeAll` hooks timed out at Jest's 5 s default, because re-seeding staff hashes six passwords at bcrypt cost 12 (about 1.3 s on my Mac, several seconds on a GitHub runner). `packages/base` already had a 30 s test timeout for the same reason; the API suite got the same, with no assertion or bcrypt cost changed. Confirmed locally (sign-in suite 105/105, full API suite 464/464 in 107 s) and the PR's checks then passed. CI also showed `--affected` falling back to "everything changed" because the checkout has no local `main` branch.
-- **What I decided myself**: <!-- for me to confirm --> JWT with `@nestjs/jwt` + `bcryptjs`, no passport; the full §3 seed in AIM-1; approval of dependency groups A and B; Swagger as a public exception outside production; applying the verifier's fixes; a qa-tester pass on the seed data written before the agent routing existed; JSON-only bodies and the unusable-header scenario; fixing both /spec-review gaps before code review.
-- **Ownership check (me)**: <!-- to be written by me -->.
+- **What I decided myself**: JWT with `@nestjs/jwt` + `bcryptjs`, no passport; the full §3 seed in AIM-1; approval of dependency groups A and B; Swagger as a public exception outside production; applying the verifier's fixes; a qa-tester pass on the seed data written before the agent routing existed; JSON-only bodies and the unusable-header scenario; fixing both /spec-review gaps before code review.
+- **Ownership check (me)**:
 ### AIM-21 Solution architecture, first part — 2026-11-28 (draft by Claude; the design notes come later from the frozen code)
 - **Asked Claude to**: write the solution architecture like a solutions architect would, from the PRD and the challenge requirements, before slice 2 merges, and add an agent that keeps it current.
 - **Context given**: the PRD and mechanics re-read in full (kept outside the repo because the PRD is confidential), AGENTS.md, the ADRs, the AIM-1 specs, docs/product/, and the open slice 2 and slice 4a changes read from their branches.
@@ -69,8 +69,8 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - The first draft took specs, open changes and tickets as sources ranked above the PRD, so every diagram was labelled by slice and the PRD was only a comparison view. I pointed out that the architecture should come from the requirements, not the tickets; the agent's source order was changed (mechanics for scope, PRD for requirements, then ADRs; specs and tickets are delivery) and the documents were restructured.
   - The PRD-first pass put requirements no ticket covered back into the design: a core quote so the offer matches what is booked, one supervisor check covering booking and disbursement, a defined meaning for a failed booking, and the authority applied stored with each approval. Each is listed as a gap for me to decide.
   - <!-- for me: anything I changed after reading it -->
-- **What I decided myself**: write the architecture before slice 2 merges; add a solutions-architect agent; keep the work under AIM-21. <!-- for me to confirm -->
-- **Ownership check (me)**: <!-- to be written by me -->.
+- **What I decided myself**: write the architecture before slice 2 merges; add a solutions-architect agent; keep the work under AIM-21.
+- **Ownership check (me)**:
 
 ### AIM-2 + AIM-3 Capture an application and decide it automatically — 2026-11-28 (draft by Claude; ownership check still open)
 - **Asked Claude to**: propose AIM-2 and AIM-3 as one OpenSpec change (slice 2: capture and submit an application, then decide it automatically with an immutable decision record and a replay check), then build it group by group.
@@ -108,8 +108,8 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - Spec review: the outage label (same fix as the security item above), the breakpoint aligned across the artifacts, and short sample consent texts added (`CONSENT_TEXTS`, marked as sample wording, stored as version v1).
   - Code review: the blocking rule-label defect and the other findings listed above. Rejected: renaming the database constraint (first pass), because the migration had already run on local databases; a test pins the generated name instead.
   - Deferred follow-ups: composite tenant foreign keys; a shared link class; a Pill primitive; the text-xs nit; a further split of the decision function into smaller parts (code review, second pass); a confirm step on submit (AIM-4); a browser check at 360 px and the console sign-in form post (AIM-10). Known limitation: the KYC/AML result for an unknown applicant is an invented default that reads as "identity not verified".
-- **What I decided myself**: <!-- for me to confirm --> the three product-owner calls of 2026-11-28 in `docs/product/decisions.md`: a simulated-service outage refers the case now, with the admin-console control left for AIM-9; capture, submit and decide is one action with an `Idempotency-Key`, with drafts left for AIM-16; the officer types the verified monthly income from the payslip, with no OCR. Also slice 2 as one change and one PR, per the slicing entry in the same file.
-- **Ownership check (me)**: <!-- to be written by me -->.
+- **What I decided myself**: the three product-owner calls of 2026-11-28 in `docs/product/decisions.md`: a simulated-service outage refers the case now, with the admin-console control left for AIM-9; capture, submit and decide is one action with an `Idempotency-Key`, with drafts left for AIM-16; the officer types the verified monthly income from the payslip, with no OCR. Also slice 2 as one change and one PR, per the slicing entry in the same file.
+- **Ownership check (me)**:
 
 ### AIM-7 + AIM-8 (slice 4a) Simulated core banking and disbursement — 2026-11-28 (draft by Claude; ownership check still open)
 - **Asked Claude to**: explore and propose the part of AIM-7 + AIM-8 that doesn't depend on applications, as its own change in a separate worktree: the ADR-001 schedule, `CoreBankingPort` and `DisbursementPort`, simulated adapters with a `core_sim` migration, idempotency that survives a timeout after the core commits, unique constraints, and fault switches set from config. Out of scope: booking flow, maker-checker, statuses, case history, net vs gross, screens. No new dependencies; don't touch slice 2's modules or adapters. Later: rebase onto slice 2's branch, then onto main once slice 2 merged; then three changes from the architecture review (G-1 quote, G-8 spec delta, G-6 ADR amendment).
@@ -186,7 +186,7 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - One change and one PR for the three items, per the slicing in BACKLOG.md.
   - I registered the migration and made every commit myself.
   - Left for later: whether the approver's decline and return fields should appear only after choosing one, and whether the offer shows its rate as "1.6%" like the confirmations.
-- **Ownership check (me)**: <!-- to be written by me -->.
+- **Ownership check (me)**:
 
 ### AIM-25 Version the staff API under /api/v1 — 2026-11-28 (draft by Claude; ownership check still open)
 - **Asked Claude to**: add AIM-25 to the backlog, draft ADR-005 (URI versioning, unversioned health and docs, a version bumped only for a breaking change), then, once I accepted it, propose one change with paths only: one switch in the API bootstrap, one shared base-path constant for both consoles and the API tests, the route audit kept, and `instance` carrying the versioned path. No code until slice 3 was on main. Later I asked for parallel agents to go faster.
@@ -331,3 +331,126 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - `pnpm test` runs only the stack checks, with no stack and no browser, so CI can lint, typecheck and test the package without Docker.
 
   *Why this way:* I couldn't reset the shared stack without destroying slice 3's data, so the e2e stack got its own project. I split AIM-10 so the browser proof didn't wait for slices 3 and 4b. Wherever a test could pass while the product is wrong (a form retry, partial text matches, a partial run counting as full), I chose the stricter check.
+
+### AIM-7 + AIM-8 (slice 4b) Book an approved loan and pay out its net proceeds — 2026-11-28 (draft by Claude, ownership check included; for me to review)
+- **Asked Claude to**:
+  - Work in its own worktree and branch (`feat/AIM-7-8-lending-booking`).
+  - Draft ADR-003 from my recommendations on gaps G-4 (net payout), G-5 (one supervisor check), G-11 (BOOKING_FAILED with a cause and a loan operations retry), G-14 (version check and deadline), G-21 (compare money figures only) and G-24 (synthetic destination), with every decision grounded in the PRD and the mechanics. Set ADR-002 to Accepted.
+  - After I accepted ADR-003, propose slice 4b as one change, with a gate task, a test task for every Scenario and the proposal-verifier before any code.
+  - Then apply it one task group at a time, stopping after each group for review, with agents in parallel where the work allowed. Rebase onto main twice (AIM-25 versioning, then slice 3 and the AIM-10 harness). Run spec review, then code review, and fix what they found.
+- **Context given**:
+  - BACKLOG.md (AIM-7, AIM-8, definition of done) and AGENTS.md.
+  - ADR-001 (the core owns the schedule), ADR-004 (offer figures from the core) and ADR-005 (paths from `API_V1_BASE_PATH`, never a literal `/api/...`).
+  - `docs/architecture/` and the gap list; the PRD and mechanics documents.
+  - Slice 4a's ports and simulators, and slice 3's specs.
+  - My lane rules: ask before every `docker compose` start, stop or down, because lane B shares the machine; synthetic data only.
+- **Claude produced**:
+  - ADR-003, rules R1–R8 each with its PRD basis and trade-off, and four dated amendments:
+    - the staff user who made the request is the history actor, with no system actor and no names in reasons;
+    - a deadline on every port call;
+    - a replay returns the original result, or what the request has recorded so far while it is still running;
+    - a failed payout is recorded only on a case nothing else has moved.
+  - The change `openspec/changes/aim-7-8-booking-and-disbursement`: proposal, design D1–D13 with assumptions 4b-1 to 4b-9, five spec deltas (loan-booking, loan-disbursement, application-lifecycle, role-access, simulated-disbursement), and 32 tasks in 11 groups.
+  - Three migrations: the payout destination on the simulated disbursement, the four append-only booking tables with their triggers and grants, and a follow-up that scopes the request-key uniques to the tenant.
+  - The code, by layer:
+    - submit, check (book, then pay out in the same request), booking retry and payout retry, each idempotent on a server-made key with a fingerprint of action, case, body and user;
+    - the records-agree comparison and the loan account read from the simulated core;
+    - the booking exceptions list;
+    - the staff console panels: booking, check, booking failure, loan account and schedule, disbursement, records agree, and the exceptions tab;
+    - a guard test that stops a server component calling a non-component export of a client module.
+  - Agent routing:
+    - backend-dev for groups 1–7 and 11;
+    - frontend-dev for group 8;
+    - implementer for the boundary lint (group 9);
+    - documenter and product-analyst for docs and backlog;
+    - qa-tester after each group, from the spec Scenarios only;
+    - proposal-verifier before code;
+    - reviewer, security-reviewer and design-reviewer in fresh context.
+- **How it was verified**:
+  - Proposal-verifier: APPROVE on the fourth pass.
+  - Task 11.1 through the API on the 4b Compose stack (its own project and ports, away from lane B):
+    - F1 ended DISBURSED with net proceeds "147000.00", and F2 with "117600.00";
+    - records agreed field by field, and every history entry appeared in order;
+    - §8c: with the core in `timeout_after_commit`, the check ended BOOKING_FAILED; the retry after the core came back booked and paid out against the one account the core already held.
+  - The AIM-10 browser journeys on a fresh e2e stack (also its own project and ports): 52/52 after the crash fix below.
+  - `/spec-review`: findings S1–S4, T1–T8, P1 and P2, all fixed, then clean. `openspec validate --strict` passes.
+  - `/code-review`:
+    - The reviewer, the security-reviewer (pass with fixes: two low, two info) and the design-reviewer (approve with should-fix items) ran in fresh context.
+    - After the fixes, the reviewer rejected once for a regression (below). After that fix it approved, with lint, typecheck, focused tests, `openspec validate` and both gitleaks scans clean.
+    - A narrow security re-check of the eight fix commits passed: both findings fixed, nothing loosened (roles, maker-checker, fingerprint, append-only, money), its 100 DB and unit tests green, and gitleaks clean.
+  - Final runs on the committed tree:
+    - lint, typecheck and build: all tasks pass;
+    - tests: api 2548, base 1419, backoffice 1047, core 437, ui 281, admin 175, contracts 60, web 6, e2e stack checks 35.
+    - The first full run under load from a parallel review failed 105 api, 3 base and 5 backoffice tests, all on 30-second set-up timeouts or dropped database connections. The same three suites passed in full when run alone.
+  - Migrations, up and down in a rolled-back transaction on a scratch test database:
+    - the destination migration refuses NULL, 9 digits, 17 digits and letters, and accepts 10 and 16 digits; down removes the column and its check;
+    - the booking tables migration removes and restores the four tables and their guard functions, and the API login keeps only SELECT and INSERT;
+    - the tenant-scoping migration's down restores the global uniques and drops the index, and up adds the tenant-scoped uniques and the index back.
+  - Manual test (me) in the browser, on a clean 4b stack with the four seeded staff users:
+    - **Prepare:** cases A (Maria Santos), B (Joel Reyes) and C (Nico Villareal) reached Offer accepted. Case D was auto-approved because I mistyped an income, so I left it out.
+    - **Submit:** the destination refusals, the confirmation with its figures, Booking pending check, and the maker seeing that another user must check, with no check button.
+    - **Happy path (A):** the figures, the loan account and schedule, the payout panel, records agree, the history in order, and phone width.
+    - **Core outage (B):** the check and Marco's retry both failed, with no account created and no payout.
+    - **Payout outage (B):** booked but not disbursed, and Ella, the supervisor, has no retry.
+    - **Payout retry (B):** disbursed, the schedule correct, and the exceptions tab empty.
+    - **Timeout after commit (C):** one core account, reused by the retry.
+    - **Loan officer:** Paolo sees no booking, check or retry action.
+    - **Skipped:** the stale-page and double-click negatives in the browser. Backoffice Scenario tests and the API's CONCURRENT_UPDATE and idempotency tests cover them.
+- **Corrected or rejected**:
+  - Proposal-verifier, three rounds before APPROVE. The fixes, which I decided:
+    - CONCURRENT_UPDATE for a stale page;
+    - a "Booked, payout not started" state;
+    - a replay returns the original result, and the same key from a different user is refused;
+    - a structured history actor, never the supervisor's name in reason text;
+    - the action in the request fingerprint;
+    - the outcome stored on the check's own result record;
+    - console tests and a permanent boundary test.
+  - The case page crashed: a server component called a helper exported from a `'use client'` module. The helper moved to a plain module, and a guard test now scans for the pattern, through the `@/` alias, namespace imports, re-exports and `lib/` too.
+  - `/spec-review`: the spec said the check was stored before the core was called, the reverse of the code, so the order was fixed in the spec. "Not compared" and the view of a user who may not check were added to the spec, and loose tests were tightened.
+  - Security review, both low findings fixed:
+    - Replay lookups and two request-key uniques were not scoped to the tenant. The repositories now filter by tenant, and a new migration scopes the uniques, since an applied migration is never edited.
+    - A payout retry did not re-check the previous payout attempt inside the transaction that moves the case.
+  - The first fix for the re-check ran it inside the shared payout step, so a check or a booking retry would also have been refused after an earlier failed payout, against the spec. The reviewer caught it. The re-check is now a hook that only the payout retry supplies, with tests that the check and booking retry are not refused.
+  - Code review also gave:
+    - one destination pattern shared from core;
+    - a spec Requirement and tests for a booked account the core holds no record of;
+    - dead code removed;
+    - the fee and net shown on the check panel even without an offer;
+    - one shared helper for the status after a book.
+  - My manual test: the first payout attempt on case B read "Attempt 4", because booking and payout attempts share one count. The list now numbers attempts by their position in it, with a test.
+  - Noted, not changed:
+    - All cases shows a plain Booked badge for a booked case whose payout failed. The spec puts that wording on the case page and the exceptions tab only.
+    - The security re-check's info notes: a booking retry checks the previous book attempt before calling the core and not again under the row lock (unconfirmed, and it needs the core to answer one key two different ways, which the simulator never does); the advisory lock hashes the key without the tenant, so two tenants with the same key only wait on each other.
+- **What I decided myself**:
+  - ADR-003: R1 net payout and R8 a failed payout leaves the case booked. I accepted both, along with the rest of the ADR and its amendments, and added that the maker may retry.
+  - Every decision tied to the PRD and the mechanics rather than to convenience.
+  - The proposal-verifier fixes listed above, and answering a mid-flight replay with what the request has recorded so far rather than a 409.
+  - Rebasing rather than merging onto main, twice, and running agents in parallel.
+  - A separate Compose stack and Postgres on 5434 for this branch, and a separate e2e stack, so lane B was never touched.
+  - Fixing all the code review findings, and tenant scoping as a new migration.
+  - The manual test plan, leaving step 8 to the automated tests, and keeping the All cases badge as specified.
+  - I made every commit myself.
+- **Ownership check (me)**: *What it does:* 4b takes an accepted offer to a paid-out loan under maker-checker.
+  - **Submit:** loan operations submits the booking with the borrower's synthetic payout account (10 to 16 digits). The server makes and stores two keys then: one for the core booking and one for the payout. The case waits in Booking pending check.
+  - **Check:** a supervisor who is not the maker checks it. The server compares user ids before calling the core and again in the transaction that moves the case, and a database trigger refuses it too. In that one request:
+    - the simulated core opens the account;
+    - the account is compared with the accepted offer by value: principal, tenor, rates, fee, interest, total, and every schedule line, but never dates;
+    - the case moves to Booked;
+    - the net proceeds (principal minus the fee, both from the core's account) are paid out;
+    - the payout is compared with the account, and the case moves to Disbursed.
+  - **Failed booking:** an outage or timeout moves the case to Booking failed with that cause. Loan operations, the maker included, retries with the same key. If the core committed before timing out, the retry gets back the account it already holds, not a second one. A rejected or mismatched booking can't be retried; the page says to escalate.
+  - **Failed payout:** the case stays Booked and appears in the booking exceptions list. Only loan operations retries it, with the same payout key, so it can't pay twice.
+  - **Every action:** asks for confirmation first and is idempotent. A repeat with the same key, action, case, body and user returns the first result, and anything else under that key is refused. All of this is scoped to the tenant. Two people acting on one case at once get one winner and a clear conflict. No lock is held while the core or the payout service is called, and every call has a deadline.
+  - **Records:** bookings, checks, attempts and outcomes are append-only, and the API's login can only read and insert. Every status change writes a history entry naming the staff user whose request made it. The case page shows the loan account and schedule read from the core, the payout, and whether the records agree, all labelled simulated.
+
+  I walked it myself: a happy path, a core outage, a payout outage and a timeout after commit, as three roles, on a clean stack.
+
+  *Why this way:* each rule in ADR-003 comes from the PRD where it speaks and the prototype or mechanics where it is silent.
+  - **Net payout (R1):** the PRD sets no amount and the prototype pays net. Lending does one subtraction on the core's own figures, so the core still owns every schedule and balance.
+  - **One check books and pays out (R2):** the PRD lists booking and disbursement as one maker-checker pair. The check already fixes the payout's amount and destination, so a second check would check nothing new.
+  - **Maker may retry:** the retry repeats exactly the request a different supervisor checked, and the core refuses anything else under that key. That lets one operations user on duty recover a failed booking.
+  - **Version check, no lock across the call (R5):** the core replays the key, so a version check is just as safe and keeps transactions short.
+  - **Money figures only (R7):** dates are fixed on the booking day, so comparing them would make every booking a day after the quote fail.
+  - **Failed payout leaves the case Booked (R8):** the account really exists. A new status would cost a migration and say less.
+  - **Accepted limits:** a rejected or mismatched booking has no way forward in this release, and third-party payout is deferred.
+  - **Tenant scoping:** it came as a new migration because an applied migration is never edited.

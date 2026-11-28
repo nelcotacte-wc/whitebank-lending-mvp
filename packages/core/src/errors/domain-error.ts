@@ -1,5 +1,6 @@
 import type { ServiceUnavailableCause } from '../api/applications';
 import { APPLICATION_STATUS_LABELS, type ApplicationStatus } from '../api/application-status';
+import { BOOKING_MESSAGES, type RetryBlockingCause } from '../api/booking';
 import type { FieldError } from '../api/contracts';
 import { INPUT_MESSAGES } from '../api/limits';
 import { ProblemCode } from '../api/problem-codes';
@@ -164,5 +165,23 @@ export class OfferNotAvailableError extends DomainError {
 
   constructor(detail: string) {
     super(detail);
+  }
+}
+
+/** 403: the user who submitted the booking tried to check it. Compared by user id, whatever role they hold now. */
+export class SelfCheckNotAllowedError extends DomainError {
+  readonly code = ProblemCode.SelfCheckNotAllowed;
+
+  constructor() {
+    super(BOOKING_MESSAGES.selfCheck);
+  }
+}
+
+/** 409: the latest attempt was refused or didn't match, so a retry can't fix it. The detail names the cause and says to escalate. */
+export class RetryNotAvailableError extends DomainError {
+  readonly code = ProblemCode.RetryNotAvailable;
+
+  constructor(readonly blockingCause: RetryBlockingCause) {
+    super(BOOKING_MESSAGES.retryNotAvailable(blockingCause));
   }
 }

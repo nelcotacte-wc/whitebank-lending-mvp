@@ -18,6 +18,7 @@ import { RuleResultList } from './components/rule-result-list';
 import { ScoreBreakdown } from './components/score-breakdown';
 import { SimulatedBadge } from './components/simulated-badge';
 import { SimulatedNote } from './components/simulated-note';
+import { SyntheticBadge } from './components/synthetic-badge';
 import { StatusPill } from './components/status-pill';
 
 describe('FactList', () => {
@@ -90,6 +91,13 @@ describe('SimulatedBadge', () => {
   it('says "Simulated"', () => {
     render(<SimulatedBadge />);
     expect(screen.getByText('Simulated')).toBeVisible();
+  });
+});
+
+describe('SyntheticBadge', () => {
+  it('says "Synthetic"', () => {
+    render(<SyntheticBadge />);
+    expect(screen.getByText('Synthetic')).toBeVisible();
   });
 });
 

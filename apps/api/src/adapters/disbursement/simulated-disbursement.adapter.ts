@@ -121,6 +121,7 @@ export class SimulatedDisbursementAdapter implements DisbursementPort {
         idempotencyKey: request.idempotencyKey,
         loanAccountId: account.id,
         amount,
+        destinationAccount: request.destinationAccount,
         disbursedAt: now,
       })
       .returning('reference')
@@ -134,6 +135,7 @@ export class SimulatedDisbursementAdapter implements DisbursementPort {
       idempotencyKey: request.idempotencyKey,
       loanAccountId: account.id,
       amount,
+      destinationAccount: request.destinationAccount,
       disbursedAt: now,
     };
   }

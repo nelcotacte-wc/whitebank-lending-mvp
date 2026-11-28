@@ -57,6 +57,33 @@ export default tseslint.config(
     },
   },
   {
+    // G-16: lending reaches the simulated core only through the ports in packages/contracts.
+    // Outside adapters/, the core-sim, core-banking and disbursement internals are off limits;
+    // the core-sim barrel and module file stay importable so AppModule can wire the core.
+    files: ['apps/api/src/**/*.ts'],
+    ignores: ['apps/api/src/adapters/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/adapters/core-sim/**',
+                '**/adapters/core-banking/**',
+                '**/adapters/disbursement/**',
+                '!**/adapters/core-sim/index',
+                '!**/adapters/core-sim/simulated-core.module',
+              ],
+              message:
+                'Lending code reaches the simulated core only through the ports in packages/contracts (G-16); import the adapter module file, not its internals.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.spec.ts', '**/*.e2e-spec.ts', '**/*.test.{ts,tsx}', '**/test/**/*.ts'],
     rules: {
       // supertest bodies and jest matchers are typed as any.

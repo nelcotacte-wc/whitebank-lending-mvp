@@ -284,6 +284,11 @@ export interface OfferView {
   readonly interest: string;
   readonly totalOfPayments: string;
   readonly processingFee: string;
+  /**
+   * What the borrower will receive: the amount less the processing fee, e.g. "147000.00". The figure
+   * the booking's submit panel shows before a booking exists; the payout is made from the same arithmetic.
+   */
+  readonly netProceeds: string;
   /** Instalments 1 to n-1, read from the schedule. */
   readonly regularInstalment: string;
   /** Instalment n, read from the schedule. */
@@ -339,4 +344,12 @@ export interface CaseActions {
   readonly decide: boolean;
   readonly prepareOffer: boolean;
   readonly acceptOffer: boolean;
+  /** Loan operations on an OFFER_ACCEPTED case with no booking (AIM-7). */
+  readonly submitBooking: boolean;
+  /** A loan operations supervisor other than the maker, on a BOOKING_PENDING_CHECK case. False for the maker. */
+  readonly checkBooking: boolean;
+  /** Loan operations on a BOOKING_FAILED case whose latest cause is `unavailable`. */
+  readonly retryBooking: boolean;
+  /** Loan operations on a BOOKED case whose latest payout attempt failed as `unavailable` or that has none. */
+  readonly retryDisbursement: boolean;
 }

@@ -4,6 +4,9 @@ import { AddApplicationsAndDecisions1795910400000 } from './1795910400000-AddApp
 import { ApplicationsWriteGuards1795996800000 } from './1795996800000-ApplicationsWriteGuards';
 import { AddCoreSimSchema1796083200000 } from './1796083200000-AddCoreSimSchema';
 import { AddReviewOffersAndAcceptances1796169600000 } from './1796169600000-AddReviewOffersAndAcceptances';
+import { AddDisbursementDestination1796256000000 } from './1796256000000-AddDisbursementDestination';
+import { AddBookings1796342400000 } from './1796342400000-AddBookings';
+import { ScopeBookingRequestKeysByTenant1796428800000 } from './1796428800000-ScopeBookingRequestKeysByTenant';
 
 /** Every migration, in order. */
 export const MIGRATIONS = [
@@ -13,4 +16,7 @@ export const MIGRATIONS = [
   ApplicationsWriteGuards1795996800000,
   AddCoreSimSchema1796083200000,
   AddReviewOffersAndAcceptances1796169600000,
+  AddDisbursementDestination1796256000000,
+  AddBookings1796342400000,
+  ScopeBookingRequestKeysByTenant1796428800000,
 ];

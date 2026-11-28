@@ -1,5 +1,5 @@
 import type { DisburseRequest } from '@whitebank-lending-mvp/contracts';
-import { toDecimal } from '@whitebank-lending-mvp/core';
+import { DESTINATION_ACCOUNT_PATTERN, toDecimal } from '@whitebank-lending-mvp/core';
 import { AMOUNT_FORMAT } from '../core-sim/decimal-format';
 import { isReference } from '../core-sim/is-reference';
 import { isUuid } from '../core-sim/is-uuid';
@@ -20,5 +20,8 @@ export function invalidDisburseFields(request: DisburseRequest): readonly string
   if (!isUuid(request.idempotencyKey)) invalid.push('idempotencyKey');
   if (!isReference(request.accountNumber)) invalid.push('accountNumber');
   if (!isValidDisbursementAmount(request.amount)) invalid.push('amount');
+  if (typeof request.destinationAccount !== 'string' || !DESTINATION_ACCOUNT_PATTERN.test(request.destinationAccount)) {
+    invalid.push('destinationAccount');
+  }
   return invalid;
 }

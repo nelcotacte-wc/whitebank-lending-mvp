@@ -44,6 +44,10 @@ async function schemaFingerprint(): Promise<unknown> {
   };
 }
 
+/** Insert-only booking tables (AIM-7, AIM-8): the API login may only read and insert. */
+const BOOKING_TABLES = ['bookings', 'booking_checks', 'booking_request_outcomes', 'booking_attempts'] as const;
+const PUBLISHED_VERSION_TABLES = ['loan_products', 'loan_product_grade_rates', 'rule_sets'] as const;
+
 describe('local-stack: API login cannot change the schema', () => {
   it('the API login is the configured limited login, not the owner', async () => {
     const rows: { current_user: string }[] = await appLogin.query('SELECT current_user');
@@ -86,7 +90,16 @@ describe('local-stack: API login cannot change the schema', () => {
     await expectRefused('CREATE SCHEMA qa_schema_probe');
   });
 
-  it.each(['staff_users', 'loan_products', 'loan_product_grade_rates', 'rule_sets', 'tenants', 'applicants', 'approval_authorities'])(
+  it.each([
+    'staff_users',
+    'loan_products',
+    'loan_product_grade_rates',
+    'rule_sets',
+    'tenants',
+    'applicants',
+    'approval_authorities',
+    ...BOOKING_TABLES,
+  ])(
     'API login cannot alter table %s',
     async (table) => {
       await expectRefused(`ALTER TABLE ${table} ADD COLUMN qa_probe int`);
@@ -100,7 +113,7 @@ describe('local-stack: API login cannot change the schema', () => {
   });
 
   it('API login cannot disable the triggers that protect published versions', async () => {
-    for (const table of ['loan_products', 'loan_product_grade_rates', 'rule_sets']) {
+    for (const table of [...PUBLISHED_VERSION_TABLES, ...BOOKING_TABLES]) {
       const triggers = await triggerNames(table);
       expect(triggers.length).toBeGreaterThan(0);
       await expectRefused(`ALTER TABLE ${table} DISABLE TRIGGER ALL`);
@@ -112,7 +125,7 @@ describe('local-stack: API login cannot change the schema', () => {
   });
 
   it('API login cannot drop a trigger', async () => {
-    for (const table of ['loan_products', 'loan_product_grade_rates', 'rule_sets']) {
+    for (const table of [...PUBLISHED_VERSION_TABLES, ...BOOKING_TABLES]) {
       for (const trigger of await triggerNames(table)) {
         await expectRefused(`DROP TRIGGER ${trigger} ON ${table}`);
       }

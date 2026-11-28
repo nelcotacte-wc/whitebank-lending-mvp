@@ -3,6 +3,7 @@
 export * from './api-paths';
 export * from './application-status';
 export * from './applications';
+export * from './booking';
 export * from './consoles';
 export * from './contracts';
 export * from './employment-type-labels';

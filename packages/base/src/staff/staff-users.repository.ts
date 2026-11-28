@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { Role } from '@whitebank-lending-mvp/core';
 import { In, Repository } from 'typeorm';
 import { StaffUser } from './staff-user.entity';
 
@@ -30,5 +31,17 @@ export class StaffUsersRepository {
       where: { tenantId, id: In([...new Set(ids)]) },
     });
     return new Map(users.map((user) => [user.id, user.displayName]));
+  }
+
+  /** Display names and current roles by user id, for the booking views. Never selects the password hash. */
+  async directoryByIds(tenantId: string, ids: readonly string[]): Promise<Map<string, { displayName: string; role: Role }>> {
+    if (ids.length === 0) {
+      return new Map();
+    }
+    const users = await this.users.find({
+      select: { id: true, displayName: true, role: true },
+      where: { tenantId, id: In([...new Set(ids)]) },
+    });
+    return new Map(users.map((user) => [user.id, { displayName: user.displayName, role: user.role }]));
   }
 }

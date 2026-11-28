@@ -141,10 +141,14 @@ const JOEL: ApplicationDetail = {
   recommendations: [],
   approverDecisions: [],
   viewerAuthority: null,
-  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: false },
+  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false },
   pricing: null,
   offer: null,
   acceptance: null,
+  booking: null,
+  loanAccount: null,
+  disbursement: null,
+  recordsAgree: null,
 };
 
 /** Ramon Cruz: a sanctions match, auto-declined without a score. */

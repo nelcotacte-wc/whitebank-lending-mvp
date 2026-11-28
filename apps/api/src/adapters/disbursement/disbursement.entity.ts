@@ -26,6 +26,13 @@ export class DisbursementRecord {
   @Column({ type: 'numeric', precision: 15, scale: 2, transformer: numericTransformer(2) })
   amount: MoneyDecimal;
 
+  /**
+   * A synthetic account number (10 to 16 digits). The column is nullable only because rows made before
+   * AIM-8 have none; the database check refuses a new row without one (design D10).
+   */
+  @Column({ name: 'destination_account', type: 'text', nullable: true })
+  destinationAccount: string | null;
+
   @Column({ name: 'disbursed_at', type: 'timestamptz' })
   disbursedAt: Date;
 }

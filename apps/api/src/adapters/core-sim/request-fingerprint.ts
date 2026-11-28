@@ -57,8 +57,8 @@ export function quoteReference(terms: LoanQuoteRequest, valueDate: string): stri
 }
 
 /**
- * Fingerprint of what a disburse request asks for: the account and the amount, the amount compared
- * by value ("117600" and "117600.00" match). The tenant and the key are left out, as for a create.
+ * Fingerprint of what a disburse request asks for: the account, the amount and the destination account,
+ * the amount compared by value ("117600" and "117600.00" match). The tenant and the key are left out, as for a create.
  * Call it only on a validated request.
  */
 export function fingerprintDisburse(request: DisburseRequest): string {
@@ -66,6 +66,7 @@ export function fingerprintDisburse(request: DisburseRequest): string {
     canonicalJson({
       accountNumber: request.accountNumber,
       amount: formatAmount(toDecimal(request.amount)),
+      destinationAccount: request.destinationAccount,
     }),
   );
 }

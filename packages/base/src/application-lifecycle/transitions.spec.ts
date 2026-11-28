@@ -1,4 +1,11 @@
 import { ApplicationStatus, Role } from '@whitebank-lending-mvp/core';
+import {
+  bookingCheckedGuard,
+  bookingFailedGuard,
+  bookingRetryGuard,
+  bookingSubmissionGuard,
+  payoutGuard,
+} from '../booking/booking-guards';
 import { offerAcceptanceGuard } from '../offers/offer-acceptance-guard';
 import {
   actorMayMakeTransition,
@@ -8,7 +15,7 @@ import {
 } from './transitions';
 
 describe('transition table (application-lifecycle spec)', () => {
-  it('The transition table for this release is exactly the eleven rows', () => {
+  it('The transition table for this release is exactly the sixteen rows', () => {
     const rows = APPLICATION_TRANSITIONS.map(({ from, to, actor }) => ({ from, to, actor }));
 
     expect(rows).toEqual([
@@ -23,13 +30,18 @@ describe('transition table (application-lifecycle spec)', () => {
       { from: 'RECOMMENDED', to: 'REFERRED', actor: ['approver'] },
       { from: 'AUTO_APPROVED', to: 'OFFER_ACCEPTED', actor: ['loan_officer'] },
       { from: 'APPROVED', to: 'OFFER_ACCEPTED', actor: ['loan_officer'] },
+      { from: 'OFFER_ACCEPTED', to: 'BOOKING_PENDING_CHECK', actor: ['loan_operations'] },
+      { from: 'BOOKING_PENDING_CHECK', to: 'BOOKED', actor: ['loan_operations_supervisor'] },
+      { from: 'BOOKING_PENDING_CHECK', to: 'BOOKING_FAILED', actor: ['loan_operations_supervisor'] },
+      { from: 'BOOKING_FAILED', to: 'BOOKED', actor: ['loan_operations'] },
+      { from: 'BOOKED', to: 'DISBURSED', actor: ['loan_operations_supervisor', 'loan_operations'] },
     ]);
   });
 
-  it('has a guard hook on each of the six moves added by AIM-4, AIM-5 and AIM-6 and none on the first five', () => {
+  it('has a guard hook on each of the eleven moves added by AIM-4 to AIM-8 and none on the first five', () => {
     expect(APPLICATION_TRANSITIONS.slice(0, 5).filter((row) => row.guard)).toEqual([]);
     const added = APPLICATION_TRANSITIONS.slice(5);
-    expect(added).toHaveLength(6);
+    expect(added).toHaveLength(11);
     for (const row of added) {
       expect(row.guard).toEqual(expect.any(Function));
     }
@@ -42,11 +54,43 @@ describe('transition table (application-lifecycle spec)', () => {
     },
   );
 
+  it.each([
+    [ApplicationStatus.OfferAccepted, ApplicationStatus.BookingPendingCheck, bookingSubmissionGuard],
+    [ApplicationStatus.BookingPendingCheck, ApplicationStatus.Booked, bookingCheckedGuard],
+    [ApplicationStatus.BookingPendingCheck, ApplicationStatus.BookingFailed, bookingFailedGuard],
+    [ApplicationStatus.BookingFailed, ApplicationStatus.Booked, bookingRetryGuard],
+    [ApplicationStatus.Booked, ApplicationStatus.Disbursed, payoutGuard],
+  ])('guards the move %s to %s with its booking guard', (from, to, guard) => {
+    expect(findTransition(from, to)?.guard).toBe(guard);
+  });
+
+  it('lets no staff role make a booking move the table does not name, and never the system', () => {
+    const staff = (role: Role) => ({ type: 'staff' as const, userId: 'u', role });
+    const submit = findTransition(ApplicationStatus.OfferAccepted, ApplicationStatus.BookingPendingCheck);
+    const check = findTransition(ApplicationStatus.BookingPendingCheck, ApplicationStatus.Booked);
+    const retry = findTransition(ApplicationStatus.BookingFailed, ApplicationStatus.Booked);
+    const payout = findTransition(ApplicationStatus.Booked, ApplicationStatus.Disbursed);
+
+    expect(submit && actorMayMakeTransition(submit, staff(Role.LoanOperations))).toBe(true);
+    expect(submit && actorMayMakeTransition(submit, staff(Role.LoanOperationsSupervisor))).toBe(false);
+    expect(check && actorMayMakeTransition(check, staff(Role.LoanOperationsSupervisor))).toBe(true);
+    expect(check && actorMayMakeTransition(check, staff(Role.LoanOperations))).toBe(false);
+    expect(retry && actorMayMakeTransition(retry, staff(Role.LoanOperations))).toBe(true);
+    expect(retry && actorMayMakeTransition(retry, staff(Role.LoanOperationsSupervisor))).toBe(false);
+    expect(payout && actorMayMakeTransition(payout, staff(Role.LoanOperations))).toBe(true);
+    expect(payout && actorMayMakeTransition(payout, staff(Role.LoanOperationsSupervisor))).toBe(true);
+    expect(payout && actorMayMakeTransition(payout, staff(Role.LoanOfficer))).toBe(false);
+    for (const row of [submit, check, retry, payout]) {
+      expect(row && actorMayMakeTransition(row, { type: 'system' })).toBe(false);
+    }
+  });
+
   it('has no row for a move the spec does not list', () => {
     expect(findTransition(ApplicationStatus.Referred, ApplicationStatus.Approved)).toBeUndefined();
     expect(findTransition(ApplicationStatus.Referred, ApplicationStatus.OfferAccepted)).toBeUndefined();
     expect(findTransition(ApplicationStatus.Declined, ApplicationStatus.Approved)).toBeUndefined();
-    expect(findTransition(ApplicationStatus.OfferAccepted, ApplicationStatus.BookingPendingCheck)).toBeUndefined();
+    expect(findTransition(ApplicationStatus.BookingFailed, ApplicationStatus.Disbursed)).toBeUndefined();
+    expect(findTransition(ApplicationStatus.BookingPendingCheck, ApplicationStatus.Disbursed)).toBeUndefined();
   });
 
   it('finds a row by from and to, and nothing for a move that is not listed', () => {

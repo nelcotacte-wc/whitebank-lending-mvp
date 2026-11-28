@@ -5,6 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import {
   ApplicationReadModule,
   AuthenticationGuard,
+  BookingFlowModule,
   buildDataSourceOptions,
   ConsolesModule,
   ENTITIES,
@@ -58,10 +59,11 @@ export class AppModule {
         HealthModule,
         servicePorts,
         SubmitApplicationModule.register({ serviceTimeoutMs: config.simulatedServices.timeoutMs, servicePorts }),
-        ApplicationReadModule,
         corePorts,
+        ApplicationReadModule.register({ serviceTimeoutMs: config.simulatedServices.timeoutMs, corePorts }),
         OfferFlowModule.register({ serviceTimeoutMs: config.simulatedServices.timeoutMs, corePorts, servicePorts }),
         ReferralReviewModule,
+        BookingFlowModule.register({ serviceTimeoutMs: config.simulatedServices.timeoutMs, corePorts }),
       ],
       controllers: [HealthController, SignInController, BackofficeHomeController, AdminHomeController, ApplicationsController],
       providers: [

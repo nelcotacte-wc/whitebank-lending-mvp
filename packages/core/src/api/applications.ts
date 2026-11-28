@@ -1,5 +1,6 @@
 import type { ApplicationStatus } from './application-status';
 import { formatPercent, formatPesos } from './format';
+import type { BookingView, DisbursementView, LoanAccountView, RecordsAgreeView } from './booking';
 import type {
   AcceptanceView,
   ApproverDecisionView,
@@ -477,4 +478,15 @@ export interface ApplicationDetail {
   readonly actions: CaseActions;
   /** The pinned product version's rates for the decided grade. Null when the decision has no grade. */
   readonly pricing: CasePricingView | null;
+  /** Null until loan operations submits the booking. */
+  readonly booking: BookingView | null;
+  /**
+   * Read from the simulated core with a deadline, for a case with a stored account number; null
+   * otherwise. `unavailable` names the cause and the booked account number; the case is returned either way.
+   */
+  readonly loanAccount: LoanAccountView | null;
+  /** Null until the payout is made. */
+  readonly disbursement: DisbursementView | null;
+  /** Null unless the case is BOOKED or DISBURSED. */
+  readonly recordsAgree: RecordsAgreeView | null;
 }

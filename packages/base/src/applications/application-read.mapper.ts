@@ -6,6 +6,9 @@ import {
   type ApplicationSummary,
   ApplicationStatus,
   type ApproverDecisionView,
+  type BookingExceptionRow,
+  type BookingExceptionView,
+  type BookingView,
   type CaseEventActorView,
   type CaseEventChangesView,
   type CaseActions,
@@ -13,11 +16,14 @@ import {
   type CasePricingView,
   type ConsentView,
   type DecisionView,
+  type DisbursementView,
   formatAmount,
   formatAmountOrNull,
+  type LoanAccountView,
   type OfferDifferenceView,
   type OfferView,
   type ReasonInstance,
+  type RecordsAgreeView,
   type RecommendationView,
   renderReason,
   REVIEW_MESSAGES,
@@ -31,6 +37,8 @@ import {
 } from '@whitebank-lending-mvp/core';
 import type { Applicant } from '../applicants/applicant.entity';
 import type { CaseEvent } from '../application-lifecycle/case-event.entity';
+import { type AttemptSummary, canRetryBooking, canRetryDisbursement } from '../booking/booking-read-rules';
+import { offerNetProceeds } from '../booking/net-proceeds';
 import type { DecisionRecord } from '../decisioning/decision-record.entity';
 import type { DecisionEvaluation, DecisionInput, StoredDecision, Unavailable } from '../decisioning/engine/types';
 import type { OfferAcceptance } from '../offers/offer-acceptance.entity';
@@ -323,16 +331,34 @@ export interface OfferActionState {
   readonly hasTermsToOffer: boolean;
 }
 
+/** The booking and the viewer, for the actions that depend on who made the booking: maker is not checker. */
+export interface BookingActionState {
+  readonly makerId: string;
+  readonly viewerId: string;
+}
+
+/** What `toCaseActions` reads: the viewer's role, the case's status, its offer, and its booking and attempts when it has them. */
+export interface CaseActionsInput {
+  readonly role: Role;
+  readonly status: ApplicationStatus;
+  readonly offer: OfferActionState;
+  /** The case's booking with the viewer; null (or absent) when no booking has been submitted. */
+  readonly booking?: BookingActionState | null;
+  readonly attempts?: readonly AttemptSummary[];
+}
+
 /**
  * What the API would accept now from this viewer, by role and status: the loan
  * officer's `recommend` on a REFERRED case, the approver's `decide` on a
  * RECOMMENDED one, and the loan officer's `prepareOffer` (an AUTO_APPROVED or
  * APPROVED case with terms and no offer) and `acceptOffer` (the same statuses,
- * with an offer). The record-level refusals (the recommender deciding, an
+ * with an offer), and loan operations' `submitBooking` (an OFFER_ACCEPTED case with no booking
+ * yet), the supervisor's `checkBooking` (a BOOKING_PENDING_CHECK case whose maker is someone else), and loan operations'
+ * `retryBooking` and `retryDisbursement` (a latest attempt that got no answer). The record-level refusals (the recommender deciding, an
  * authority that does not cover the case) stay with the API and the viewer's
  * authority.
  */
-export function toCaseActions(role: Role, status: ApplicationStatus, offer: OfferActionState): CaseActions {
+export function toCaseActions({ role, status, offer, booking = null, attempts = [] }: CaseActionsInput): CaseActions {
   const offerable =
     role === Role.LoanOfficer && (status === ApplicationStatus.AutoApproved || status === ApplicationStatus.Approved);
   return {
@@ -340,6 +366,16 @@ export function toCaseActions(role: Role, status: ApplicationStatus, offer: Offe
     decide: role === Role.Approver && status === ApplicationStatus.Recommended,
     prepareOffer: offerable && !offer.offerPrepared && offer.hasTermsToOffer,
     acceptOffer: offerable && offer.offerPrepared,
+    submitBooking: role === Role.LoanOperations && status === ApplicationStatus.OfferAccepted && booking === null,
+    // A supervisor other than the maker can check a booking that is waiting for it. Without the booking, the maker is unknown, so no.
+    checkBooking:
+      role === Role.LoanOperationsSupervisor &&
+      status === ApplicationStatus.BookingPendingCheck &&
+      booking !== null &&
+      booking.makerId !== booking.viewerId,
+    // Only loan operations retries, and only an attempt that got no answer (`unavailable`); the retry endpoints decide the same.
+    retryBooking: canRetryBooking(role, status, attempts),
+    retryDisbursement: canRetryDisbursement(role, status, attempts),
   };
 }
 
@@ -392,6 +428,8 @@ export function toOfferView(
     interest: formatAmount(offer.interest),
     totalOfPayments: formatAmount(offer.totalOfPayments),
     processingFee: formatAmount(offer.processingFee),
+    // Principal less fee, by the function the payout uses (ADR-003 R1), so the figure shown before booking is the one paid.
+    netProceeds: offerNetProceeds(offer).netAmount,
     regularInstalment: formatAmount(offer.regularInstalment),
     finalInstalment: formatAmount(offer.finalInstalment),
     instalmentCount: offer.instalmentCount,
@@ -468,6 +506,16 @@ export function toSummary(
   };
 }
 
+/** A summary row of the booking exceptions list: the case summary and why it is listed. */
+export function toBookingExceptionRow(
+  application: Application,
+  applicant: Pick<Applicant, 'fullName' | 'customerRef'>,
+  decision: Pick<DecisionRecord, 'grade' | 'evaluation'> | undefined,
+  bookingException: BookingExceptionView,
+): BookingExceptionRow {
+  return { ...toSummary(application, applicant, decision), bookingException };
+}
+
 export function toDetail(parts: {
   readonly application: Application;
   readonly applicant: Pick<Applicant, 'id' | 'fullName' | 'customerRef'>;
@@ -489,6 +537,14 @@ export function toDetail(parts: {
   readonly offer: OfferView | null;
   /** Null until the borrower's acceptance is recorded. */
   readonly acceptance: AcceptanceView | null;
+  /** Null until loan operations submits the booking. */
+  readonly booking: BookingView | null;
+  /** Null unless an account number is stored for the case (design D9). */
+  readonly loanAccount: LoanAccountView | null;
+  /** Null until a payout succeeded. */
+  readonly disbursement: DisbursementView | null;
+  /** Null unless the case is BOOKED or DISBURSED. */
+  readonly recordsAgree: RecordsAgreeView | null;
 }): ApplicationDetail {
   const { application, applicant } = parts;
   const applicantView: ApplicationApplicantView = {
@@ -519,5 +575,9 @@ export function toDetail(parts: {
     pricing: parts.pricing,
     offer: parts.offer,
     acceptance: parts.acceptance,
+    booking: parts.booking,
+    loanAccount: parts.loanAccount,
+    disbursement: parts.disbursement,
+    recordsAgree: parts.recordsAgree,
   };
 }

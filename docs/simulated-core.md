@@ -7,9 +7,10 @@ they never contact a real core banking system, payment system, bank, vendor sand
 free trial. Every result says so: it carries `simulated: true`, a `provider` name
 ("Simulated core banking" or "Simulated disbursement") and a `reference`.
 
-This slice (AIM-7 and AIM-8, slice 4a) builds the services and their ports. Nothing calls
-them from a screen or an HTTP endpoint yet. The booking flow arrives in slice 4b, and the
-admin control for the fault modes in AIM-9 (see [Not in this slice](#not-in-this-slice)).
+The services and their ports are built in slice 4a (AIM-7 and AIM-8). The lending side calls
+them from the booking flow in slice 4b: booking submit and check, booking and payout retries,
+the case page and the booking exceptions list (see the booking section of the README). The
+admin control for the fault modes is AIM-9 (see [Not in this slice](#not-in-this-slice)).
 
 ## What the services do and do not do
 
@@ -69,11 +70,16 @@ adapters are called in process through their injection tokens, `CORE_BANKING_POR
     account. A tenant that is not a UUID, or an account number that is not a valid
     reference, also gets `null`.
 - `DisbursementPort`
-  - `disburse(request, options?)`: takes a tenant, an idempotency key, an account number
-    and an amount. Returns the reference, the account number, the amount and `disbursedAt`.
+  - `disburse(request, options?)`: takes a tenant, an idempotency key, an account number,
+    an amount and a destination account: a synthetic settlement account of 10 to 16 digits.
+    The destination is part of the request's identity. Returns the reference, the account
+    number, the amount, the destination as sent and `disbursedAt`.
 
-`options.signal` is the caller's abort signal. The caller owns the deadline; these
-services have no timeout of their own.
+`options.signal` is the caller's abort signal. The simulated services have no timeout of
+their own. The lending side passes a deadline on every call: each call through the core and
+disbursement ports (the offer quote, the booking, the payout and the loan account read) goes
+through `callWithDeadline` with `SIM_SERVICE_TIMEOUT_MS` (default 3000). When the deadline
+passes, the caller aborts the signal and maps the call to "unavailable, cause timeout".
 
 ### References
 
@@ -273,7 +279,7 @@ of the same booking. The rules:
   The request is compared by a fingerprint, not by the text sent:
   - a create request compares principal, tenor, both rates (to four places), external
     reference and borrower reference;
-  - a disburse request compares the account number and the amount.
+  - a disburse request compares the account number, the amount and the destination account.
   - Amounts compare by value, so `"120000"` and `"120000.00"` are the same request. The
     tenant and the key are not part of the fingerprint.
 - **One account per external reference:** a new key for an external reference that already
@@ -308,13 +314,6 @@ These are numbered within this slice. The design notes (AIM-21) give the final n
 
 ## Not in this slice
 
-- **Slice 4b (AIM-7 and AIM-8, lending side):** the booking flow that calls the core from
-  an application, maker-checker, application statuses and transitions, case history,
-  the net or gross decision (A-2), who triggers disbursement (A-18), the HTTP endpoints,
-  the screens, the mapping of rejection codes to HTTP problems, and the check that the
-  decision record, account, schedule and disbursement agree.
 - **AIM-9:** the admin control that changes a fault mode while the API runs, and any
   persistence of the mode across restarts. Until then a restart resets the mode to the
   value in the configuration.
-- **No caller deadline:** the caller sets the timeout through its abort signal. No
-  `SIM_*` variable sets one.

@@ -34,6 +34,10 @@ import {
 import { createTestApp, ownerConnection, type TestApp } from './support/test-app';
 
 const AMOUNT_NET = '117600.00';
+/** A synthetic settlement account (10 to 16 digits); task 2.1 makes the simulator validate and store it. */
+const DESTINATION = '100200300401';
+/** The destination the net and gross proceeds Scenarios, and the destination-changed replay Scenario, name. */
+const DESTINATION_OTHER = '100200300402';
 
 let testApp: TestApp;
 let owner: DataSource;
@@ -74,7 +78,7 @@ async function openAccount(overrides: Partial<CreateLoanAccountRequest> = {}): P
 }
 
 function disburseRequest(account: LoanAccount, overrides: Partial<DisburseRequest> = {}): DisburseRequest {
-  return { tenantId, idempotencyKey: randomUUID(), accountNumber: account.accountNumber, amount: AMOUNT_NET, ...overrides };
+  return { tenantId, idempotencyKey: randomUUID(), accountNumber: account.accountNumber, amount: AMOUNT_NET, destinationAccount: DESTINATION, ...overrides };
 }
 
 async function disbursementsFor(accountNumber: string): Promise<number> {
@@ -91,6 +95,11 @@ async function storedAmounts(): Promise<string[]> {
   return rows.map((row) => row.amount);
 }
 
+async function storedDestinations(): Promise<string[]> {
+  const rows: { destination_account: string }[] = await owner.query('SELECT destination_account FROM core_sim.disbursements ORDER BY destination_account');
+  return rows.map((row) => row.destination_account);
+}
+
 async function disbursementKeys(): Promise<number> {
   return countRows(owner, 'processed_keys', { column: 'service', value: 'disbursement' });
 }
@@ -101,19 +110,31 @@ describe('simulated-disbursement: A disbursement pays the given amount against a
     const account = await openAccount();
     expect(account.principal).toBe('120000.00');
 
-    const result = await port.disburse(disburseRequest(account, { amount: '117600.00' }));
+    const result = await port.disburse(disburseRequest(account, { amount: '117600.00', destinationAccount: DESTINATION_OTHER }));
 
     expect(result.reference).toMatch(/^SIM-DB-\d{6}$/);
     expect(result.accountNumber).toBe(account.accountNumber);
     expect(result.amount).toBe('117600.00');
+    expect(result.destinationAccount).toBe('100200300402');
   });
 
   it('Disbursing gross proceeds', async () => {
     const account = await openAccount();
+    expect(account.principal).toBe('120000.00');
 
-    await port.disburse(disburseRequest(account, { amount: '120000.00' }));
+    await port.disburse(disburseRequest(account, { amount: '120000.00', destinationAccount: DESTINATION_OTHER }));
 
     expect(await storedAmounts()).toEqual(['120000.00']);
+  });
+
+  it('The destination account is stored', async () => {
+    const account = await openAccount({ principal: '150000.00' });
+    expect(account.principal).toBe('150000.00');
+
+    const result = await port.disburse(disburseRequest(account, { amount: '147000.00', destinationAccount: '100200300401' }));
+
+    expect(await storedDestinations()).toEqual(['100200300401']);
+    expect(result.destinationAccount).toBe('100200300401');
   });
 
   it('stores exactly the amount given and returns the time it was made', async () => {
@@ -324,10 +345,58 @@ describe('simulated-disbursement: Invalid disbursement requests are refused with
   });
 });
 
+describe('simulated-disbursement: Invalid disbursement requests are refused without storing anything (destination account)', () => {
+  useCleanStore();
+
+  it('Destination account missing', async () => {
+    const account = await openAccount();
+    faults.setMode('disbursement', 'normal');
+    const given: Record<string, unknown> = { ...disburseRequest(account) };
+    delete given['destinationAccount'];
+    const before = await tableCounts(owner);
+
+    const refusal = await refusalOf(port.disburse(given as unknown as DisburseRequest));
+
+    expect(refusal.code).toBe('INVALID_REQUEST');
+    expect(refusal.details.fields).toEqual(['destinationAccount']);
+    expect(await countRows(owner, 'disbursements')).toBe(0);
+    expect(await tableCounts(owner)).toEqual(before);
+  });
+
+  it.each(['123456789', '12345678901234567', '10020030040A', '1002-0030-0401', ''])(
+    'Destination account of the wrong length or with other characters: refuses "%s", naming destinationAccount, and stores nothing',
+    async (destinationAccount) => {
+      const account = await openAccount();
+      faults.setMode('disbursement', 'normal');
+      const before = await tableCounts(owner);
+
+      const refusal = await refusalOf(port.disburse(disburseRequest(account, { destinationAccount })));
+
+      expect(refusal.code).toBe('INVALID_REQUEST');
+      expect(refusal.details.fields).toEqual(['destinationAccount']);
+      expect(await countRows(owner, 'disbursements')).toBe(0);
+      expect(await tableCounts(owner)).toEqual(before);
+    },
+  );
+
+  it('Destination accounts at the length limits', async () => {
+    const shortest = await openAccount();
+    const longest = await openAccount();
+    faults.setMode('disbursement', 'normal');
+
+    const first = await port.disburse(disburseRequest(shortest, { destinationAccount: '1234567890' }));
+    const second = await port.disburse(disburseRequest(longest, { destinationAccount: '1234567890123456' }));
+
+    expect(first.destinationAccount).toBe('1234567890');
+    expect(second.destinationAccount).toBe('1234567890123456');
+    expect(await storedDestinations()).toEqual(['1234567890', '1234567890123456']);
+  });
+});
+
 describe('simulated-disbursement: The account must exist in the simulated core for the same tenant', () => {
   useCleanStore();
   it('Unknown account', async () => {
-    const refusal = await refusalOf(port.disburse({ tenantId, idempotencyKey: randomUUID(), accountNumber: 'SIM-LA-999999', amount: AMOUNT_NET }));
+    const refusal = await refusalOf(port.disburse({ tenantId, idempotencyKey: randomUUID(), accountNumber: 'SIM-LA-999999', amount: AMOUNT_NET, destinationAccount: DESTINATION }));
 
     expect(refusal.code).toBe('ACCOUNT_NOT_FOUND');
     expect(await countRows(owner, 'disbursements')).toBe(0);
@@ -357,7 +426,7 @@ describe('simulated-disbursement: The account must exist in the simulated core f
     const account = await openAccount();
 
     const other = await refusalOf(port.disburse(disburseRequest(account, { tenantId: randomUUID() })));
-    const unknown = await refusalOf(port.disburse({ tenantId, idempotencyKey: randomUUID(), accountNumber: 'SIM-LA-999999', amount: AMOUNT_NET }));
+    const unknown = await refusalOf(port.disburse({ tenantId, idempotencyKey: randomUUID(), accountNumber: 'SIM-LA-999999', amount: AMOUNT_NET, destinationAccount: DESTINATION }));
 
     expect({ code: other.code, details: other.details }).toEqual({ code: unknown.code, details: unknown.details });
   });
@@ -376,6 +445,17 @@ describe('simulated-disbursement: The same idempotency key returns the same disb
     expect(second).toEqual(first);
     expect(await disbursementsFor(account.accountNumber)).toBe(1);
     expect(await disbursementKeys()).toBe(1);
+  });
+
+  it('A replay returns the destination account', async () => {
+    const account = await openAccount();
+    const given = disburseRequest(account, { destinationAccount: '100200300401' });
+    const first = await port.disburse(given);
+
+    const replay = await port.disburse(given);
+
+    expect(replay.reference).toBe(first.reference);
+    expect(replay.destinationAccount).toBe('100200300401');
   });
 
   it('Two identical requests at the same time', async () => {
@@ -422,6 +502,18 @@ describe('simulated-disbursement: An idempotency key cannot be reused for a diff
 
     expect(refusal.code).toBe('IDEMPOTENCY_KEY_REUSED');
     expect(await storedAmounts()).toEqual(['117600.00']);
+  });
+
+  it('Same key, different destination account', async () => {
+    const account = await openAccount();
+    const given = disburseRequest(account, { amount: '117600.00', destinationAccount: '100200300402' });
+    await port.disburse(given);
+
+    const refusal = await refusalOf(port.disburse({ ...given, destinationAccount: '100200300499' }));
+
+    expect(refusal.code).toBe('IDEMPOTENCY_KEY_REUSED');
+    expect(await countRows(owner, 'disbursements')).toBe(1);
+    expect(await storedDestinations()).toEqual(['100200300402']);
   });
 
   it('refuses the same key with a different account number and stores nothing more', async () => {
@@ -534,10 +626,10 @@ describe('simulated-disbursement: A unique violation from a winner that commits 
   /** Inserts, uncommitted and as the owner, a disbursement of the net amount for the account and its idempotency record. Returns its reference. */
   async function plantDisbursement(runner: QueryRunner, held: DisburseRequest): Promise<string> {
     const disbursements: { reference: string }[] = await runner.query(
-      `INSERT INTO core_sim.disbursements (tenant_id, idempotency_key, loan_account_id, amount)
-       SELECT $1::uuid, $2::uuid, a.id, ${AMOUNT_NET} FROM core_sim.loan_accounts a WHERE a.tenant_id = $1::uuid AND a.account_number = $3
+      `INSERT INTO core_sim.disbursements (tenant_id, idempotency_key, loan_account_id, amount, destination_account)
+       SELECT $1::uuid, $2::uuid, a.id, ${AMOUNT_NET}, $4 FROM core_sim.loan_accounts a WHERE a.tenant_id = $1::uuid AND a.account_number = $3
        RETURNING reference`,
-      [held.tenantId, held.idempotencyKey, held.accountNumber],
+      [held.tenantId, held.idempotencyKey, held.accountNumber, held.destinationAccount],
     );
     const planted = disbursements[0];
     if (planted === undefined) throw new Error('The planted disbursement was not returned');

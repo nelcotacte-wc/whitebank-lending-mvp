@@ -30,6 +30,7 @@ describe('problem codes', () => {
     ['CONCURRENT_UPDATE', '/problems/concurrent-update'],
     ['NOT_APPROVABLE', '/problems/not-approvable'],
     ['OFFER_NOT_AVAILABLE', '/problems/offer-not-available'],
+    ['RETRY_NOT_AVAILABLE', '/problems/retry-not-available'],
   ] as const)('%s is a 409 with its own type', (code, type) => {
     expect(PROBLEMS[code].status).toBe(409);
     expect(problemType(code)).toBe(type);
@@ -38,10 +39,17 @@ describe('problem codes', () => {
   it.each([
     ['AUTHORITY_EXCEEDED', '/problems/authority-exceeded', 'Above your approval authority'],
     ['SELF_APPROVAL_NOT_ALLOWED', '/problems/self-approval-not-allowed', "You can't decide your own recommendation"],
+    ['SELF_CHECK_NOT_ALLOWED', '/problems/self-check-not-allowed', "You can't check your own booking"],
   ] as const)('%s is a 403 with its own type and title', (code, type, title) => {
     expect(PROBLEMS[code].status).toBe(403);
     expect(PROBLEMS[code].title).toBe(title);
     expect(problemType(code)).toBe(type);
+  });
+});
+
+describe('booking problem codes (loan-booking spec)', () => {
+  it('titles RETRY_NOT_AVAILABLE as the spec does', () => {
+    expect(PROBLEMS.RETRY_NOT_AVAILABLE.title).toBe("This can't be retried");
   });
 });
 

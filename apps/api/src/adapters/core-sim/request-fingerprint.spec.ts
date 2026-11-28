@@ -53,6 +53,7 @@ const disburse: DisburseRequest = {
   idempotencyKey: '22222222-2222-4222-8222-222222222222',
   accountNumber: 'SIM-LA-000001',
   amount: '117600.00',
+  destinationAccount: '100200300401',
 };
 
 describe('fingerprintDisburse', () => {

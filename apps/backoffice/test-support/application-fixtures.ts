@@ -4,12 +4,21 @@ import {
   type ApplicationDetail,
   type ApplicationFormOptions,
   type ApplicationSummary,
+  type BookingAttemptView,
+  type BookingExceptionRow,
+  type BookingView,
+  type CaseActions,
   type CaseEventView,
   type ConsentView,
   type ConsoleHome,
   type DecisionOutcome,
   type DecisionView,
+  type DisbursementView,
+  type LoanAccountDetailView,
+  type OfferScheduleLineView,
   type OfferView,
+  type RecordsAgreeView,
+  type ReviewActorView,
   type ReplayResult,
   type ServiceResultView,
   type VersionsView,
@@ -37,13 +46,27 @@ const NO_REVIEW_YET = {
   recommendations: [],
   approverDecisions: [],
   viewerAuthority: null,
-  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: false },
+  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false },
   pricing: null,
   offer: null,
   acceptance: null,
+  booking: null,
+  loanAccount: null,
+  disbursement: null,
+  recordsAgree: null,
 } satisfies Pick<
   ApplicationDetail,
-  'recommendations' | 'approverDecisions' | 'viewerAuthority' | 'actions' | 'pricing' | 'offer' | 'acceptance'
+  | 'recommendations'
+  | 'approverDecisions'
+  | 'viewerAuthority'
+  | 'actions'
+  | 'pricing'
+  | 'offer'
+  | 'acceptance'
+  | 'booking'
+  | 'loanAccount'
+  | 'disbursement'
+  | 'recordsAgree'
 >;
 
 /** The reason the API records for the system's decision entry, for example "Automated decision: Auto-approved (decision record <id>)." */
@@ -452,6 +475,7 @@ export const MARIA_OFFER: OfferView = {
   interest: '43200.00',
   totalOfPayments: '193200.00',
   processingFee: '3000.00',
+  netProceeds: '147000.00',
   regularInstalment: '8050.00',
   finalInstalment: '8050.00',
   instalmentCount: 24,
@@ -478,6 +502,7 @@ export const JOEL_OFFER: OfferView = {
   interest: '69120.00',
   totalOfPayments: '189120.00',
   processingFee: '2400.00',
+  netProceeds: '117600.00',
   regularInstalment: '5253.33',
   finalInstalment: '5253.45',
   instalmentCount: 36,
@@ -509,3 +534,376 @@ export const MARIA_ACCEPTANCE: AcceptanceView = {
   simulated: true,
   signedAt: '2026-11-28T04:00:00.000Z',
 };
+
+// ---------------------------------------------------------------------------
+// Booking, loan account, payout and records agree (AIM-7, AIM-8), as the API sends them.
+// Maria Santos is F1 (150000.00 over 24 months, 24 x 8050.00), Joel Reyes is F2 (120000.00 over 36 months,
+// 35 x 5253.33 and a last instalment of 5253.45). Every account number and reference is made up.
+// ---------------------------------------------------------------------------
+
+export const MARCO: ReviewActorView = { displayName: 'Marco Bautista', roleLabel: 'Loan operations' };
+export const ELLA: ReviewActorView = { displayName: 'Ella Reyes', roleLabel: 'Loan operations supervisor' };
+
+export const MARIA_DESTINATION = '100200300401';
+export const JOEL_DESTINATION = '100200300402';
+export const MARIA_ACCOUNT_NUMBER = 'SIM-LA-482913';
+export const JOEL_ACCOUNT_NUMBER = 'SIM-LA-482914';
+export const MARIA_PAYOUT_REFERENCE = 'SIM-DB-715204';
+export const JOEL_PAYOUT_REFERENCE = 'SIM-DB-715205';
+
+/** Joel Reyes's counter-offer was accepted with this signature. */
+export const JOEL_ACCEPTANCE: AcceptanceView = {
+  id: '5e000000-0000-4000-8000-000000005002',
+  offerId: JOEL_OFFER.id,
+  acceptedByName: 'Joel Reyes',
+  recordedBy: PAOLO,
+  signatureReference: 'SIM-ES-FEDCBA987654',
+  signatureProvider: 'Simulated e-signature',
+  simulated: true,
+  signedAt: '2026-11-28T04:10:00.000Z',
+};
+
+/** Every action the API can offer, all off. A test turns on what the viewer's role may do. */
+export const NO_CASE_ACTIONS: CaseActions = {
+  recommend: false,
+  decide: false,
+  prepareOffer: false,
+  acceptOffer: false,
+  submitBooking: false,
+  checkBooking: false,
+  retryBooking: false,
+  retryDisbursement: false,
+};
+
+/** Marco Bautista (loan operations) on an OFFER_ACCEPTED case. */
+export const CAN_SUBMIT_BOOKING: CaseActions = { ...NO_CASE_ACTIONS, submitBooking: true };
+/** Ella Reyes (supervisor, not the maker) on a BOOKING_PENDING_CHECK case. */
+export const CAN_CHECK_BOOKING: CaseActions = { ...NO_CASE_ACTIONS, checkBooking: true };
+/** Marco Bautista on a BOOKING_FAILED case whose latest cause is `unavailable`. */
+export const CAN_RETRY_BOOKING: CaseActions = { ...NO_CASE_ACTIONS, retryBooking: true };
+/** Marco Bautista on a BOOKED case whose payout failed as `unavailable` or never started. */
+export const CAN_RETRY_DISBURSEMENT: CaseActions = { ...NO_CASE_ACTIONS, retryDisbursement: true };
+
+const BOOKING_TIME = '2026-11-28T05:00:00.000Z';
+const CHECK_TIME = '2026-11-28T06:00:00.000Z';
+
+function historyEntry(
+  sequence: number,
+  occurredAt: string,
+  actor: ReviewActorView,
+  fromStatus: CaseEventView['fromStatus'],
+  toStatus: CaseEventView['toStatus'],
+  reason: string,
+): CaseEventView {
+  return { sequence, occurredAt, actor: { kind: 'staff', ...actor }, fromStatus, toStatus, reason, changes: { before: {}, after: {} } };
+}
+
+/** The history entry Paolo Tan's recorded acceptance leaves (sequence 4). */
+export function acceptedEntry(acceptance: AcceptanceView): CaseEventView {
+  return historyEntry(
+    4,
+    acceptance.signedAt,
+    PAOLO,
+    'AUTO_APPROVED',
+    'OFFER_ACCEPTED',
+    `Borrower accepted the offer; signed with Simulated e-signature, reference ${acceptance.signatureReference}.`,
+  );
+}
+
+/** One call to the core (`book`) or to the payout service (`disburse`); an unavailable outage unless a test says otherwise. */
+export function bookingAttempt(overrides: Partial<BookingAttemptView> & Pick<BookingAttemptView, 'sequence'>): BookingAttemptView {
+  return {
+    kind: 'book',
+    requestKind: 'check',
+    outcome: 'unavailable',
+    unavailableCause: 'outage',
+    rejectionCode: null,
+    mismatchFields: [],
+    accountNumber: null,
+    netAmount: null,
+    processingFee: null,
+    disbursementReference: null,
+    disbursedAmount: null,
+    resultingStatus: 'BOOKING_FAILED',
+    resultingVersion: 6,
+    triggeredBy: ELLA,
+    createdAt: CHECK_TIME,
+    ...overrides,
+  };
+}
+
+/**
+ * The booking Marco Bautista submitted, as Ella Reyes (not the maker) is shown it: no checker and no attempts until a
+ * test adds them. The API's own figures are Maria Santos's: net proceeds 147000.00 after the 3000.00 fee. Override
+ * `viewerIsMaker: true` for the maker looking at it.
+ */
+export function bookingOf(destinationAccount: string, overrides: Partial<BookingView> = {}): BookingView {
+  return {
+    id: '8b000000-0000-4000-8000-000000006001',
+    maker: MARCO,
+    checker: null,
+    destinationAccount,
+    createdAt: BOOKING_TIME,
+    checkedAt: null,
+    attempts: [],
+    viewerIsMaker: false,
+    netProceeds: '147000.00',
+    processingFee: '3000.00',
+    ...overrides,
+  };
+}
+
+/** The booking after Ella Reyes checked it; the attempts are what the core and the payout service answered. */
+export function checkedBookingOf(destinationAccount: string, attempts: readonly BookingAttemptView[]): BookingView {
+  return bookingOf(destinationAccount, { checker: ELLA, checkedAt: CHECK_TIME, attempts });
+}
+
+/** The successful book attempt of a check. */
+export function bookSucceeded(accountNumber: string, netAmount: string, processingFee: string): BookingAttemptView {
+  return bookingAttempt({
+    sequence: 1,
+    outcome: 'succeeded',
+    unavailableCause: null,
+    accountNumber,
+    netAmount,
+    processingFee,
+    resultingStatus: 'BOOKED',
+    resultingVersion: 6,
+  });
+}
+
+/** A payout attempt that failed as `unavailable`. */
+export function payoutUnavailable(sequence: number, cause: 'outage' | 'timeout', accountNumber: string): BookingAttemptView {
+  return bookingAttempt({
+    sequence,
+    kind: 'disburse',
+    requestKind: sequence === 2 ? 'check' : 'payout_retry',
+    outcome: 'unavailable',
+    unavailableCause: cause,
+    accountNumber,
+    resultingStatus: 'BOOKED',
+    resultingVersion: 6,
+  });
+}
+
+/** The records-agree view of a case whose three comparisons agree. */
+export const RECORDS_AGREE: RecordsAgreeView = {
+  decisionAndOffer: { agrees: true, differingFields: [], text: 'Agrees' },
+  offerAndLoanAccount: { agrees: true, differingFields: [], text: 'Agrees' },
+  payoutAndLoanAccount: { agrees: true, differingFields: [], text: 'Agrees' },
+};
+
+function addMonths(isoDate: string, months: number): string {
+  const [year, month, day] = isoDate.split('-').map(Number) as [number, number, number];
+  const index = year * 12 + (month - 1) + months;
+  const newYear = Math.floor(index / 12);
+  const newMonth = (index % 12) + 1;
+  return `${newYear}-${String(newMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** Maria Santos's 24 lines: 8050.00 = 6250.00 + 1800.00, due on the 1st from 1 Jan 2027. */
+export const MARIA_SCHEDULE: readonly OfferScheduleLineView[] = Array.from({ length: 24 }, (_, index) => ({
+  instalmentNumber: index + 1,
+  dueDate: addMonths('2026-12-01', index + 1),
+  instalment: '8050.00',
+  principalPart: '6250.00',
+  interestPart: '1800.00',
+}));
+
+/** Joel Reyes's 36 lines: 35 of 5253.33 = 3333.33 + 1920.00, then 5253.45 = 3333.45 + 1920.00 due 2029-12-15. */
+export const JOEL_SCHEDULE: readonly OfferScheduleLineView[] = Array.from({ length: 36 }, (_, index) => {
+  const last = index === 35;
+  return {
+    instalmentNumber: index + 1,
+    dueDate: addMonths('2026-12-15', index + 1),
+    instalment: last ? '5253.45' : '5253.33',
+    principalPart: last ? '3333.45' : '3333.33',
+    interestPart: '1920.00',
+  };
+});
+
+/** The account the simulated core holds for Maria Santos. */
+export const MARIA_ACCOUNT: LoanAccountDetailView = {
+  accountNumber: MARIA_ACCOUNT_NUMBER,
+  principal: '150000.00',
+  tenorMonths: 24,
+  monthlyAddOnRatePercent: '1.2000',
+  processingFeeRatePercent: '2.0000',
+  interest: '43200.00',
+  totalOfPayments: '193200.00',
+  processingFee: '3000.00',
+  valueDate: '2026-12-01',
+  maturityDate: '2028-12-01',
+  schedule: MARIA_SCHEDULE,
+  provider: 'Simulated core banking',
+  simulated: true,
+};
+
+/** The account the simulated core holds for Joel Reyes, booked with value date 2026-12-15. */
+export const JOEL_ACCOUNT: LoanAccountDetailView = {
+  accountNumber: JOEL_ACCOUNT_NUMBER,
+  principal: '120000.00',
+  tenorMonths: 36,
+  monthlyAddOnRatePercent: '1.6000',
+  processingFeeRatePercent: '2.0000',
+  interest: '69120.00',
+  totalOfPayments: '189120.00',
+  processingFee: '2400.00',
+  valueDate: '2026-12-15',
+  maturityDate: '2029-12-15',
+  schedule: JOEL_SCHEDULE,
+  provider: 'Simulated core banking',
+  simulated: true,
+};
+
+export const MARIA_DISBURSEMENT: DisbursementView = {
+  reference: MARIA_PAYOUT_REFERENCE,
+  accountNumber: MARIA_ACCOUNT_NUMBER,
+  netAmount: '147000.00',
+  processingFeeDeducted: '3000.00',
+  destinationAccount: MARIA_DESTINATION,
+  disbursedAt: '2026-11-28T06:00:05.000Z',
+  provider: 'Simulated disbursement',
+  simulated: true,
+};
+
+export const JOEL_DISBURSEMENT: DisbursementView = {
+  reference: JOEL_PAYOUT_REFERENCE,
+  accountNumber: JOEL_ACCOUNT_NUMBER,
+  netAmount: '117600.00',
+  processingFeeDeducted: '2400.00',
+  destinationAccount: JOEL_DESTINATION,
+  disbursedAt: '2026-11-28T06:10:05.000Z',
+  provider: 'Simulated disbursement',
+  simulated: true,
+};
+
+/** Maria Santos's case once Paolo Tan recorded the acceptance (OFFER_ACCEPTED, version 4), with no actions for the viewer. */
+export function mariaOfferAcceptedCase(overrides: Partial<ApplicationDetail> = {}): ApplicationDetail {
+  const base = mariaApprovedCase();
+  return mariaApprovedCase({
+    status: 'OFFER_ACCEPTED',
+    version: 4,
+    offer: MARIA_OFFER,
+    acceptance: MARIA_ACCEPTANCE,
+    history: [acceptedEntry(MARIA_ACCEPTANCE), ...base.history],
+    ...overrides,
+  });
+}
+
+/** Joel Reyes's case once his counter-offer was accepted (OFFER_ACCEPTED, version 4), with no actions for the viewer. */
+export function joelOfferAcceptedCase(overrides: Partial<ApplicationDetail> = {}): ApplicationDetail {
+  const base = joelReferredCase();
+  return joelReferredCase({
+    status: 'OFFER_ACCEPTED',
+    version: 4,
+    offer: JOEL_OFFER,
+    acceptance: JOEL_ACCEPTANCE,
+    history: [acceptedEntry(JOEL_ACCEPTANCE), ...base.history],
+    ...overrides,
+  });
+}
+
+/** Maria Santos's case after Marco Bautista submitted the booking (BOOKING_PENDING_CHECK, version 5). */
+export function mariaPendingCheckCase(overrides: Partial<ApplicationDetail> = {}): ApplicationDetail {
+  const base = mariaOfferAcceptedCase();
+  return mariaOfferAcceptedCase({
+    status: 'BOOKING_PENDING_CHECK',
+    version: 5,
+    booking: bookingOf(MARIA_DESTINATION),
+    history: [
+      historyEntry(5, BOOKING_TIME, MARCO, 'OFFER_ACCEPTED', 'BOOKING_PENDING_CHECK', 'Booking submitted for check. Payout to synthetic account ending 0401.'),
+      ...base.history,
+    ],
+    ...overrides,
+  });
+}
+
+/** Maria Santos's case after a check whose core call failed (BOOKING_FAILED, version 6); `attempts` are the failed attempts. */
+export function mariaBookingFailedCase(attempts: readonly BookingAttemptView[], overrides: Partial<ApplicationDetail> = {}): ApplicationDetail {
+  const base = mariaPendingCheckCase();
+  return mariaPendingCheckCase({
+    status: 'BOOKING_FAILED',
+    version: 6,
+    booking: checkedBookingOf(MARIA_DESTINATION, attempts),
+    history: [
+      historyEntry(6, CHECK_TIME, ELLA, 'BOOKING_PENDING_CHECK', 'BOOKING_FAILED', 'Core banking (simulated) is unavailable (outage); no account was created.'),
+      ...base.history,
+    ],
+    ...overrides,
+  });
+}
+
+/** Maria Santos's BOOKED case; `payoutAttempts` are the payout attempts (none: the payout never started). */
+export function mariaBookedCase(payoutAttempts: readonly BookingAttemptView[] = [], overrides: Partial<ApplicationDetail> = {}): ApplicationDetail {
+  const base = mariaPendingCheckCase();
+  return mariaPendingCheckCase({
+    status: 'BOOKED',
+    version: 6,
+    booking: checkedBookingOf(MARIA_DESTINATION, [bookSucceeded(MARIA_ACCOUNT_NUMBER, '147000.00', '3000.00'), ...payoutAttempts]),
+    loanAccount: { status: 'available', account: MARIA_ACCOUNT },
+    recordsAgree: { ...RECORDS_AGREE, payoutAndLoanAccount: null },
+    history: [
+      historyEntry(6, CHECK_TIME, ELLA, 'BOOKING_PENDING_CHECK', 'BOOKED', `Checked and booked. Loan account ${MARIA_ACCOUNT_NUMBER} (Simulated core banking).`),
+      ...base.history,
+    ],
+    ...overrides,
+  });
+}
+
+/** Maria Santos's DISBURSED case (version 7), paid by Ella Reyes's check. */
+export function mariaDisbursedCase(overrides: Partial<ApplicationDetail> = {}): ApplicationDetail {
+  const booked = mariaBookedCase();
+  return mariaBookedCase([], {
+    status: 'DISBURSED',
+    version: 7,
+    disbursement: MARIA_DISBURSEMENT,
+    recordsAgree: RECORDS_AGREE,
+    history: [
+      historyEntry(
+        7,
+        MARIA_DISBURSEMENT.disbursedAt,
+        ELLA,
+        'BOOKED',
+        'DISBURSED',
+        `Disbursed ₱147,000.00 net of the ₱3,000.00 processing fee. Reference ${MARIA_PAYOUT_REFERENCE} (Simulated disbursement).`,
+      ),
+      ...booked.history,
+    ],
+    ...overrides,
+  });
+}
+
+/** Joel Reyes's DISBURSED case (version 7): counter-offer 120000.00 over 36 months, 36 schedule lines. */
+export function joelDisbursedCase(overrides: Partial<ApplicationDetail> = {}): ApplicationDetail {
+  const base = joelOfferAcceptedCase();
+  return joelOfferAcceptedCase({
+    status: 'DISBURSED',
+    version: 7,
+    booking: checkedBookingOf(JOEL_DESTINATION, [bookSucceeded(JOEL_ACCOUNT_NUMBER, '117600.00', '2400.00')]),
+    loanAccount: { status: 'available', account: JOEL_ACCOUNT },
+    disbursement: JOEL_DISBURSEMENT,
+    recordsAgree: RECORDS_AGREE,
+    history: [
+      historyEntry(
+        7,
+        JOEL_DISBURSEMENT.disbursedAt,
+        ELLA,
+        'BOOKED',
+        'DISBURSED',
+        `Disbursed ₱117,600.00 net of the ₱2,400.00 processing fee. Reference ${JOEL_PAYOUT_REFERENCE} (Simulated disbursement).`,
+      ),
+      ...base.history,
+    ],
+    ...overrides,
+  });
+}
+
+/** The booking exceptions list row the API sends: the case summary and why it is listed. */
+export function exceptionRow(
+  detail: ApplicationDetail,
+  createdAt: string,
+  bookingException: BookingExceptionRow['bookingException'],
+): BookingExceptionRow {
+  return { ...summaryOf(detail, createdAt), bookingException };
+}

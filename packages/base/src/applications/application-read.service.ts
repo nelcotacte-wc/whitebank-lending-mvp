@@ -2,14 +2,18 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   type ApplicationDetail,
+  ApplicationListView,
   type ApplicationFormOptions,
   type ApplicationSummary,
   ApplicationStatus,
   ApproverDecisionKind,
+  type BookingExceptionRow,
   type CasePricingView,
   formatAmount,
   NotFoundError,
+  type LoanAccountView,
   type Principal,
+  type RecordsAgreeView,
   type ReplayResult,
   Role,
   RoleNotAllowedError,
@@ -18,15 +22,25 @@ import {
 import { In, Repository } from 'typeorm';
 import { Applicant } from '../applicants/applicant.entity';
 import { CaseEventsRepository } from '../application-lifecycle/case-events.repository';
+import type { BookingAttempt } from '../booking/booking-attempt.entity';
+import { BookingAttemptsRepository } from '../booking/booking-attempts.repository';
+import { BookingChecksRepository } from '../booking/booking-checks.repository';
+import { toBookingException } from '../booking/booking-read-rules';
+import { storedAccountNumber, toBookingView, toDisbursementView } from '../booking/booking-view';
+import { BookingsRepository } from '../booking/bookings.repository';
+import { LoanAccountReader } from '../booking/loan-account-reader';
+import { termsBehindOffer, toRecordsAgreeView } from '../booking/records-agree';
 import { DecisionRecord } from '../decisioning/decision-record.entity';
 import { DecisionRecordsRepository } from '../decisioning/decision-records.repository';
 import { replay } from '../decisioning/engine/replay';
 import { hasTermsToOffer } from '../offers/offer-basis';
 import { OfferAcceptancesRepository } from '../offers/offer-acceptances.repository';
+import type { Offer } from '../offers/offer.entity';
 import { OffersRepository } from '../offers/offers.repository';
 import { LoanProductGradeRate } from '../products/loan-product-grade-rate.entity';
 import type { LoanProduct } from '../products/loan-product.entity';
 import { ProductsRepository } from '../products/products.repository';
+import type { ApprovalDecision } from '../referral-review/approval-decision.entity';
 import type { Recommendation } from '../referral-review/recommendation.entity';
 import { ApprovalDecisionsRepository } from '../referral-review/approval-decisions.repository';
 import { RecommendationsRepository } from '../referral-review/recommendations.repository';
@@ -58,6 +72,14 @@ import { Application } from './application.entity';
 import { ApplicationsRepository } from './applications.repository';
 import { CASE_LIST_LIMIT, caseOutsideViewDetail, caseViewFor, isInCaseView } from './case-views';
 
+/** The statuses the booking exceptions list draws from (loan-booking and loan-disbursement specs). */
+const EXCEPTION_STATUSES: readonly ApplicationStatus[] = [ApplicationStatus.BookingFailed, ApplicationStatus.Booked];
+
+/** A booking is made from the accepted offer, so a booking without one is a defect, not a user error. */
+function noOfferBehind(booking: { readonly id: string }): never {
+  throw new Error(`The booking ${booking.id} has no offer`);
+}
+
 /**
  * The read side of applications: form options, the role's case list, one case
  * and its replay check. Every read is scoped to the caller's tenant, and a case
@@ -82,6 +104,10 @@ export class ApplicationReadService {
     @InjectRepository(LoanProductGradeRate) private readonly gradeRates: Repository<LoanProductGradeRate>,
     private readonly offers: OffersRepository,
     private readonly acceptances: OfferAcceptancesRepository,
+    private readonly bookings: BookingsRepository,
+    private readonly bookingChecks: BookingChecksRepository,
+    private readonly bookingAttempts: BookingAttemptsRepository,
+    private readonly loanAccounts: LoanAccountReader,
   ) {}
 
   /** The seeded applicants and the newest personal loan version's limits, for the application form. */
@@ -109,11 +135,51 @@ export class ApplicationReadService {
     };
   }
 
+  /**
+   * The case list for a `?view=` query value: the booking exceptions for `booking-exceptions`, the plain role
+   * view when no view is asked for. The query DTO has already refused any other value.
+   */
+  listForView(principal: Principal, view: ApplicationListView | undefined): Promise<ApplicationSummary[]> {
+    return view === ApplicationListView.BookingExceptions ? this.listBookingExceptions(principal) : this.list(principal);
+  }
+
   /** The cases in the caller's role view, newest first, at most CASE_LIST_LIMIT. */
   async list(principal: Principal): Promise<ApplicationSummary[]> {
     const rows = await this.applications.listInStatuses(principal.tenantId, caseViewFor(principal.role), CASE_LIST_LIMIT);
+    const summarise = await this.summariser(principal, rows);
+    return rows.map((row) => summarise(row));
+  }
+
+  /**
+   * The booking exceptions (`?view=booking-exceptions`), newest first, at most CASE_LIST_LIMIT: within the
+   * caller's role view, the BOOKING_FAILED cases and the BOOKED cases (a BOOKED case has no successful payout
+   * by definition, as the payout moves it to DISBURSED in the same transaction). Each row carries the wording
+   * of its case page. A role whose view holds neither status, such as the approver, gets an empty list.
+   */
+  async listBookingExceptions(principal: Principal): Promise<BookingExceptionRow[]> {
+    const statuses = caseViewFor(principal.role).filter((status) => EXCEPTION_STATUSES.includes(status));
+    const rows = await this.applications.listInStatuses(principal.tenantId, statuses, CASE_LIST_LIMIT);
+    const attempts = await this.bookingAttempts.listForApplications(
+      principal.tenantId,
+      rows.map((row) => row.id),
+    );
+    const attemptsByApplication = new Map<string, BookingAttempt[]>();
+    for (const attempt of attempts) {
+      attemptsByApplication.set(attempt.applicationId, [...(attemptsByApplication.get(attempt.applicationId) ?? []), attempt]);
+    }
+    const summarise = await this.summariser(principal, rows);
+    return rows.flatMap((row) => {
+      const bookingException = toBookingException(row.status, attemptsByApplication.get(row.id) ?? []);
+      return bookingException === null ? [] : [{ ...summarise(row), bookingException }];
+    });
+  }
+
+  /** Loads the applicants and decision records of the rows once and returns the row-to-summary mapping. */
+  private async summariser(principal: Principal, rows: readonly Application[]): Promise<(row: Application) => ApplicationSummary> {
     if (rows.length === 0) {
-      return [];
+      return () => {
+        throw new Error('There is no row to summarise');
+      };
     }
     const [applicants, decisions] = await Promise.all([
       this.applicants.findBy({ tenantId: principal.tenantId, id: In([...new Set(rows.map((row) => row.applicantId))]) }),
@@ -121,13 +187,13 @@ export class ApplicationReadService {
     ]);
     const applicantById = new Map(applicants.map((applicant) => [applicant.id, applicant]));
     const decisionByApplication = new Map(decisions.map((decision) => [decision.applicationId, decision]));
-    return rows.map((row) => {
+    return (row) => {
       const applicant = applicantById.get(row.applicantId);
       if (!applicant) {
         throw new Error('An application refers to an applicant that does not exist');
       }
       return toSummary(row, applicant, decisionByApplication.get(row.id));
-    });
+    };
   }
 
   /**
@@ -187,7 +253,7 @@ export class ApplicationReadService {
   }
 
   private async detailOf(principal: Principal, application: Application): Promise<ApplicationDetail> {
-    const [decision, applicant, product, events, consents, recommendations, approverDecisions, offer, acceptance] = await Promise.all([
+    const [decision, applicant, product, events, consents, recommendations, approverDecisions, offer, acceptance, booking] = await Promise.all([
       this.requireDecision(application),
       this.applicants.findOneByOrFail({ id: application.applicantId, tenantId: application.tenantId }),
       this.products.getById(application.loanProductId),
@@ -197,7 +263,11 @@ export class ApplicationReadService {
       this.approvals.listForApplication(application.id),
       this.offers.findByApplicationId(application.id),
       this.acceptances.findByApplicationId(application.id),
+      this.bookings.findByApplicationId(application.id),
     ]);
+    const [bookingCheck, bookingAttempts] = booking
+      ? await Promise.all([this.bookingChecks.findByBookingId(booking.id), this.bookingAttempts.listForBooking(booking.id)])
+      : [null, []];
     const [ruleSet, scorecard] = await Promise.all([
       this.ruleSets.findOneByOrFail({ id: decision.ruleSetId }),
       this.scorecards.getById(decision.scorecardId),
@@ -210,6 +280,19 @@ export class ApplicationReadService {
       ...(offer ? [offer.preparedBy] : []),
       ...(acceptance ? [acceptance.recordedBy] : []),
     ]);
+    const bookingStaff = await this.staff.directoryByIds(application.tenantId, [
+      ...(booking ? [booking.makerId] : []),
+      ...(bookingCheck ? [bookingCheck.checkerId] : []),
+      ...bookingAttempts.map((attempt) => attempt.triggeredBy),
+    ]);
+    const accountNumber = storedAccountNumber(application.status, bookingAttempts);
+    // The core is asked last and with a deadline; an outage or a timeout is an answer, so the case still loads (design D9).
+    const loanAccount = accountNumber === null ? null : await this.loanAccounts.read(application.tenantId, accountNumber);
+    // The same account read feeds the page and the comparison: the core is not asked twice.
+    const recordsAgree =
+      application.status === ApplicationStatus.Booked || application.status === ApplicationStatus.Disbursed
+        ? this.recordsAgree(offer, decision, approverDecisions, bookingAttempts, loanAccount)
+        : null;
     const viewerAuthority = await this.viewerAuthority(principal, decision, recommendations[0] ?? null);
     const recommendedTerms = recommendedTermsOf(decision);
     return toDetail({
@@ -222,14 +305,36 @@ export class ApplicationReadService {
       recommendations: recommendations.map((recommendation) => toRecommendationView(recommendation, staffNames)),
       approverDecisions: [...approverDecisions].reverse().map((approverDecision) => toApproverDecisionView(approverDecision, staffNames)),
       viewerAuthority,
-      actions: toCaseActions(principal.role, application.status, {
-        offerPrepared: offer !== null,
-        hasTermsToOffer: hasTermsToOffer(application.status, decision),
+      actions: toCaseActions({
+        role: principal.role,
+        status: application.status,
+        offer: { offerPrepared: offer !== null, hasTermsToOffer: hasTermsToOffer(application.status, decision) },
+        booking: booking ? { makerId: booking.makerId, viewerId: principal.userId } : null,
+        attempts: bookingAttempts,
       }),
       pricing: await this.pricing(product, decision),
       offer: offer ? toOfferView(offer, offerDifference(offer, application, recommendedTerms), staffNames) : null,
       acceptance: acceptance ? toAcceptanceView(acceptance, applicant.fullName, staffNames) : null,
+      booking: booking ? toBookingView(booking, bookingStaff, bookingCheck, bookingAttempts, offer ?? noOfferBehind(booking), principal.userId) : null,
+      loanAccount,
+      disbursement: booking ? toDisbursementView(booking, bookingAttempts) : null,
+      recordsAgree,
     });
+  }
+
+  /** The three records-agree comparisons of a BOOKED or DISBURSED case. */
+  private recordsAgree(
+    offer: Offer | null,
+    decision: DecisionRecord,
+    approverDecisions: readonly ApprovalDecision[],
+    attempts: readonly BookingAttempt[],
+    loanAccount: LoanAccountView | null,
+  ): RecordsAgreeView {
+    if (offer === null) {
+      // A booking is made from the accepted offer, so a booked case without one is a defect, not a user error.
+      throw new Error('The booked case has no offer');
+    }
+    return toRecordsAgreeView({ offer, terms: termsBehindOffer(offer, decision, approverDecisions), attempts, loanAccount });
   }
 
   /**

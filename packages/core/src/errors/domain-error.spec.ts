@@ -2,10 +2,13 @@ import { REVIEW_MESSAGES } from '../api/review';
 import { Role } from '../api/roles';
 import {
   AuthorityExceededError,
+  DomainError,
   NotApprovableError,
   OfferNotAvailableError,
+  RetryNotAvailableError,
   RoleNotAllowedError,
   SelfApprovalNotAllowedError,
+  SelfCheckNotAllowedError,
   SimulatedServiceUnavailableError,
 } from './domain-error';
 
@@ -75,5 +78,47 @@ describe('offer difference wording', () => {
     expect(REVIEW_MESSAGES.offerIsCounterOffer('200000.00', 24)).toBe(
       'Offer differs from the request (₱200,000.00 over 24 months): approved as a counter-offer.',
     );
+  });
+});
+
+describe('booking refusals', () => {
+  it('words a self-check refusal as the loan-booking spec does', () => {
+    const error = new SelfCheckNotAllowedError();
+
+    expect(error.code).toBe('SELF_CHECK_NOT_ALLOWED');
+    expect(error.detail).toBe('You prepared this booking; a different user must check it.');
+  });
+
+  it.each(['rejected', 'mismatch'] as const)('carries the code and the blocking cause %s when a retry is refused', (cause) => {
+    const error = new RetryNotAvailableError(cause);
+
+    expect(error.code).toBe('RETRY_NOT_AVAILABLE');
+    expect(error.blockingCause).toBe(cause);
+  });
+});
+
+describe('booking refusals as the problem response carries them (loan-booking and loan-disbursement specs)', () => {
+  it.each([
+    ['SelfCheckNotAllowedError', new SelfCheckNotAllowedError()],
+    ['RetryNotAvailableError', new RetryNotAvailableError('mismatch')],
+  ])('%s is a DomainError carrying its class name', (name, error) => {
+    expect(error).toBeInstanceOf(DomainError);
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe(name);
+  });
+
+  it.each([
+    ['rejected', 'mismatch'],
+    ['mismatch', 'rejected'],
+  ] as const)('names only the cause %s, never %s, in a refused retry detail', (cause, other) => {
+    const detail = new RetryNotAvailableError(cause).detail;
+
+    expect(detail).toContain(`"${cause}"`);
+    expect(detail).not.toContain(other);
+    expect(detail.endsWith('Retrying will not help. Escalate this case.')).toBe(true);
+  });
+
+  it('does not offer a retry as the way forward in a refused retry detail', () => {
+    expect(new RetryNotAvailableError('rejected').detail).not.toMatch(/try again/i);
   });
 });

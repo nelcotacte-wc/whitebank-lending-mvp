@@ -6,6 +6,7 @@ import {
   type CreateLoanAccountRequest,
   DISBURSEMENT_PORT,
   type Disbursement,
+  type DisburseRequest,
   type DisbursementPort,
   type LoanAccount,
   type LoanQuote,
@@ -67,6 +68,7 @@ const disbursement: Disbursement = {
   reference: 'SIM-DB-000001',
   accountNumber: 'SIM-LA-000001',
   amount: '117600.00',
+  destinationAccount: '100200300401',
   disbursedAt: '2026-11-28T00:00:00.000Z',
 };
 
@@ -118,9 +120,34 @@ describe('simulated labelling of core banking and disbursement results', () => {
   });
 
   it('does not compile a disbursement request whose amount is a number', () => {
+    const destinationAccount = '100200300401';
     // @ts-expect-error money is a decimal string (ADR-001 R3)
-    const body: Parameters<DisbursementPort['disburse']>[0] = { ...request, accountNumber: 'SIM-LA-000001', amount: 117600 };
+    const body: DisburseRequest = { ...request, accountNumber: 'SIM-LA-000001', amount: 117600, destinationAccount };
     expect(body.tenantId).toBe(request.tenantId);
+  });
+
+  it('does not compile a disbursement request without destinationAccount', () => {
+    const { tenantId, idempotencyKey } = request;
+    // @ts-expect-error destinationAccount is required (ADR-003 R6, design D10)
+    const body: DisburseRequest = { tenantId, idempotencyKey, accountNumber: 'SIM-LA-000001', amount: '117600.00' };
+    expect(body.tenantId).toBe(tenantId);
+  });
+
+  it('does not compile a disbursement without destinationAccount', () => {
+    // @ts-expect-error a disbursement result names the account it paid
+    const result: Disbursement = { simulated: true, provider: 'Simulated disbursement', reference: 'SIM-DB-000001', accountNumber: 'SIM-LA-000001', amount: '117600.00', disbursedAt: '2026-11-28T00:00:00.000Z' };
+    expect(result.reference).toBe(disbursement.reference);
+  });
+
+  it('compiles a disbursement request that carries a destinationAccount', () => {
+    const body: DisburseRequest = {
+      tenantId: request.tenantId,
+      idempotencyKey: request.idempotencyKey,
+      accountNumber: 'SIM-LA-000001',
+      amount: '117600.00',
+      destinationAccount: '100200300401',
+    };
+    expect(body.destinationAccount).toBe('100200300401');
   });
 });
 
@@ -181,7 +208,7 @@ describe('port contracts', () => {
     await expect(core.quote(quoteRequest, options)).resolves.toMatchObject({ simulated: true, reference: 'SIM-QT-0123456789abcdef' });
     await expect(core.findLoanAccount({ tenantId: request.tenantId, accountNumber: 'SIM-LA-999999' })).resolves.toBeNull();
     await expect(
-      payout.disburse({ tenantId: request.tenantId, idempotencyKey: request.idempotencyKey, accountNumber: 'SIM-LA-000001', amount: '117600.00' }),
+      payout.disburse({ tenantId: request.tenantId, idempotencyKey: request.idempotencyKey, accountNumber: 'SIM-LA-000001', amount: '117600.00', destinationAccount: '100200300401' }),
     ).resolves.toMatchObject({ simulated: true, reference: 'SIM-DB-000001' });
   });
 });

@@ -6,6 +6,7 @@ const request: DisburseRequest = {
   idempotencyKey: '22222222-2222-4222-8222-222222222222',
   accountNumber: 'SIM-LA-000001',
   amount: '117600.00',
+  destinationAccount: '100200300401',
 };
 
 describe('isValidDisbursementAmount', () => {
@@ -53,8 +54,27 @@ describe('invalidDisburseFields', () => {
     expect(invalidDisburseFields({ ...request, tenantId: 'tenant-1', idempotencyKey: 'key-1' })).toEqual(['tenantId', 'idempotencyKey']);
   });
 
+  it.each<[string, unknown]>([
+    ['a number', 100200300401],
+    ['null', null],
+    ['a value with a trailing line feed', '100200300401\n'],
+    ['a value with a leading space', ' 100200300401'],
+    ['full-width digits', '１００２００３００４０１'],
+    ['Arabic-Indic digits', '٠١٢٣٤٥٦٧٨٩٠١'],
+  ])('names the destination account when it is %s', (_name, destinationAccount) => {
+    expect(invalidDisburseFields({ ...request, destinationAccount: destinationAccount as string })).toEqual(['destinationAccount']);
+  });
+
+  it('names the destination account alongside any other invalid field, in order', () => {
+    expect(invalidDisburseFields({ ...request, amount: '0.00', destinationAccount: '123' })).toEqual(['amount', 'destinationAccount']);
+  });
+
+  it('never puts the destination account value in the names', () => {
+    expect(JSON.stringify(invalidDisburseFields({ ...request, destinationAccount: '123456789' }))).not.toContain('123456789');
+  });
+
   it('names every invalid field at once, and never a value', () => {
-    const fields = invalidDisburseFields({ tenantId: 'x', idempotencyKey: 'y', accountNumber: '', amount: '-5' });
+    const fields = invalidDisburseFields({ tenantId: 'x', idempotencyKey: 'y', accountNumber: '', amount: '-5', destinationAccount: '100200300401' });
 
     expect(fields).toEqual(['tenantId', 'idempotencyKey', 'accountNumber', 'amount']);
   });

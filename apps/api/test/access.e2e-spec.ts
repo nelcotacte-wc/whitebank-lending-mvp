@@ -290,11 +290,22 @@ describe('role-access: roles are checked on the server for every endpoint', () =
     expect(response.body.console).toBe('backoffice');
   });
 
-  it('the landing data lists later features as upcoming items, not working data', async () => {
+  it('the staff landing data lists no built feature as upcoming: referral review, approvals and booking are gone', async () => {
     const response = await get(BACKOFFICE_HOME, await sessionFor(STAFF.paolo));
 
     expect(Array.isArray(response.body.upcoming)).toBe(true);
-    expect(response.body.upcoming.length).toBeGreaterThan(0);
+    const upcoming = response.body.upcoming as { key: string }[];
+    const keys = upcoming.map((feature) => feature.key);
+    expect(keys).not.toContain('referral-review');
+    expect(keys).not.toContain('approvals');
+    expect(keys).not.toContain('booking');
+  });
+
+  it('the admin landing data lists the simulated service controls as an upcoming item, not working data', async () => {
+    const response = await get(ADMIN_HOME, await sessionFor(STAFF.leo));
+
+    expect(response.status).toBe(200);
+    expect(response.body.upcoming).toEqual([{ key: 'simulated-services', label: 'Simulated service controls', item: 'AIM-9' }]);
   });
 
   it('the loan officer gets "Case list" and "New application" as available links, and "Case list" is no longer upcoming', async () => {
