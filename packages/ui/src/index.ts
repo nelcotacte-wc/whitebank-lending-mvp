@@ -31,6 +31,7 @@ export {
 export { OutcomeBanner, type OutcomeBannerProps } from './components/outcome-banner';
 export { ReasonList, type ReasonListProps } from './components/reason-list';
 export { RuleResultList, type RuleResultListProps } from './components/rule-result-list';
+export { ScheduleTable, type ScheduleTableProps } from './components/schedule-table';
 export { ScoreBreakdown, type ScoreBreakdownProps } from './components/score-breakdown';
 export { SimulatedBadge, type SimulatedBadgeProps } from './components/simulated-badge';
 export { SimulatedNote, type SimulatedNoteProps } from './components/simulated-note';
