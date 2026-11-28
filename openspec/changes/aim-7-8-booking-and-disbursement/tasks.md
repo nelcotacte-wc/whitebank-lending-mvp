@@ -335,7 +335,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
 ## 7. Read side: loan account, records agree, exceptions (AIM-7, AIM-8) [backend-dev]
 
-- [ ] 7.1 Extend `GET /api/v1/applications/:id` per design D9 (`loanAccount` and
+- [x] 7.1 Extend `GET /api/v1/applications/:id` per design D9 (`loanAccount` and
   `disbursement` came with task 5.5):
   - `recordsAgree` built from D6's functions;
   - the remaining `actions` flags (`retryBooking`, `retryDisbursement`). `checkBooking` came
@@ -343,11 +343,11 @@ destination in the port and the simulator, and the loan account and disbursement
 
   Verify: no lending module imports a `core_sim` entity, and the recordsAgree API fields match
   the loan-disbursement Scenarios.
-- [ ] 7.2 Add `?view=booking-exceptions` to `GET /api/v1/applications` (design D12): BOOKING_FAILED,
+- [x] 7.2 Add `?view=booking-exceptions` to `GET /api/v1/applications` (design D12): BOOKING_FAILED,
   plus BOOKED with no successful payout (a failed payout, or a payout not started), within the
   caller's case view. Verify: the list e2e
   for the existing views still passes.
-- [ ] 7.3 [qa-tester] Write API e2e tests. Verify these pass:
+- [x] 7.3 [qa-tester] Write API e2e tests. Verify these pass:
   - loan-disbursement › "Net amount and fee are shown" (API part), "Core unavailable when the
     page loads" (API part), "Core times out when the page loads" (API part)
   - loan-disbursement › "F1 disbursement panel" and "F2 disbursement panel" (API fields), "F1
@@ -358,6 +358,13 @@ destination in the port and the simulator, and the loan account and disbursement
   - loan-booking › "Marco's booking exceptions", "The supervisor sees the same list", "An
     approver sees none", "Booked cases in the exceptions tab" (API part: the list's rows and
     labels)
+  - the lines group 6 left for this group: the booking-exceptions list assertions in the retry
+    Scenarios of `booking-retry.e2e-spec.ts` (for example "still lists her case, shown as
+    'Booked, not yet disbursed'", "does not list it", "Booked, payout not started"), and the
+    `actions.retryBooking` and `actions.retryDisbursement` flags: retryBooking is true for loan
+    operations on BOOKING_FAILED whose latest book attempt is `unavailable`; retryDisbursement
+    is true for loan operations on BOOKED whose latest payout attempt is `unavailable` or
+    absent, and false otherwise
 
 ## 8. Staff console: booking, check, failure, account and payout panels [frontend-dev]
 
