@@ -6,6 +6,7 @@ const request: DisburseRequest = {
   idempotencyKey: '22222222-2222-4222-8222-222222222222',
   accountNumber: 'SIM-LA-000001',
   amount: '117600.00',
+  destinationAccount: '100200300401',
 };
 
 describe('isValidDisbursementAmount', () => {
@@ -54,7 +55,7 @@ describe('invalidDisburseFields', () => {
   });
 
   it('names every invalid field at once, and never a value', () => {
-    const fields = invalidDisburseFields({ tenantId: 'x', idempotencyKey: 'y', accountNumber: '', amount: '-5' });
+    const fields = invalidDisburseFields({ tenantId: 'x', idempotencyKey: 'y', accountNumber: '', amount: '-5', destinationAccount: '100200300401' });
 
     expect(fields).toEqual(['tenantId', 'idempotencyKey', 'accountNumber', 'amount']);
   });

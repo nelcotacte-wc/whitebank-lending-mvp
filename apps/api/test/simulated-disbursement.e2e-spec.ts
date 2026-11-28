@@ -34,6 +34,8 @@ import {
 import { createTestApp, ownerConnection, type TestApp } from './support/test-app';
 
 const AMOUNT_NET = '117600.00';
+/** A synthetic settlement account (10 to 16 digits); task 2.1 makes the simulator validate and store it. */
+const DESTINATION = '100200300401';
 
 let testApp: TestApp;
 let owner: DataSource;
@@ -74,7 +76,7 @@ async function openAccount(overrides: Partial<CreateLoanAccountRequest> = {}): P
 }
 
 function disburseRequest(account: LoanAccount, overrides: Partial<DisburseRequest> = {}): DisburseRequest {
-  return { tenantId, idempotencyKey: randomUUID(), accountNumber: account.accountNumber, amount: AMOUNT_NET, ...overrides };
+  return { tenantId, idempotencyKey: randomUUID(), accountNumber: account.accountNumber, amount: AMOUNT_NET, destinationAccount: DESTINATION, ...overrides };
 }
 
 async function disbursementsFor(accountNumber: string): Promise<number> {
@@ -327,7 +329,7 @@ describe('simulated-disbursement: Invalid disbursement requests are refused with
 describe('simulated-disbursement: The account must exist in the simulated core for the same tenant', () => {
   useCleanStore();
   it('Unknown account', async () => {
-    const refusal = await refusalOf(port.disburse({ tenantId, idempotencyKey: randomUUID(), accountNumber: 'SIM-LA-999999', amount: AMOUNT_NET }));
+    const refusal = await refusalOf(port.disburse({ tenantId, idempotencyKey: randomUUID(), accountNumber: 'SIM-LA-999999', amount: AMOUNT_NET, destinationAccount: DESTINATION }));
 
     expect(refusal.code).toBe('ACCOUNT_NOT_FOUND');
     expect(await countRows(owner, 'disbursements')).toBe(0);
@@ -357,7 +359,7 @@ describe('simulated-disbursement: The account must exist in the simulated core f
     const account = await openAccount();
 
     const other = await refusalOf(port.disburse(disburseRequest(account, { tenantId: randomUUID() })));
-    const unknown = await refusalOf(port.disburse({ tenantId, idempotencyKey: randomUUID(), accountNumber: 'SIM-LA-999999', amount: AMOUNT_NET }));
+    const unknown = await refusalOf(port.disburse({ tenantId, idempotencyKey: randomUUID(), accountNumber: 'SIM-LA-999999', amount: AMOUNT_NET, destinationAccount: DESTINATION }));
 
     expect({ code: other.code, details: other.details }).toEqual({ code: unknown.code, details: unknown.details });
   });

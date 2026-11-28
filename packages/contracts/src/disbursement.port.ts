@@ -13,12 +13,16 @@ export interface DisburseRequest {
   readonly accountNumber: string;
   /** Decimal string, e.g. "117600.00" (ADR-001 R3). Positive, at most the account's principal. */
   readonly amount: string;
+  /** The synthetic settlement account to pay into, 10 to 16 digits (ADR-003 R6). Part of the request's identity. */
+  readonly destinationAccount: string;
 }
 
 /** A simulated payout. `reference` is the disbursement reference. */
 export interface Disbursement extends SimulatedResult {
   readonly accountNumber: string;
   readonly amount: string;
+  /** The synthetic settlement account that was paid, as sent in the request. */
+  readonly destinationAccount: string;
   /** ISO 8601 instant. */
   readonly disbursedAt: string;
 }

@@ -13,6 +13,7 @@ const request: DisburseRequest = {
   idempotencyKey: randomUUID(),
   accountNumber: 'SIM-LA-000001',
   amount: '117600.00',
+  destinationAccount: '100200300401',
 };
 
 describe('SimulatedDisbursementAdapter.disburse with a deadline that has already passed', () => {

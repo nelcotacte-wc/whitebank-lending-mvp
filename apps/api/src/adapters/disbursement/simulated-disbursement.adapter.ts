@@ -98,7 +98,7 @@ export class SimulatedDisbursementAdapter implements DisbursementPort {
       resourceReference: stored.reference,
       processedAt: now,
     });
-    return toDisbursement(stored, account.accountNumber);
+    return toDisbursement(stored, account.accountNumber, request.destinationAccount);
   }
 
   private async insertDisbursement(context: {
@@ -167,7 +167,7 @@ export class SimulatedDisbursementAdapter implements DisbursementPort {
     if (stored === null) throw new CoreSimRecordMissingError('disbursement');
     const account = await manager.findOneBy(LoanAccountRecord, { id: stored.loanAccountId });
     if (account === null) throw new CoreSimRecordMissingError('loan account');
-    return toDisbursement(stored, account.accountNumber);
+    return toDisbursement(stored, account.accountNumber, request.destinationAccount);
   }
 
   /**
