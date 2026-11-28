@@ -148,11 +148,17 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - The code, by group: transition rows and guards, the recommendation, the approver decision with its authority check, the offer from the core quote, acceptance through an e-signature port, one migration with database triggers, the API surface, and the staff console panels, including a read-only Review section.
   - Agent routing: backend-dev, frontend-dev and implementer built each group; qa-tester wrote tests from the spec Scenarios only after each group; reviewer, security-reviewer and design-reviewer checked in fresh context.
 - **How it was verified**:
-  - Last gate results at the time of writing, run on a private test database: workspace build, typecheck and lint 24/24; tests passing for base 983, api 2131, backoffice 712 and ui 264.
+  - Final gate results on the committed tree:
+    - Workspace build, typecheck and lint: 24/24.
+    - Tests passing: base 1002, api 2133, backoffice 715, ui 267, core 361, contracts 57, admin 175, web 6.
+    - Base and api also pass on the default test databases once I registered the migration.
+  - F1 (Maria Santos) and F2 (Joel Reyes) reach OFFER_ACCEPTED with the spec's figures in the API journey tests. On my local Compose stack, run from the branch, the migration applied on start and the new tables exist.
   - Proposal-verifier: ESCALATE, then REJECT twice, then APPROVE on the fourth pass (see below).
-  - Fresh-context reviews for groups 1–8, and again for 9–10.
-  - Still open: the Compose clean-database run (the second half of task 11.1) waits for the migration to be registered. The browser check at 360 px is not done; there are structural Vitest checks only, and the web-e2e pass is pending.
-  - Limit: the tests use a private database because the new migration has to be registered in `packages/base/src/migrations/index.ts` by me; a guard hook reserves that file.
+  - Fresh-context reviews for groups 1–8, and again for 9–10, each followed by a re-review of the fixes.
+  - Still open:
+    - The Compose clean-database run (the second half of task 11.1) was not done. My local database already held open F1 and F2 cases, and I kept them.
+    - The browser check at 360 px is not done; there are structural Vitest checks only, and the web-e2e pass is pending.
+  - Limit: until I registered the migration (`packages/base/src/migrations/index.ts`, a file a guard hook reserves for me), the tests ran on a private database where the migration was applied by hand.
 - **Corrected or rejected**:
   - The proposal-verifier's first pass returned ESCALATE. The proposal's quote contract did not match slice 4a's in-flight one; the proposal decided G-12 against the architecture's recommendation without saying so; and it relied on ADR-004 before that ADR existed.
   - Two REJECTs followed. The database did not enforce the authority limit against the authority stored with the approval; the simulated-services delta dropped slice 4a's text; the approval's grade was not tied to the decision record; and the database maker-checker was not checked against the newest recommendation.
@@ -165,10 +171,19 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
     - a replayed return could become a lasting read past the approver's case view (narrowed);
     - concurrent approver decisions could return 500 instead of 409 (the guard now reads its own row);
     - the OFFER_ACCEPTED placeholder guard failed open (now fail-closed until group 9);
-    - the version was checked before the status, so a stale page got the wrong error (it now gets CONCURRENT_UPDATE);
+    - the status was checked before the version, so the loser of two concurrent decisions could get INVALID_STATUS_TRANSITION instead of CONCURRENT_UPDATE (the version is now checked first, and the loosened test was tightened again);
     - gitleaks flagged a test literal, a false positive;
     - accessibility fixes on the panels.
   - Groups 9–10 hardening: the document fingerprint is stored with each acceptance, the tenant is tied in the acceptance foreign key, and the offer total and instalments are checked for consistency.
   - Slice 4a merged to main part-way through. The branch was moved onto main and eight overlapping files were three-way merged by hand. The simulated-services delta was dropped, because 4a's final text no longer needed it.
-- **What I decided myself**: <!-- for me to confirm --> the product-owner decisions recorded in ADR-004 and the proposal review: take slice 4a's quote shape; record G-12 as the product owner's decision (ADR-004 R4) rather than the architecture's recommendation; draft and accept ADR-004 on 2026-11-28; confirm S3-1, so a case referred because the bureau or KYC/AML service was unavailable can only be declined; confirm that preparing an offer writes no history. Also one change and one PR for the three items, per the slicing in BACKLOG.md.
+- **What I decided myself**:
+  - The product-owner decisions recorded in ADR-004 and the proposal review:
+    - take slice 4a's quote shape;
+    - record G-12 as my decision (ADR-004 R4) rather than the architecture's recommendation;
+    - draft and accept ADR-004 on 2026-11-28;
+    - confirm S3-1, so a case referred because the bureau or KYC/AML service was unavailable can only be declined;
+    - confirm that preparing an offer writes no history.
+  - One change and one PR for the three items, per the slicing in BACKLOG.md.
+  - I registered the migration and made every commit myself.
+  - Left for later: whether the approver's decline and return fields should appear only after choosing one, and whether the offer shows its rate as "1.6%" like the confirmations.
 - **Ownership check (me)**: <!-- to be written by me -->.
