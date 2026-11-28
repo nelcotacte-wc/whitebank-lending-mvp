@@ -7,6 +7,7 @@ import {
   AuthenticationGuard,
   buildDataSourceOptions,
   ConsolesModule,
+  ENTITIES,
   HealthModule,
   StaffAuthModule,
   StaffModule,
@@ -14,6 +15,7 @@ import {
 } from '@whitebank-lending-mvp/base';
 import { AccessGuard, type Clock, CLOCK, ClockModule, ProblemDetailsFilter } from '@whitebank-lending-mvp/core';
 import { SimulatedServicesModule } from './adapters';
+import { CORE_SIM_ENTITIES, SimulatedCoreModule } from './adapters/core-sim';
 import { ApplicationsController } from './applications/applications.controller';
 import { ClockThrottlerStorage } from './auth/clock-throttler.storage';
 import { SignInController } from './auth/sign-in.controller';
@@ -26,15 +28,18 @@ import { HealthController } from './health/health.controller';
 @Module({})
 export class AppModule {
   static forRoot(config: AppConfig): DynamicModule {
+    // One fault switch for every simulated service, so a test's setMode always reaches it (design D7).
     const servicePorts = SimulatedServicesModule.forRoot({
       credit_bureau: config.simulatedServices.creditBureauMode,
       kyc_aml: config.simulatedServices.kycAmlMode,
+      core_banking: config.simulatedCore.coreBankingMode,
+      disbursement: config.simulatedCore.disbursementMode,
     });
     return {
       module: AppModule,
       imports: [
         ClockModule,
-        TypeOrmModule.forRoot(buildDataSourceOptions(config.database)),
+        TypeOrmModule.forRoot({ ...buildDataSourceOptions(config.database), entities: [...ENTITIES, ...CORE_SIM_ENTITIES] }),
         ThrottlerModule.forRootAsync({
           inject: [CLOCK],
           useFactory: (clock: Clock) => ({
@@ -50,6 +55,7 @@ export class AppModule {
         servicePorts,
         SubmitApplicationModule.register({ serviceTimeoutMs: config.simulatedServices.timeoutMs, servicePorts }),
         ApplicationReadModule,
+        SimulatedCoreModule.register({ servicePorts }),
       ],
       controllers: [HealthController, SignInController, BackofficeHomeController, AdminHomeController, ApplicationsController],
       providers: [
