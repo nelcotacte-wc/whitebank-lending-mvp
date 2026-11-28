@@ -1,4 +1,4 @@
-import { ProblemCode } from '@whitebank-lending-mvp/core/api';
+import { API_V1_BASE_PATH, ProblemCode } from '@whitebank-lending-mvp/core/api';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -98,7 +98,7 @@ describe('sign in, open the landing page, sign out (staff-sign-in: Sign out of t
     render(await LandingPage());
     expect(screen.getByText('Leo Santiago')).toBeVisible();
     const [homeUrl, homeInit] = fetchMock.mock.calls[1] as [string, RequestInit];
-    expect(homeUrl).toBe('http://api.test:3000/api/admin/home');
+    expect(homeUrl).toBe(`http://api.test:3000${API_V1_BASE_PATH}/admin/home`);
     expect((homeInit.headers as Record<string, string>).Authorization).toBe('Bearer synthetic.jwt.token');
 
     expect(await redirectOf(() => signOutAction())).toBe('/sign-in');

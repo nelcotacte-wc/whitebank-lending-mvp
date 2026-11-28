@@ -1,4 +1,5 @@
 import {
+  API_V1_BASE_PATH,
   Console,
   type ConsoleHome,
   type FieldError,
@@ -126,17 +127,17 @@ async function call<Schema extends z.ZodType>(request: ApiRequest, schema: Schem
   return parsed.data;
 }
 
-/** POST /api/auth/sign-in for the admin console. */
+/** POST /api/v1/auth/sign-in for the admin console. */
 export function signIn(credentials: Pick<SignInRequest, 'email' | 'password'>): Promise<SignInResponse> {
   const body: SignInRequest = { ...credentials, console: Console.Admin };
-  return call({ method: 'POST', path: '/api/auth/sign-in', body }, signInResponseSchema);
+  return call({ method: 'POST', path: `${API_V1_BASE_PATH}/auth/sign-in`, body }, signInResponseSchema);
 }
 
-/** GET /api/admin/home with the session cookie's token as the bearer. */
+/** GET /api/v1/admin/home with the session cookie's token as the bearer. */
 export async function getConsoleHome(): Promise<ConsoleHome> {
   const token = await readSessionToken();
   if (token === undefined) {
     throw new ApiProblem(HTTP_STATUS.Unauthorized, ProblemCode.AuthenticationRequired, SIGN_IN_REQUIRED_DETAIL);
   }
-  return call({ method: 'GET', path: '/api/admin/home', token }, consoleHomeSchema);
+  return call({ method: 'GET', path: `${API_V1_BASE_PATH}/admin/home`, token }, consoleHomeSchema);
 }
