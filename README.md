@@ -99,7 +99,11 @@ acceptance key. None ever contacts a real provider or a real watchlist. Their re
 labelled "Simulated" in the API, in the decision record and in the console.
 
 The simulated core banking and disbursement services run inside the API too. They
-are described in [docs/simulated-core.md](docs/simulated-core.md).
+are described in [docs/simulated-core.md](docs/simulated-core.md). Lending code
+reaches them only through the ports in `packages/contracts`: an ESLint rule fails
+the lint if anything in `apps/api/src` outside `adapters/` imports the core-sim,
+core-banking or disbursement internals (only the core-sim module file and barrel are
+allowed), and `apps/api/src/lint-boundary.spec.ts` keeps that rule from being dropped.
 
 Each service has its own fault mode, set with an environment variable:
 
