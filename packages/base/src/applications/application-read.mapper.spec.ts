@@ -360,6 +360,7 @@ describe('toOfferView and toAcceptanceView', () => {
       interest: '43200.00',
       totalOfPayments: '193200.00',
       processingFee: '3000.00',
+      netProceeds: '147000.00',
       regularInstalment: '8050.00',
       finalInstalment: '8050.00',
       instalmentCount: 24,

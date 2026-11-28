@@ -1,5 +1,6 @@
 import type { LoanAccount } from '@whitebank-lending-mvp/contracts';
-import { netProceeds } from './net-proceeds';
+import { toDecimal } from '@whitebank-lending-mvp/core';
+import { netProceeds, offerNetProceeds } from './net-proceeds';
 
 function accountOf(principal: string, processingFee: string): LoanAccount {
   return {
@@ -46,5 +47,19 @@ describe('netProceeds (ADR-003 R1: principal minus the processing fee)', () => {
 
   it('refuses a value that is not a decimal string rather than computing on it', () => {
     expect(() => netProceeds(accountOf('abc', '1.00'))).toThrow();
+  });
+});
+
+describe('offerNetProceeds (the same arithmetic, from the accepted offer)', () => {
+  it('F1: 150000.00 less 3000.00 is 147000.00', () => {
+    expect(offerNetProceeds({ amount: toDecimal('150000.00'), processingFee: toDecimal('3000.00') })).toEqual({ netAmount: '147000.00', processingFee: '3000.00' });
+  });
+
+  it('F2: 120000.00 less 2400.00 is 117600.00', () => {
+    expect(offerNetProceeds({ amount: toDecimal('120000.00'), processingFee: toDecimal('2400.00') })).toEqual({ netAmount: '117600.00', processingFee: '2400.00' });
+  });
+
+  it('gives what the payout gives for the same figures', () => {
+    expect(offerNetProceeds({ amount: '120000', processingFee: '2400.0' })).toEqual(netProceeds(accountOf('120000.00', '2400.00')));
   });
 });

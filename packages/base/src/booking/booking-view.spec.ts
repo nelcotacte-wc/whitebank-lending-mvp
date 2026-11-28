@@ -10,6 +10,9 @@ const directory = new Map([
   ['u-5', { displayName: 'Ella Reyes', role: Role.LoanOperationsSupervisor }],
 ]);
 
+const F1_OFFER = { amount: toDecimal('150000.00'), processingFee: toDecimal('3000.00') };
+const F2_OFFER = { amount: toDecimal('120000.00'), processingFee: toDecimal('2400.00') };
+
 function attempt(sequence: number, overrides: object): BookingAttempt {
   return {
     sequence,
@@ -34,7 +37,7 @@ function attempt(sequence: number, overrides: object): BookingAttempt {
 
 describe('toBookingView', () => {
   it('shows a submitted booking with its maker, no checker and no attempts', () => {
-    expect(toBookingView(booking, directory, null, [])).toEqual({
+    expect(toBookingView(booking, directory, null, [], F1_OFFER, 'u-3')).toEqual({
       id: 'k-1',
       maker: { displayName: 'Marco Bautista', roleLabel: 'Loan operations' },
       checker: null,
@@ -42,6 +45,9 @@ describe('toBookingView', () => {
       createdAt: '2026-12-01T09:00:00.000Z',
       checkedAt: null,
       attempts: [],
+      viewerIsMaker: true,
+      netProceeds: '147000.00',
+      processingFee: '3000.00',
     });
   });
 
@@ -59,7 +65,7 @@ describe('toBookingView', () => {
         loanAccountNumber: 'SIM-LA-100001',
       }),
       attempt(1, {}),
-    ]);
+    ], F1_OFFER, 'u-5');
 
     expect(view.checker).toEqual({ displayName: 'Ella Reyes', roleLabel: 'Loan operations supervisor' });
     expect(view.checkedAt).toBe('2026-12-01T10:00:00.000Z');
@@ -70,9 +76,45 @@ describe('toBookingView', () => {
   });
 
   it('labels a payout retry with the role its user holds now', () => {
-    const view = toBookingView(booking, directory, null, [attempt(3, { kind: 'disburse', requestKind: 'payout_retry', triggeredBy: 'u-5' })]);
+    const view = toBookingView(booking, directory, null, [attempt(3, { kind: 'disburse', requestKind: 'payout_retry', triggeredBy: 'u-5' })], F1_OFFER, 'u-5');
 
     expect(view.attempts[0]?.triggeredBy.roleLabel).toBe('Loan operations supervisor');
+  });
+});
+
+describe('toBookingView: viewerIsMaker (compared by user id, never by name)', () => {
+  it('is true for the user who submitted the booking', () => {
+    expect(toBookingView(booking, directory, null, [], F1_OFFER, 'u-3').viewerIsMaker).toBe(true);
+  });
+
+  it('is false for another supervisor', () => {
+    expect(toBookingView(booking, directory, null, [], F1_OFFER, 'u-5').viewerIsMaker).toBe(false);
+  });
+
+  it('is false for a loan officer', () => {
+    expect(toBookingView(booking, directory, null, [], F1_OFFER, 'u-2').viewerIsMaker).toBe(false);
+  });
+
+  it('is false for a different user who has the same display name', () => {
+    const namesake = new Map([...directory, ['u-9', { displayName: 'Marco Bautista', role: Role.LoanOperationsSupervisor }]]);
+    expect(toBookingView(booking, namesake, null, [], F1_OFFER, 'u-9').viewerIsMaker).toBe(false);
+  });
+});
+
+describe('toBookingView: net proceeds before booking (ADR-003 R1)', () => {
+  it('F1: 150000.00 less 3000.00 is 147000.00', () => {
+    const view = toBookingView(booking, directory, null, [], F1_OFFER, 'u-5');
+    expect({ netProceeds: view.netProceeds, processingFee: view.processingFee }).toEqual({ netProceeds: '147000.00', processingFee: '3000.00' });
+  });
+
+  it('F2: 120000.00 less 2400.00 is 117600.00', () => {
+    const view = toBookingView(booking, directory, null, [], F2_OFFER, 'u-5');
+    expect({ netProceeds: view.netProceeds, processingFee: view.processingFee }).toEqual({ netProceeds: '117600.00', processingFee: '2400.00' });
+  });
+
+  it('is exact where floating point is not', () => {
+    const view = toBookingView(booking, directory, null, [], { amount: toDecimal('0.30'), processingFee: toDecimal('0.10') }, 'u-5');
+    expect(view.netProceeds).toBe('0.20');
   });
 });
 

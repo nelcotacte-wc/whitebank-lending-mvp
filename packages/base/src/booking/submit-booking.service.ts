@@ -13,13 +13,14 @@ import {
   RoleNotAllowedError,
   type SubmitBookingRequest,
 } from '@whitebank-lending-mvp/core';
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 import { ApplicationLifecycle } from '../application-lifecycle/application-lifecycle';
 import type { Application } from '../applications/application.entity';
 import { ApplicationsRepository } from '../applications/applications.repository';
 import { caseOutsideViewDetail, isInCaseView } from '../applications/case-views';
 import { assertReplay, isUniqueViolationOn } from '../idempotency';
 import { OfferAcceptancesRepository } from '../offers/offer-acceptances.repository';
+import { OffersRepository } from '../offers/offers.repository';
 import { bookingSubmittedReason } from './booking-reason';
 import { type BookingKeyUse, BookingRequestKeys } from './booking-request-keys';
 import { toBookingView } from './booking-view';
@@ -54,6 +55,7 @@ export class SubmitBookingService {
     private readonly bookings: BookingsRepository,
     private readonly keys: BookingRequestKeys,
     private readonly acceptances: OfferAcceptancesRepository,
+    private readonly offers: OffersRepository,
   ) {}
 
   /**
@@ -97,7 +99,7 @@ export class SubmitBookingService {
         await this.keys.lock(manager, idempotencyKey);
         const stored = await this.keys.find(principal.tenantId, idempotencyKey, manager);
         if (stored) {
-          return this.answerForExistingKey(stored, principal, fingerprint);
+          return await this.answerForExistingKey(stored, principal, fingerprint, manager);
         }
         const booking = await this.bookings.record(manager, {
           tenantId: principal.tenantId,
@@ -128,7 +130,7 @@ export class SubmitBookingService {
         if (moved.version !== resultingVersion) {
           throw new Error('The submit moved the case to an unexpected version');
         }
-        return { result: this.resultOf(booking, principal), replayed: false };
+        return { result: await this.resultOf(booking, principal, manager), replayed: false };
       });
     } catch (error) {
       if (isUniqueViolationOn(error, [BOOKING_IDEMPOTENCY_CONSTRAINT, BOOKING_APPLICATION_CONSTRAINT, BOOKING_OFFER_CONSTRAINT])) {
@@ -142,7 +144,12 @@ export class SubmitBookingService {
    * A key used before: a submit by the same user with the same body is a replay, answered from the stored
    * booking, exactly as the original was. A key found under a check or a retry is another action's, so it is refused.
    */
-  private answerForExistingKey(existing: BookingKeyUse, principal: Principal, fingerprint: string): SubmitBookingResult {
+  private async answerForExistingKey(
+    existing: BookingKeyUse,
+    principal: Principal,
+    fingerprint: string,
+    manager?: EntityManager,
+  ): Promise<SubmitBookingResult> {
     if (existing.action !== 'submit') {
       throw new IdempotencyKeyReusedError();
     }
@@ -151,7 +158,7 @@ export class SubmitBookingService {
       { userId: booking.makerId, fingerprint: booking.requestFingerprint },
       { userId: principal.userId, fingerprint },
     );
-    return { result: this.resultOf(booking, principal), replayed: true };
+    return { result: await this.resultOf(booking, principal, manager), replayed: true };
   }
 
   /**
@@ -169,15 +176,21 @@ export class SubmitBookingService {
 
   /**
    * A submit's own result: the status and version its transaction left, and the booking as it was then
-   * (no checker, no attempts). The maker is always the caller, because a replay is refused for any other user.
+   * (no checker, no attempts). The maker is always the caller, because a replay is refused for any other user,
+   * so `viewerIsMaker` is true. The net proceeds are the accepted offer's, as the case page shows them.
    */
-  private resultOf(booking: Booking, principal: Principal): BookingActionResult {
+  private async resultOf(booking: Booking, principal: Principal, manager?: EntityManager): Promise<BookingActionResult> {
+    const offer = await this.offers.findById(booking.offerId, manager);
+    if (!offer) {
+      // The booking row names its offer by a foreign key, so a missing offer is a defect.
+      throw new Error('The booking has no offer');
+    }
     const directory = new Map([[principal.userId, { displayName: principal.displayName, role: principal.role }]]);
     return {
       applicationId: booking.applicationId,
       status: ApplicationStatus.BookingPendingCheck,
       version: booking.resultingVersion,
-      outcome: toBookingView(booking, directory, null, []),
+      outcome: toBookingView(booking, directory, null, [], offer, principal.userId),
     };
   }
 

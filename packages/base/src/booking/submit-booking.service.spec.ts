@@ -7,6 +7,7 @@ import {
   type Principal,
   Role,
   RoleNotAllowedError,
+  toDecimal,
 } from '@whitebank-lending-mvp/core';
 import { QueryFailedError } from 'typeorm';
 import { BOOKING_APPLICATION_CONSTRAINT, BOOKING_IDEMPOTENCY_CONSTRAINT } from './bookings.repository';
@@ -74,6 +75,7 @@ function setup(
     bookings as never,
     keys as never,
     { findByApplicationId: jest.fn().mockResolvedValue({ offerId: 'o-1' }) } as never,
+    { findById: jest.fn().mockResolvedValue({ id: 'o-1', amount: toDecimal('150000.00'), processingFee: toDecimal('3000.00') }) } as never,
   );
   return { service, keys, lifecycle, bookings, dataSource, manager };
 }
@@ -114,7 +116,7 @@ describe('SubmitBookingService.submit (loan-booking spec)', () => {
       applicationId: APPLICATION_ID,
       status: ApplicationStatus.BookingPendingCheck,
       version: 5,
-      outcome: { maker: { displayName: 'Marco Bautista', roleLabel: 'Loan operations' }, checker: null, destinationAccount: '100200300401', attempts: [] },
+      outcome: { maker: { displayName: 'Marco Bautista', roleLabel: 'Loan operations' }, checker: null, destinationAccount: '100200300401', attempts: [], viewerIsMaker: true, netProceeds: '147000.00', processingFee: '3000.00' },
     });
   });
 

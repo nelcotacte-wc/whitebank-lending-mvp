@@ -74,6 +74,11 @@ import { CASE_LIST_LIMIT, caseOutsideViewDetail, caseViewFor, isInCaseView } fro
 /** The statuses the booking exceptions list draws from (loan-booking and loan-disbursement specs). */
 const EXCEPTION_STATUSES: readonly ApplicationStatus[] = [ApplicationStatus.BookingFailed, ApplicationStatus.Booked];
 
+/** A booking is made from the accepted offer, so a booking without one is a defect, not a user error. */
+function noOfferBehind(booking: { readonly id: string }): never {
+  throw new Error(`The booking ${booking.id} has no offer`);
+}
+
 /**
  * The read side of applications: form options, the role's case list, one case
  * and its replay check. Every read is scoped to the caller's tenant, and a case
@@ -298,7 +303,7 @@ export class ApplicationReadService {
       pricing: await this.pricing(product, decision),
       offer: offer ? toOfferView(offer, offerDifference(offer, application, recommendedTerms), staffNames) : null,
       acceptance: acceptance ? toAcceptanceView(acceptance, applicant.fullName, staffNames) : null,
-      booking: booking ? toBookingView(booking, bookingStaff, bookingCheck, bookingAttempts) : null,
+      booking: booking ? toBookingView(booking, bookingStaff, bookingCheck, bookingAttempts, offer ?? noOfferBehind(booking), principal.userId) : null,
       loanAccount,
       disbursement: booking ? toDisbursementView(booking, bookingAttempts) : null,
       recordsAgree,

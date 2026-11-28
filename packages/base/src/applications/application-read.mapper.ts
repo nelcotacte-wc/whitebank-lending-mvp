@@ -38,6 +38,7 @@ import {
 import type { Applicant } from '../applicants/applicant.entity';
 import type { CaseEvent } from '../application-lifecycle/case-event.entity';
 import { type AttemptSummary, canRetryBooking, canRetryDisbursement } from '../booking/booking-read-rules';
+import { offerNetProceeds } from '../booking/net-proceeds';
 import type { DecisionRecord } from '../decisioning/decision-record.entity';
 import type { DecisionEvaluation, DecisionInput, StoredDecision, Unavailable } from '../decisioning/engine/types';
 import type { OfferAcceptance } from '../offers/offer-acceptance.entity';
@@ -424,6 +425,8 @@ export function toOfferView(
     interest: formatAmount(offer.interest),
     totalOfPayments: formatAmount(offer.totalOfPayments),
     processingFee: formatAmount(offer.processingFee),
+    // Principal less fee, by the function the payout uses (ADR-003 R1), so the figure shown before booking is the one paid.
+    netProceeds: offerNetProceeds(offer).netAmount,
     regularInstalment: formatAmount(offer.regularInstalment),
     finalInstalment: formatAmount(offer.finalInstalment),
     instalmentCount: offer.instalmentCount,

@@ -12,6 +12,7 @@ import {
   type LoanAccountDetailView,
   type LoanAccountView,
   type MismatchField,
+  type MoneyDecimal,
   type ReviewActorView,
   Role,
   ROLE_LABELS,
@@ -21,6 +22,7 @@ import {
 import type { BookingAttempt } from './booking-attempt.entity';
 import type { BookingCheck } from './booking-check.entity';
 import type { Booking } from './booking.entity';
+import { offerNetProceeds } from './net-proceeds';
 
 // Pure mapping from the stored booking rows to the API views of packages/core. No I/O.
 
@@ -77,17 +79,30 @@ export function toBookingAttemptView(attempt: BookingAttempt, directory: StaffDi
   };
 }
 
+/** The figures of the accepted offer that the booking view derives the payout from. */
+export interface BookingOfferFigures {
+  readonly amount: MoneyDecimal;
+  readonly processingFee: MoneyDecimal;
+}
+
 /**
  * The booking as the case page and a submit's response show it. The maker is always loan operations
  * and the checker a supervisor: the transition rows allow no other role. A submit's own result has no
  * check and no attempts, so a replay passes none and rebuilds it exactly.
+ *
+ * `viewerIsMaker` compares the viewer's user id with the booking's maker id, never names. The net proceeds
+ * and the fee come from the accepted offer's figures through the function the payout uses, so what staff
+ * see before the check is what the payout is made from.
  */
 export function toBookingView(
   booking: Booking,
   directory: StaffDirectory,
   check: BookingCheck | null,
   attempts: readonly BookingAttempt[],
+  offer: BookingOfferFigures,
+  viewerId: string,
 ): BookingView {
+  const payout = offerNetProceeds(offer);
   return {
     id: booking.id,
     maker: actorView(directory, booking.makerId, Role.LoanOperations),
@@ -96,6 +111,9 @@ export function toBookingView(
     createdAt: booking.createdAt.toISOString(),
     checkedAt: check ? check.createdAt.toISOString() : null,
     attempts: [...attempts].sort((a, b) => a.sequence - b.sequence).map((attempt) => toBookingAttemptView(attempt, directory)),
+    viewerIsMaker: booking.makerId === viewerId,
+    netProceeds: payout.netAmount,
+    processingFee: payout.processingFee,
   };
 }
 
