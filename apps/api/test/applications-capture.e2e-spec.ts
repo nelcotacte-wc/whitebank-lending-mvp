@@ -14,6 +14,7 @@ import {
   submit,
   type StaffTokens,
 } from './support/applications';
+import { v1 } from './support/api-paths';
 import { expectProblem, invalidFields, type ProblemBody, UUID_PATTERN } from './support/problem';
 import { bearer } from './support/tokens';
 import { CapturingLogger, createTestApp, resetAndSeed, signIn, STAFF, type TestApp } from './support/test-app';
@@ -78,13 +79,13 @@ describe('loan-applications: a loan officer submits an application', () => {
     expect(detail.applicant.displayName).toBe('Maria Santos');
     expect(detail.id).toMatch(UUID_PATTERN);
     expect(await countRows(testApp, 'applications')).toBe(1);
-    expect(response.headers.location).toBe(`/api/applications/${detail.id}`);
+    expect(response.headers.location).toBe(v1(`/applications/${detail.id}`));
   });
 
   it('a submitted case is returned by its own page with the same content as the submit response', async () => {
     const created = await submitOk(maria);
 
-    const read = await testApp.http().get(`/api/applications/${created.id}`).set(bearer(tokens.paolo));
+    const read = await testApp.http().get(v1(`/applications/${created.id}`)).set(bearer(tokens.paolo));
 
     expect(read.status).toBe(200);
     expect(read.body).toEqual(created);
@@ -92,15 +93,15 @@ describe('loan-applications: a loan officer submits an application', () => {
 
   it('Case survives a reload: a fresh app instance on the same database returns the same case', async () => {
     const created = await submitOk(maria);
-    const before = await testApp.http().get(`/api/applications/${created.id}`).set(bearer(tokens.paolo));
+    const before = await testApp.http().get(v1(`/applications/${created.id}`)).set(bearer(tokens.paolo));
 
     // The session key is random per process, so a restarted API needs a new sign-in (a session is not a case).
     const reloaded = await createTestApp({ logger });
     try {
       reloaded.clock.advanceSeconds(61);
       const paolo = (await signIn(reloaded, STAFF.paolo.email, STAFF.paolo.console)).accessToken;
-      const after = await reloaded.http().get(`/api/applications/${created.id}`).set(bearer(paolo));
-      const list = await reloaded.http().get('/api/applications').set(bearer(paolo));
+      const after = await reloaded.http().get(v1(`/applications/${created.id}`)).set(bearer(paolo));
+      const list = await reloaded.http().get(v1('/applications')).set(bearer(paolo));
 
       expect(after.status).toBe(200);
       expect(after.body).toEqual(before.body);
@@ -149,7 +150,7 @@ describe('loan-applications: a loan officer submits an application', () => {
   });
 
   it('a submission without a session is 401 and creates nothing', async () => {
-    const response = await testApp.http().post('/api/applications').set('Idempotency-Key', randomUUID()).send(bodyFor(maria));
+    const response = await testApp.http().post(v1('/applications')).set('Idempotency-Key', randomUUID()).send(bodyFor(maria));
 
     expectProblem(response, 401, 'AUTHENTICATION_REQUIRED');
     await expectNothingCreated();
@@ -422,7 +423,7 @@ describe('loan-applications: submitting is idempotent', () => {
     expectProblem(second, 409, 'IDEMPOTENCY_KEY_REUSED');
     expect(await countRows(testApp, 'applications')).toBe(1);
     expect(await countRows(testApp, 'case_events')).toBe(3);
-    const read = await testApp.http().get(`/api/applications/${created.id}`).set(bearer(tokens.paolo));
+    const read = await testApp.http().get(v1(`/applications/${created.id}`)).set(bearer(tokens.paolo));
     expect(read.body).toEqual(created);
     expect((read.body as ApplicationDetail).amount).toBe('150000.00');
   });
@@ -595,7 +596,7 @@ describe('loan-applications: personal data stays out of the logs', () => {
 
 describe('loan-applications: the loan officer gets the form choices from the API', () => {
   it('Form choices for the loan officer: the six seeded applicants with SYN- references and personal loan v1 with its limits', async () => {
-    const response = await testApp.http().get('/api/applications/form-options').set(bearer(tokens.paolo));
+    const response = await testApp.http().get(v1('/applications/form-options')).set(bearer(tokens.paolo));
 
     expect(response.status).toBe(200);
     const options = response.body as ApplicationFormOptions;
@@ -629,7 +630,7 @@ describe('loan-applications: the loan officer gets the form choices from the API
     ['Ella Reyes (loan operations supervisor)', 'ella'],
     ['Leo Santiago (tenant administrator)', 'leo'],
   ] as const)('Approver cannot load the form choices: %s gets 403 ROLE_NOT_ALLOWED with no applicants', async (_name, who) => {
-    const response = await testApp.http().get('/api/applications/form-options').set(bearer(tokens[who]));
+    const response = await testApp.http().get(v1('/applications/form-options')).set(bearer(tokens[who]));
 
     const problem = expectProblem(response, 403, 'ROLE_NOT_ALLOWED');
     expect(problem).not.toHaveProperty('applicants');
@@ -637,7 +638,7 @@ describe('loan-applications: the loan officer gets the form choices from the API
   });
 
   it('form choices without a session are 401', async () => {
-    const response = await testApp.http().get('/api/applications/form-options');
+    const response = await testApp.http().get(v1('/applications/form-options'));
 
     expectProblem(response, 401, 'AUTHENTICATION_REQUIRED');
   });
@@ -647,7 +648,7 @@ describe('application-lifecycle: every status change appends a case history entr
   it('Created and decided application has three entries in order: oldest first, actors, roles, times and reasons', async () => {
     const created = await submitOk(maria);
 
-    const read = await testApp.http().get(`/api/applications/${created.id}`).set(bearer(tokens.paolo));
+    const read = await testApp.http().get(v1(`/applications/${created.id}`)).set(bearer(tokens.paolo));
     const oldestFirst = [...(read.body as ApplicationDetail).history].reverse();
 
     expect(oldestFirst).toHaveLength(3);

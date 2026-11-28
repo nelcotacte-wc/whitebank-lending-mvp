@@ -32,10 +32,14 @@ healthy. To run it in the background and wait for that, use
 |---|---|
 | Staff console (backoffice) | http://localhost:3001 |
 | Admin console | http://localhost:3002 |
-| API | http://localhost:3000/api |
+| API | http://localhost:3000/api/v1 |
 | API documentation (Swagger) | http://localhost:3000/api/docs |
 | API health | http://localhost:3000/api/health |
 | Postgres (host port) | localhost:5433 |
+
+Business endpoints are versioned in the path (ADR-005), so they are served under
+`/api/v1/`. Health (`/api/health`) and the API documentation (`/api/docs`) have no
+version. An unversioned business path, such as `/api/applications`, answers 404.
 
 The customer site (`apps/web`) is a placeholder and is not part of the Compose stack.
 
@@ -146,15 +150,15 @@ sign in on the staff console (3001) and reach the case list from the landing pag
 
 | Endpoint | Who may call it |
 |---|---|
-| `GET /api/applications/form-options` | loan officer |
-| `POST /api/applications` (needs an `Idempotency-Key` header; 201, or 200 with `Idempotent-Replayed: true` for a repeat) | loan officer |
-| `GET /api/applications` (the cases in the caller's role view, newest first, at most 200) | loan officer, approver, loan operations, loan operations supervisor |
-| `GET /api/applications/:id` (the case, its decision and its history, newest first) | loan officer, approver, loan operations, loan operations supervisor |
-| `GET /api/applications/:id/decision-record/replay` (recomputes the decision from its stored inputs and versions) | loan officer, approver, loan operations, loan operations supervisor |
-| `POST /api/applications/:id/recommendation` (needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | loan officer |
-| `POST /api/applications/:id/approval-decision` (approve, decline or return a RECOMMENDED case; needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | approver |
-| `POST /api/applications/:id/offer` (prepares the offer of an AUTO_APPROVED or APPROVED case from the simulated core's quote; no body and no `Idempotency-Key`; 201 with the offer, or 200 with the stored offer when the case already has one) | loan officer |
-| `POST /api/applications/:id/offer-acceptance` (records that the borrower accepted the offer, signed with the simulated e-signature, and moves the case to OFFER_ACCEPTED; body `{ "version", "borrowerAccepted": true }`; needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | loan officer |
+| `GET /api/v1/applications/form-options` | loan officer |
+| `POST /api/v1/applications` (needs an `Idempotency-Key` header; 201, or 200 with `Idempotent-Replayed: true` for a repeat) | loan officer |
+| `GET /api/v1/applications` (the cases in the caller's role view, newest first, at most 200) | loan officer, approver, loan operations, loan operations supervisor |
+| `GET /api/v1/applications/:id` (the case, its decision and its history, newest first) | loan officer, approver, loan operations, loan operations supervisor |
+| `GET /api/v1/applications/:id/decision-record/replay` (recomputes the decision from its stored inputs and versions) | loan officer, approver, loan operations, loan operations supervisor |
+| `POST /api/v1/applications/:id/recommendation` (needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | loan officer |
+| `POST /api/v1/applications/:id/approval-decision` (approve, decline or return a RECOMMENDED case; needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | approver |
+| `POST /api/v1/applications/:id/offer` (prepares the offer of an AUTO_APPROVED or APPROVED case from the simulated core's quote; no body and no `Idempotency-Key`; 201 with the offer, or 200 with the stored offer when the case already has one) | loan officer |
+| `POST /api/v1/applications/:id/offer-acceptance` (records that the borrower accepted the offer, signed with the simulated e-signature, and moves the case to OFFER_ACCEPTED; body `{ "version", "borrowerAccepted": true }`; needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | loan officer |
 
 A case outside the caller's role view answers 403 `ROLE_NOT_ALLOWED`; an unknown id
 answers 404. In this release the loan officer sees every case, the approver sees
@@ -186,7 +190,7 @@ Errors, as RFC 9457 problem details:
 | 409 `IDEMPOTENCY_KEY_REUSED` | the key was used for another body, case or user |
 | 422 `VALIDATION_FAILED` | a missing or malformed field, a missing reason code or note, a counter-offer outside the product limits or above the request, no recommended terms to approve, or a missing or invalid `Idempotency-Key` |
 
-`GET /api/applications/:id` lists the case's `recommendations` (newest first) and
+`GET /api/v1/applications/:id` lists the case's `recommendations` (newest first) and
 `actions.recommend`, which is true only for a loan officer on a REFERRED case.
 Recommendations are append-only: a case returned by an approver keeps its earlier ones.
 
@@ -231,7 +235,7 @@ Errors, as RFC 9457 problem details:
 | 409 `IDEMPOTENCY_KEY_REUSED` | the key was used for another body, case or user |
 | 422 `VALIDATION_FAILED` | an unknown or malformed field, a decline without a reason code or note, a return without a note, a reason code on an approval or return, or a missing or invalid `Idempotency-Key` |
 
-`GET /api/applications/:id` lists the case's `approverDecisions` (newest first),
+`GET /api/v1/applications/:id` lists the case's `approverDecisions` (newest first),
 `actions.decide` (true only for an approver on a RECOMMENDED case) and, for an approver
 only, `viewerAuthority`: `{ maxAmount, grades, covers, reason }` for the case's current
 recommendation. The page reflects it; the API still decides on POST. The new problem
@@ -241,7 +245,7 @@ codes of this release are `AUTHORITY_EXCEEDED`, `SELF_APPROVAL_NOT_ALLOWED`,
 ### Offer and acceptance
 
 Offer figures come from the simulated core banking service's quote, not from lending.
-`POST /api/applications/:id/offer` sends the offer's terms (the recommended terms of an
+`POST /api/v1/applications/:id/offer` sends the offer's terms (the recommended terms of an
 auto-approved case, or the terms an approver approved) with the grade's monthly add-on
 rate and the product's processing fee rate, and stores what the core returns: interest,
 total of payments, processing fee, the regular and final instalment, the value and
@@ -249,7 +253,7 @@ maturity dates and the whole schedule. Lending computes none of it. A case has o
 and it never changes; preparing it again returns the stored offer without asking the
 core. The offer carries the quote's reference (starting `SIM-QT-`), is labelled
 simulated, and shows the date it was quoted for (due dates are fixed at booking).
-`GET /api/applications/:id` returns `offer` (with `differenceFromRequest` when it is not
+`GET /api/v1/applications/:id` returns `offer` (with `differenceFromRequest` when it is not
 what was requested), `acceptance`, `actions.prepareOffer` and `actions.acceptOffer`.
 
 | Status | Meaning |

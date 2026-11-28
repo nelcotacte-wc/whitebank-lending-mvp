@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ApplicationDetail, CaseResponse } from '@whitebank-lending-mvp/core';
 import type { Response } from 'supertest';
+import { v1 } from './support/api-paths';
 import { clearApplications, PERSONAS, readCase, submit } from './support/decision-support';
 import { expectProblem } from './support/problem';
 import { bearer } from './support/tokens';
@@ -39,7 +40,7 @@ function recommend(id: string, version: number): Promise<Response> {
   return Promise.resolve(
     testApp
       .http()
-      .post(`/api/applications/${id}/recommendation`)
+      .post(v1(`/applications/${id}/recommendation`))
       .set(bearer(tokens.paolo))
       .set('Idempotency-Key', randomUUID())
       .send({ version, decision: 'counter_offer', amount: '120000.00', tenorMonths: 36, reasonCode: 'RVW_AFFORDABILITY', note: 'Lower instalment fits his pay.' }),
@@ -48,7 +49,7 @@ function recommend(id: string, version: number): Promise<Response> {
 
 function sendReturn(id: string, version: number, note: string, token: string, key: string): Promise<Response> {
   return Promise.resolve(
-    testApp.http().post(`/api/applications/${id}/approval-decision`).set(bearer(token)).set('Idempotency-Key', key).send({ version, decision: 'return', note }),
+    testApp.http().post(v1(`/applications/${id}/approval-decision`)).set(bearer(token)).set('Idempotency-Key', key).send({ version, decision: 'return', note }),
   );
 }
 

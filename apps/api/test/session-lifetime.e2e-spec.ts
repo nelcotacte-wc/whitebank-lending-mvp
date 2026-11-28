@@ -1,9 +1,10 @@
 import { SEED_IDS } from '@whitebank-lending-mvp/base';
+import { v1 } from './support/api-paths';
 import { expectProblem } from './support/problem';
 import { AUDIENCE, bearer, forgeToken, ISSUER, paoloClaims, signRaw } from './support/tokens';
 import { createTestApp, resetAndSeed, type TestApp } from './support/test-app';
 
-const BACKOFFICE_HOME = '/api/backoffice/home';
+const BACKOFFICE_HOME = v1('/backoffice/home');
 const HOUR = 3600;
 
 let testApp: TestApp;
@@ -106,7 +107,7 @@ describe('staff-sign-in: Session without a valid lifetime is refused', () => {
   it('a session with no expiry is refused on the admin endpoint as well', async () => {
     const payload = claims({ sub: SEED_IDS.staff.leoSantiago, role: 'tenant_admin', aud: AUDIENCE.admin, exp: undefined });
 
-    const response = await testApp.http().get('/api/admin/home').set(bearer(withKey(payload)));
+    const response = await testApp.http().get(v1('/admin/home')).set(bearer(withKey(payload)));
 
     expectProblem(response, 401, 'SESSION_INVALID');
   });
@@ -130,7 +131,7 @@ describe('staff-sign-in: Session without a valid lifetime is refused', () => {
   it('a real session issued by the API passes the same check', async () => {
     const response = await testApp
       .http()
-      .post('/api/auth/sign-in')
+      .post(v1('/auth/sign-in'))
       .send({ email: 'paolo.tan@whitebank.test', password: process.env.SEED_DEMO_PASSWORD, console: 'backoffice' });
 
     expect(response.status).toBe(200);

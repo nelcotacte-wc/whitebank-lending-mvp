@@ -187,3 +187,67 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - I registered the migration and made every commit myself.
   - Left for later: whether the approver's decline and return fields should appear only after choosing one, and whether the offer shows its rate as "1.6%" like the confirmations.
 - **Ownership check (me)**: <!-- to be written by me -->.
+
+### AIM-25 Version the staff API under /api/v1 — 2026-11-28 (draft by Claude; ownership check still open)
+- **Asked Claude to**: add AIM-25 to the backlog, draft ADR-005 (URI versioning, unversioned health and docs, a version bumped only for a breaking change), then, once I accepted it, propose one change with paths only: one switch in the API bootstrap, one shared base-path constant for both consoles and the API tests, the route audit kept, and `instance` carrying the versioned path. No code until slice 3 was on main. Later I asked for parallel agents to go faster.
+- **Context given**: BACKLOG.md, AGENTS.md, ADR-002 R5 (route audit, public endpoints), architecture §1, §2–§3, §9 and §10–§11, the role-access, api-errors and local-stack specs, and the fact that slices 3, 4b and the AIM-10 harness were being built in other worktrees.
+- **Claude produced**:
+  - ADR-005, drafted for me to accept, and later a dated amendment (below).
+  - The change `openspec/changes/aim-25-api-versioning`: proposal, design D1–D8, a new `api-versioning` spec and MODIFIED deltas for role-access (13-row table at `/api/v1`), api-errors and local-stack, and 35 tasks in 7 groups, the first a gate.
+  - The code:
+    - `packages/core/src/api/api-paths.ts` (`API_V1_BASE_PATH`, health and docs paths);
+    - Nest URI versioning (default 1) in `bootstrap.ts`, health version-neutral, the `Location` header from the constant;
+    - a `v1()` test helper, with 22 e2e specs and 3 support files moved onto it;
+    - both console API clients and their URL tests on the constant;
+    - the smoke script, the README tables, an AGENTS.md "Where to edit" row, and a new `api-versioning.e2e-spec.ts` from the spec Scenarios.
+  - Agent routing:
+    - explorer (two inventories), proposal-verifier (two passes) and product-analyst (AIM-25, its status, AIM-26);
+    - implementer (baseline, smoke script) and documenter (README);
+    - backend-dev (constants, then three agents in parallel on disjoint files), frontend-dev (consoles) and qa-tester (Scenarios);
+    - reviewer and security-reviewer, two rounds each in fresh context.
+- **How it was verified**:
+  - A baseline before any code: every suite green on unchanged main, and the `expect(` count of each of 77 test files recorded.
+  - Final results in the worktree:
+    - build, typecheck and lint 24/24;
+    - api 2180 (2133 at baseline), base 1002, backoffice 715, admin 175, core 365, ui 267, contracts 57, web 6;
+    - no test file has fewer assertions than at baseline, and every changed test line is a path change or a new assertion;
+    - gitleaks clean on the commits and the working files; `openspec validate --strict` passes; spec-review clean.
+  - Two rounds of review in fresh context; both reviewers approved the second.
+  - Manual test, on this branch's own Compose stack (project `whitebank-lending-aim25`, ports 3100–3102 and 5435 through a local override, because lane B's e2e stack held 3000–3002):
+    - `scripts/smoke-local.sh`: 21/21 checks pass, including all six sign-ins at `/api/v1`, the cross-console 403s and loopback-only ports. Run first against lane B's stack by mistake, it failed sign-in with 404, which showed the consoles really call `/api/v1`.
+    - On the running API: an unversioned path, `/api/v2/...` and `/api/v1/health` answer 404; `/api/docs` answers 200; the OpenAPI document lists no unversioned business path.
+    - In the browser:
+      - Leo is refused on the staff console and pointed to the admin console.
+      - F1: Maria Santos is auto-approved with score 742, grade A, and reaches OFFER_ACCEPTED (₱8,050.00 × 24, interest ₱43,200.00, fee ₱3,000.00).
+      - F2: Joel Reyes is referred (612, grade C), counter-offered at ₱120,000 over 36 months, approved by Ben, and reaches OFFER_ACCEPTED with ADR-001's figures (35 × ₱5,253.33, then ₱5,253.45).
+      - Rafael Gomez: Approve is disabled for Ben at ₱480,000.00. Sent directly to `/api/v1`, it answers 403 `AUTHORITY_EXCEEDED` with a versioned `instance`. Rina approves it.
+    - Found while testing, not caused by AIM-25:
+      - The staff landing page still lists Referral review (AIM-4) and Approvals (AIM-5) as "Not built yet" (`packages/base/src/consoles/console-home.service.ts`), a slice 3 leftover.
+      - On the borrowed ports, the wrong-console message points to `ADMIN_PUBLIC_URL` (:3002), as the setting says.
+  - The automated runs used the Postgres on 5433, which is lane B's container. They used only separate `whitebank_test_aim25*` databases.
+- **Corrected or rejected**:
+  - Proposal-verifier REJECT on the first pass. Task tags sent backend-dev into `packages/ui`, scripts and the README; the documenter was told to edit AGENTS.md, which its own definition forbids; and the read-only explorer was told to edit design.md. The tasks were retagged and the second pass approved.
+  - Slice 3 landed on main during planning. The branch, with no commits yet, was moved onto it. The inventory was redone (195 path literals became 245), and the role-access table was rebuilt from 9 to 13 rows.
+  - The frontend agent kept literal `/api/v1` URLs in the console tests against the design rule; it was sent back to use the constant.
+  - A qa-tester file failed typecheck (`string | undefined`); it was fixed without a non-null assertion.
+  - Code review, round 1: changes requested.
+    - Three near-miss 404 tests (`/api/backoffice`, `/api/auth`, `/api/admin/home/extra`) passed for the wrong reason once unversioned, a silent weakening the assertion count did not show.
+    - The api-errors "Unknown path" test still asserted the old path.
+    - The e2e start-up refusal was not proven for a versioned controller.
+    - The OpenAPI `Location` text was a literal, and the new test file had self-referential tests.
+    - All fixed; round 2 approved.
+  - Security review:
+    - The sign-in throttle is keyed per handler, so a v2 sign-in would double the attempt budget. This is deferred in the ADR-005 amendment.
+    - An investigation found routing is case-insensitive (pre-existing Express default). Nothing is bypassed today; it is documented in the amendment and raised as AIM-26.
+  - Noted, not fixed: a slice 3 focus test in `review-panels.test.tsx` failed once in five backoffice runs and passed on every rerun.
+- **What I decided myself**:
+  - AIM-25 as Must, sequenced after slice 3 and to merge before slice 4b and the AIM-10 harness.
+  - ADR-005's rules (URI versioning, unversioned health and docs, a bump only when breaking, deprecation headers deferred). I accepted it on 2026-11-28, and later accepted its amendment.
+  - The design constraints: the switch in `bootstrap.ts`, one shared constant, the audit kept, `instance` versioned, paths only, the gate on slice 3.
+  - Rebasing rather than merging once slice 3 was on main.
+  - Running agents in parallel.
+  - The AGENTS.md row wording, first as drafted, then reworded after review.
+  - AIM-26 as a Should rather than part of this change.
+  - Leaving the duplicated test constants for a later cleanup.
+  - I make every commit myself.
+- **Ownership check (me)**: *What it does:* every business endpoint of the staff API is now served under `/api/v1`, switched on in one place (`bootstrap.ts`) with Nest's built-in URI versioning, while `/api/health` and `/api/docs` keep their paths so the Compose healthcheck doesn't move. An unversioned or unknown-version path answers a 404 problem detail with no fallback to v1, so a missed call site fails loudly instead of working by accident. Both consoles and the API tests build their paths from one constant, `API_V1_BASE_PATH`, so nothing hard-codes the version. Nothing else changed: the route audit still refuses to start the API if any versioned route lacks an access rule, `instance` carries the path the caller used, and roles, bodies and error codes are the same. I walked F1, F2 and an authority breach through both consoles on this branch's own stack, and checked that the API itself, not just the disabled button, refuses Ben's approval above ₱250,000 with `AUTHORITY_EXCEEDED`. *Why this way:* I chose URI versioning over headers because the version then shows in every log line, problem detail and test, and callers need nothing but the path (ADR-005); I versioned now, while there are 13 routes, because the same move gets more expensive with every slice; only a breaking change bumps the version and the old one stays until both consoles have moved, so a v2 can never break a console; I waited for slice 3 to reach main so I wasn't rewriting files it was still editing, and want this merged before slice 4b and the AIM-10 harness so they start from the constant; I kept it to paths only, so case-sensitive routing went to AIM-26 and the shared sign-in throttle for a future v2 is deferred in the ADR amendment; and I had a baseline of every test file's assertions taken before any code, which still needed a review to catch three tests that passed for the wrong reason.

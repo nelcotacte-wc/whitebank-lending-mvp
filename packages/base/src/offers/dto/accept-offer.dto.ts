@@ -2,7 +2,7 @@ import { type AcceptOfferRequest, REVIEW_MESSAGES } from '@whitebank-lending-mvp
 import { Equals, IsDefined, IsInt, Min } from 'class-validator';
 
 /**
- * POST /api/applications/:id/offer-acceptance body. `borrowerAccepted` must be exactly true: false,
+ * POST /api/v1/applications/:id/offer-acceptance body. `borrowerAccepted` must be exactly true: false,
  * missing or any other value is a 422 field error, so the e-signature service is never asked.
  * Unknown fields are refused by the global pipe (422).
  */

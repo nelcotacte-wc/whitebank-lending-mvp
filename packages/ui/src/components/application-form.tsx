@@ -29,7 +29,7 @@ import {
 } from './application-form-schema';
 
 export interface ApplicationFormProps {
-  /** Applicants and the product limits, from GET /api/applications/form-options. */
+  /** Applicants and the product limits, from GET /api/v1/applications/form-options. */
   readonly options: ApplicationFormOptions;
   /** Generated on the server for this form, so a double click or a retry sends the same key. */
   readonly idempotencyKey: string;

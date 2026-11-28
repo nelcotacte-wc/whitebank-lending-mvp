@@ -4,7 +4,7 @@ Acceptance lives in each item's OpenSpec change as GIVEN/WHEN/THEN Scenarios, wr
 
 Sources: `docs/product/mvp-definition.md` (scope; "capability n" and "standard n" mean its §1 lists), `prd-analysis.md`, `prototype-analysis.md`, `brief.md`. PRD ids use the PRD's own `LND-` form. Users are seeded staff only; applicants are seeded synthetic data. Web only. The Must order splits the five slices in mvp-definition §8 into ten thinner items (see `decisions.md`, 2026-11-27), so the keys here replace the §8 keys.
 
-**Slices** (one OpenSpec change and one PR each; commits keep one ticket key each, see `decisions.md`): AIM-1 · AIM-2 + AIM-3 · AIM-4 + AIM-5 + AIM-6 · AIM-7 + AIM-8 4a (simulated core and disbursement) · AIM-7 + AIM-8 4b (booking and disbursement on the lending side) · AIM-9 · AIM-10. Each item's "Change:" names its slice's change once proposed.
+**Slices** (one OpenSpec change and one PR each; commits keep one ticket key each, see `decisions.md`): AIM-1 · AIM-2 + AIM-3 · AIM-4 + AIM-5 + AIM-6 · AIM-7 + AIM-8 4a (simulated core and disbursement) · AIM-7 + AIM-8 4b (booking and disbursement on the lending side) · AIM-9 · AIM-10 · AIM-25. Each item's "Change:" names its slice's change once proposed.
 
 ## Definition of done (every item)
 An item is done only when all of these hold, on top of its own Scenarios:
@@ -109,6 +109,14 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - PRD: none beyond the items it exercises
 - Change:
 
+## AIM-25 Version the staff API under /api/v1
+- Status: in-progress
+- Priority: Must
+- Story: As the product engineer, I want the staff API under /api/v1, so that a later breaking change can ship as v2 without breaking the consoles.
+- Proves: a versioned API contract (a technical story, not one of the mvp-definition standards); business endpoints served under `/api/v1` by Nest URI versioning with default version 1; health and API docs stay unversioned (`/api/health`, `/api/docs`) so the Compose healthchecks don't move; an unversioned or unknown-version business path returns 404 as a problem detail; the route-access audit still covers every versioned route; one shared base-path constant used by both console API clients and the API e2e helpers; no behavior change beyond paths. Binding rule: ADR-005 (`docs/adr/005-api-versioning.md`, Accepted). Sequenced after slice 3 (AIM-4 + AIM-5 + AIM-6) reaches main, because slice 3 edits the console API clients and API e2e tests.
+- PRD: none (engineering standard)
+- Change: aim-25-api-versioning
+
 ## Deliverables (Must)
 
 ## AIM-21 Product and technical design notes
@@ -199,6 +207,14 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Story: As a loan officer or approver, I want my queue split into mine, team and unassigned with SLA chips, so that I work the most urgent cases first.
 - Proves: usable role flows.
 - PRD: LND-WF-002, LND-WF-003
+- Change:
+
+## AIM-26 Route the API case-sensitively and strictly
+- Status: backlog
+- Priority: Should
+- Story: As the product engineer, I want the API to answer only its exact lower-case paths, so that a later edge, proxy or log rule that matches paths can't be bypassed by changing the letter case.
+- Proves: a hardened routing contract (a technical story, not one of the mvp-definition standards); case-sensitive (and, if chosen, strict) routing set on the Express instance before Nest creates its router, through a pre-configured Express adapter passed to `NestFactory.create` in `main.ts` and in the e2e test app; a mixed-case business path such as `/api/V1/backoffice/home` answers 404 as a problem detail; regression tests: mixed-case docs paths are 404 in production, a mixed-case sign-in answers 404 and never reaches the password check or the throttle, and a mixed-case admin home with a backoffice token cannot reach admin data. Binding note: ADR-005 amendment 2026-11-28 (`docs/adr/005-api-versioning.md`, "Amendments"), from the AIM-25 security review; Express's case-insensitive default predates AIM-25 and bypasses nothing in the app today, but fixing it is a behaviour change, so it was kept out of AIM-25.
+- PRD: none (engineering standard)
 - Change:
 
 ## Could

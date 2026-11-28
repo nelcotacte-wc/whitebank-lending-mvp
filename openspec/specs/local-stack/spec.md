@@ -83,7 +83,7 @@ The API SHALL connect to the database with its own login, which does not own the
 - **THEN** both succeed
 
 ### Requirement: The API reports its health
-The API SHALL answer `GET /api/health` without a session. It SHALL return 200 when it can reach the database and 503 with code `DEPENDENCY_UNAVAILABLE` when it cannot.
+The API SHALL answer `GET /api/health` without a session. The path SHALL carry no API version, so the Docker Compose healthcheck does not change when the business endpoints are versioned. It SHALL return 200 when it can reach the database and 503 with code `DEPENDENCY_UNAVAILABLE` when it cannot.
 
 #### Scenario: Healthy API
 - **GIVEN** the database is reachable
@@ -94,6 +94,11 @@ The API SHALL answer `GET /api/health` without a session. It SHALL return 200 wh
 - **GIVEN** the database cannot be reached
 - **WHEN** `GET /api/health` is called
 - **THEN** the response is 503 with code `DEPENDENCY_UNAVAILABLE`
+
+#### Scenario: Compose healthcheck uses the unversioned path
+- **GIVEN** the stack is started with Docker Compose
+- **WHEN** the API container's healthcheck runs
+- **THEN** it calls `/api/health`, and the API is reported healthy once the database is reachable
 
 ### Requirement: The customer site is a labelled placeholder
 The customer site SHALL show a single page saying it is outside this MVP's scope, and SHALL NOT be part of the Docker Compose stack.

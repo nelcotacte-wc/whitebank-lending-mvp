@@ -1,4 +1,4 @@
-import { Controller, Get, type INestApplication, Post } from '@nestjs/common';
+import { Controller, Get, type INestApplication, Post, VERSION_NEUTRAL } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Access, Console, Public, Role } from '@whitebank-lending-mvp/core';
 import { auditRouteAccess } from './route-access-audit';
@@ -66,6 +66,23 @@ class WrongRolesController {
   }
 }
 
+@Controller({ path: 'unit-versioned', version: '2' })
+class VersionedNoRuleController {
+  @Get()
+  list(): string {
+    return 'a v2 handler with no rule';
+  }
+}
+
+@Controller({ path: 'unit-neutral', version: VERSION_NEUTRAL })
+class VersionNeutralController {
+  @Access({ console: Console.Backoffice, roles: [Role.Approver] })
+  @Get()
+  list(): string {
+    return 'version-neutral with a rule';
+  }
+}
+
 async function auditOf(controllers: (new () => object)[]): Promise<{ route: string; problem: string }[]> {
   const moduleRef = await Test.createTestingModule({ controllers }).compile();
   const app: INestApplication = moduleRef.createNestApplication({ logger: false });
@@ -97,5 +114,15 @@ describe('auditRouteAccess', () => {
     await expect(auditOf([WrongRolesController])).resolves.toEqual([
       { route: 'WrongRolesController.create', problem: 'names roles outside the admin console' },
     ]);
+  });
+
+  it('reports a handler on an explicitly versioned controller that has no access rule', async () => {
+    await expect(auditOf([VersionedNoRuleController])).resolves.toEqual([
+      { route: 'VersionedNoRuleController.list', problem: 'has neither @Public nor @Access' },
+    ]);
+  });
+
+  it('finds nothing wrong with a version-neutral controller whose handler has a rule', async () => {
+    await expect(auditOf([VersionNeutralController])).resolves.toEqual([]);
   });
 });

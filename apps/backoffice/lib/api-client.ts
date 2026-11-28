@@ -1,4 +1,5 @@
 import {
+  API_V1_BASE_PATH,
   type AcceptOfferRequest,
   type ApplicationDetail,
   type ApplicationFormOptions,
@@ -466,33 +467,33 @@ async function requireToken(): Promise<string> {
   return token;
 }
 
-/** POST /api/auth/sign-in for the staff console. */
+/** POST /api/v1/auth/sign-in for the staff console. */
 export function signIn(credentials: Pick<SignInRequest, 'email' | 'password'>): Promise<SignInResponse> {
   const body: SignInRequest = { ...credentials, console: Console.Backoffice };
-  return call({ method: 'POST', path: '/api/auth/sign-in', body }, signInResponseSchema);
+  return call({ method: 'POST', path: `${API_V1_BASE_PATH}/auth/sign-in`, body }, signInResponseSchema);
 }
 
-/** GET /api/backoffice/home with the session cookie's token as the bearer. */
+/** GET /api/v1/backoffice/home with the session cookie's token as the bearer. */
 export async function getConsoleHome(): Promise<ConsoleHome> {
   const token = await requireToken();
-  return call({ method: 'GET', path: '/api/backoffice/home', token }, consoleHomeSchema);
+  return call({ method: 'GET', path: `${API_V1_BASE_PATH}/backoffice/home`, token }, consoleHomeSchema);
 }
 
-/** The result of POST /api/applications: the case, and whether the API answered a replay of the same key. */
+/** The result of POST /api/v1/applications: the case, and whether the API answered a replay of the same key. */
 export interface SubmitApplicationResult {
   readonly detail: ApplicationDetail;
   /** True on a 200 replay (Idempotent-Replayed: true); false on a new 201. */
   readonly replayed: boolean;
 }
 
-/** GET /api/applications/form-options (loan officer). */
+/** GET /api/v1/applications/form-options (loan officer). */
 export async function getApplicationFormOptions(): Promise<ApplicationFormOptions> {
   const token = await requireToken();
-  return call({ method: 'GET', path: '/api/applications/form-options', token }, applicationFormOptionsSchema);
+  return call({ method: 'GET', path: `${API_V1_BASE_PATH}/applications/form-options`, token }, applicationFormOptionsSchema);
 }
 
 /**
- * POST /api/applications (loan officer). The same key always gets the same case, so a retry
+ * POST /api/v1/applications (loan officer). The same key always gets the same case, so a retry
  * after a network error is safe. A 409 duplicate carries `openApplicationId` on the ApiProblem.
  */
 export async function submitApplication(
@@ -501,36 +502,36 @@ export async function submitApplication(
 ): Promise<SubmitApplicationResult> {
   const token = await requireToken();
   const { data, response } = await callWithResponse(
-    { method: 'POST', path: '/api/applications', token, body, idempotencyKey },
+    { method: 'POST', path: `${API_V1_BASE_PATH}/applications`, token, body, idempotencyKey },
     applicationDetailSchema,
   );
   const replayed = response.status === HTTP_STATUS.Ok || response.headers.get(IDEMPOTENT_REPLAYED_HEADER) === 'true';
   return { detail: data, replayed };
 }
 
-/** GET /api/applications: the cases the signed-in role may see, newest first. */
+/** GET /api/v1/applications: the cases the signed-in role may see, newest first. */
 export async function listApplications(): Promise<readonly ApplicationSummary[]> {
   const token = await requireToken();
-  return call({ method: 'GET', path: '/api/applications', token }, z.array(applicationSummarySchema));
+  return call({ method: 'GET', path: `${API_V1_BASE_PATH}/applications`, token }, z.array(applicationSummarySchema));
 }
 
-/** GET /api/applications/:id. A case outside the role's view is a 403 ApiProblem. */
+/** GET /api/v1/applications/:id. A case outside the role's view is a 403 ApiProblem. */
 export async function getApplication(id: string): Promise<ApplicationDetail> {
   const token = await requireToken();
-  return call({ method: 'GET', path: `/api/applications/${encodeURIComponent(id)}`, token }, applicationDetailSchema);
+  return call({ method: 'GET', path: `${API_V1_BASE_PATH}/applications/${encodeURIComponent(id)}`, token }, applicationDetailSchema);
 }
 
-/** GET /api/applications/:id/decision-record/replay: re-runs the stored inputs and compares. */
+/** GET /api/v1/applications/:id/decision-record/replay: re-runs the stored inputs and compares. */
 export async function getDecisionReplay(id: string): Promise<ReplayResult> {
   const token = await requireToken();
   return call(
-    { method: 'GET', path: `/api/applications/${encodeURIComponent(id)}/decision-record/replay`, token },
+    { method: 'GET', path: `${API_V1_BASE_PATH}/applications/${encodeURIComponent(id)}/decision-record/replay`, token },
     replayResultSchema,
   );
 }
 
 /**
- * POST /api/applications/:id/recommendation (loan officer, REFERRED case). The same key always gives the
+ * POST /api/v1/applications/:id/recommendation (loan officer, REFERRED case). The same key always gives the
  * same result, so a retry after a network error is safe. Answers the case as it is now.
  */
 export async function recommendApplication(
@@ -540,13 +541,13 @@ export async function recommendApplication(
 ): Promise<ApplicationDetail> {
   const token = await requireToken();
   const response = await call(
-    { method: 'POST', path: `/api/applications/${encodeURIComponent(id)}/recommendation`, token, body, idempotencyKey },
+    { method: 'POST', path: `${API_V1_BASE_PATH}/applications/${encodeURIComponent(id)}/recommendation`, token, body, idempotencyKey },
     caseResponseSchema,
   );
   return response.case;
 }
 
-/** POST /api/applications/:id/approval-decision (approver, RECOMMENDED case). Answers the case as it is now. */
+/** POST /api/v1/applications/:id/approval-decision (approver, RECOMMENDED case). Answers the case as it is now. */
 export async function decideApplication(
   id: string,
   body: ApproverDecisionRequest,
@@ -554,13 +555,13 @@ export async function decideApplication(
 ): Promise<ApplicationDetail> {
   const token = await requireToken();
   const response = await call(
-    { method: 'POST', path: `/api/applications/${encodeURIComponent(id)}/approval-decision`, token, body, idempotencyKey },
+    { method: 'POST', path: `${API_V1_BASE_PATH}/applications/${encodeURIComponent(id)}/approval-decision`, token, body, idempotencyKey },
     caseResponseSchema,
   );
   return response.case;
 }
 
-/** The result of POST /api/applications/:id/offer: the offer, and whether it was already prepared. */
+/** The result of POST /api/v1/applications/:id/offer: the offer, and whether it was already prepared. */
 export interface PrepareOfferResult {
   readonly offer: OfferView;
   /** True on a 200 (the stored offer, nothing asked of the core); false on a new 201. */
@@ -568,20 +569,20 @@ export interface PrepareOfferResult {
 }
 
 /**
- * POST /api/applications/:id/offer (loan officer, approved or auto-approved case, no body). Asks the simulated
+ * POST /api/v1/applications/:id/offer (loan officer, approved or auto-approved case, no body). Asks the simulated
  * core banking service for the quote. A core outage is a 503 DEPENDENCY_UNAVAILABLE ApiProblem with the API's detail.
  */
 export async function prepareOffer(id: string): Promise<PrepareOfferResult> {
   const token = await requireToken();
   const { data, response } = await callWithResponse(
-    { method: 'POST', path: `/api/applications/${encodeURIComponent(id)}/offer`, token },
+    { method: 'POST', path: `${API_V1_BASE_PATH}/applications/${encodeURIComponent(id)}/offer`, token },
     offerSchema,
   );
   return { offer: data, existing: response.status === HTTP_STATUS.Ok };
 }
 
 /**
- * POST /api/applications/:id/offer-acceptance (loan officer). Records that the borrower accepted the prepared
+ * POST /api/v1/applications/:id/offer-acceptance (loan officer). Records that the borrower accepted the prepared
  * offer, signed with the simulated e-signature. The same key always gives the same result, so a retry after a
  * network error is safe. Answers the case as it is now.
  */
@@ -592,7 +593,7 @@ export async function acceptOffer(
 ): Promise<ApplicationDetail> {
   const token = await requireToken();
   const response = await call(
-    { method: 'POST', path: `/api/applications/${encodeURIComponent(id)}/offer-acceptance`, token, body, idempotencyKey },
+    { method: 'POST', path: `${API_V1_BASE_PATH}/applications/${encodeURIComponent(id)}/offer-acceptance`, token, body, idempotencyKey },
     caseResponseSchema,
   );
   return response.case;

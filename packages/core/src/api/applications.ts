@@ -180,14 +180,14 @@ export interface ProductLimits {
   readonly maxTenorMonths: number;
 }
 
-/** GET /api/applications/form-options response body. */
+/** GET /api/v1/applications/form-options response body. */
 export interface ApplicationFormOptions {
   readonly applicants: readonly ApplicantOption[];
   readonly product: ProductLimits;
 }
 
 /**
- * POST /api/applications request body. The Idempotency-Key travels in its
+ * POST /api/v1/applications request body. The Idempotency-Key travels in its
  * header. `consents` lists the consents given; all three are required.
  */
 export interface SubmitApplicationRequest {
@@ -354,7 +354,7 @@ export interface ReplayDifference {
   readonly replayed: string;
 }
 
-/** GET /api/applications/:id/decision-record/replay response body. */
+/** GET /api/v1/applications/:id/decision-record/replay response body. */
 export interface ReplayResult {
   readonly matches: boolean;
   readonly engineVersion: string;
@@ -398,7 +398,7 @@ export interface CaseEventView {
   readonly changes: CaseEventChangesView;
 }
 
-/** One row of GET /api/applications. */
+/** One row of GET /api/v1/applications. */
 export interface ApplicationSummary {
   readonly id: string;
   readonly reference: string;
@@ -443,7 +443,7 @@ export interface CasePricingView {
   readonly processingFeeRatePercent: string;
 }
 
-/** GET /api/applications/:id response body, and the body of POST /api/applications. */
+/** GET /api/v1/applications/:id response body, and the body of POST /api/v1/applications. */
 export interface ApplicationDetail {
   readonly id: string;
   readonly reference: string;

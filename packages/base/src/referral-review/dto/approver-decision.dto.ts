@@ -9,7 +9,7 @@ import {
 import { IsDefined, IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
 
 /**
- * POST /api/applications/:id/approval-decision body. Types and formats are
+ * POST /api/v1/applications/:id/approval-decision body. Types and formats are
  * checked here; the reason and note rules per decision are checked by
  * ApproverDecisionService. There is no amount or tenor: the approver can't
  * change the terms, and the global pipe refuses unknown fields (422).

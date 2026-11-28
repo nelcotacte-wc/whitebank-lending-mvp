@@ -1,10 +1,11 @@
 import { PROBLEM_CODES, PROBLEMS, problemType } from '@whitebank-lending-mvp/core';
 import type { Response } from 'supertest';
+import { v1 } from './support/api-paths';
 import { expectProblem, invalidFields, PROBLEM_CONTENT_TYPE, type ProblemBody, UUID_PATTERN } from './support/problem';
 import { bearer, forgeToken, paoloClaims } from './support/tokens';
 import { createTestApp, DEMO_PASSWORD, resetAndSeed, signIn, STAFF, type TestApp } from './support/test-app';
 
-const SIGN_IN = '/api/auth/sign-in';
+const SIGN_IN = v1('/auth/sign-in');
 
 let testApp: TestApp;
 
@@ -29,29 +30,29 @@ const VALID_BODY = (): Record<string, unknown> => ({ email: STAFF.paolo.email, p
 
 describe('api-errors: errors are problem details with a stable code', () => {
   it('Unauthenticated request', async () => {
-    const response = await testApp.http().get('/api/backoffice/home');
+    const response = await testApp.http().get(v1('/backoffice/home'));
 
     const body = expectProblem(response, 401, 'AUTHENTICATION_REQUIRED');
     expect(body.type).toBe(problemType('AUTHENTICATION_REQUIRED'));
     expect(body.title).toBe(PROBLEMS.AUTHENTICATION_REQUIRED.title);
     expect(body.detail).toMatch(/sign.?in/i);
-    expect(body.instance).toBe('/api/backoffice/home');
+    expect(body.instance).toBe(v1('/backoffice/home'));
   });
 
   it('the instance names the path that was requested, for each request', async () => {
-    const backoffice = expectProblem(await testApp.http().get('/api/backoffice/home'), 401, 'AUTHENTICATION_REQUIRED');
-    const admin = expectProblem(await testApp.http().get('/api/admin/home'), 401, 'AUTHENTICATION_REQUIRED');
+    const backoffice = expectProblem(await testApp.http().get(v1('/backoffice/home')), 401, 'AUTHENTICATION_REQUIRED');
+    const admin = expectProblem(await testApp.http().get(v1('/admin/home')), 401, 'AUTHENTICATION_REQUIRED');
 
-    expect(backoffice.instance).toBe('/api/backoffice/home');
-    expect(admin.instance).toBe('/api/admin/home');
+    expect(backoffice.instance).toBe(v1('/backoffice/home'));
+    expect(admin.instance).toBe(v1('/admin/home'));
   });
 
   it('Same code, same type and title', async () => {
     const staff = await signIn(testApp, STAFF.paolo.email, 'backoffice');
     const admin = await signIn(testApp, STAFF.leo.email, 'admin');
 
-    const first = expectProblem(await testApp.http().get('/api/admin/home').set(bearer(staff.accessToken)), 403, 'ROLE_NOT_ALLOWED');
-    const second = expectProblem(await testApp.http().get('/api/backoffice/home').set(bearer(admin.accessToken)), 403, 'ROLE_NOT_ALLOWED');
+    const first = expectProblem(await testApp.http().get(v1('/admin/home')).set(bearer(staff.accessToken)), 403, 'ROLE_NOT_ALLOWED');
+    const second = expectProblem(await testApp.http().get(v1('/backoffice/home')).set(bearer(admin.accessToken)), 403, 'ROLE_NOT_ALLOWED');
 
     expect(second.type).toBe(first.type);
     expect(second.title).toBe(first.title);
@@ -61,9 +62,9 @@ describe('api-errors: errors are problem details with a stable code', () => {
   it('different codes never share a type or a title', async () => {
     const staff = await signIn(testApp, STAFF.paolo.email, 'backoffice');
     const bodies: ProblemBody[] = [
-      expectProblem(await testApp.http().get('/api/backoffice/home'), 401, 'AUTHENTICATION_REQUIRED'),
-      expectProblem(await testApp.http().get('/api/backoffice/home').set(bearer('garbage')), 401, 'SESSION_INVALID'),
-      expectProblem(await testApp.http().get('/api/admin/home').set(bearer(staff.accessToken)), 403, 'ROLE_NOT_ALLOWED'),
+      expectProblem(await testApp.http().get(v1('/backoffice/home')), 401, 'AUTHENTICATION_REQUIRED'),
+      expectProblem(await testApp.http().get(v1('/backoffice/home')).set(bearer('garbage')), 401, 'SESSION_INVALID'),
+      expectProblem(await testApp.http().get(v1('/admin/home')).set(bearer(staff.accessToken)), 403, 'ROLE_NOT_ALLOWED'),
       expectProblem(await testApp.http().get('/api/nope'), 404, 'NOT_FOUND'),
       expectProblem(await testApp.http().post(SIGN_IN).send({}), 422, 'VALIDATION_FAILED'),
     ];
@@ -93,10 +94,10 @@ describe('api-errors: errors are problem details with a stable code', () => {
     const staff = await signIn(testApp, STAFF.paolo.email, 'backoffice');
     const expired = forgeToken(testApp, { ...paoloClaims(testApp), iat: 1, exp: 2 });
     const responses: [Response, number][] = [
-      [await testApp.http().get('/api/backoffice/home'), 401],
-      [await testApp.http().get('/api/backoffice/home').set(bearer('garbage')), 401],
-      [await testApp.http().get('/api/backoffice/home').set(bearer(expired)), 401],
-      [await testApp.http().get('/api/admin/home').set(bearer(staff.accessToken)), 403],
+      [await testApp.http().get(v1('/backoffice/home')), 401],
+      [await testApp.http().get(v1('/backoffice/home')).set(bearer('garbage')), 401],
+      [await testApp.http().get(v1('/backoffice/home')).set(bearer(expired)), 401],
+      [await testApp.http().get(v1('/admin/home')).set(bearer(staff.accessToken)), 403],
       [await testApp.http().get('/api/nope'), 404],
       [await testApp.http().post(SIGN_IN).send({ ...VALID_BODY(), password: 'Wrong-Password-1' }), 401],
       [await testApp.http().post(SIGN_IN).send({ ...VALID_BODY(), console: 'admin' }), 403],
@@ -115,8 +116,8 @@ describe('api-errors: errors are problem details with a stable code', () => {
     const staff = await signIn(testApp, STAFF.paolo.email, 'backoffice');
     const responses = [
       await testApp.http().get('/api/health'),
-      await testApp.http().get('/api/backoffice/home').set(bearer(staff.accessToken)),
-      await testApp.http().get('/api/backoffice/home'),
+      await testApp.http().get(v1('/backoffice/home')).set(bearer(staff.accessToken)),
+      await testApp.http().get(v1('/backoffice/home')),
       await testApp.http().get('/api/nope'),
       await testApp.http().post(SIGN_IN).send({}),
     ];
@@ -134,7 +135,7 @@ describe('api-errors: errors are problem details with a stable code', () => {
   });
 
   it('the request id in the body of an error equals the request id header', async () => {
-    const response = await testApp.http().get('/api/backoffice/home');
+    const response = await testApp.http().get(v1('/backoffice/home'));
 
     expect((response.body as ProblemBody).requestId).toBe(response.headers['x-request-id']);
   });
@@ -162,8 +163,8 @@ describe('api-errors: errors are problem details with a stable code', () => {
 
   it('error bodies never contain stack frames, SQL or file paths', async () => {
     const responses = [
-      await testApp.http().get('/api/backoffice/home'),
-      await testApp.http().get('/api/backoffice/home').set(bearer('garbage')),
+      await testApp.http().get(v1('/backoffice/home')),
+      await testApp.http().get(v1('/backoffice/home')).set(bearer('garbage')),
       await testApp.http().get('/api/nope'),
       await testApp.http().post(SIGN_IN).send({}),
       await rawSignIn('{"email":'),
@@ -395,6 +396,14 @@ describe('api-errors: request bodies are JSON only', () => {
 
 describe('api-errors: unknown routes return 404 problem details', () => {
   it('Unknown path', async () => {
+    const response = await testApp.http().get(v1('/does-not-exist'));
+
+    const body = expectProblem(response, 404, 'NOT_FOUND');
+    expect(body.instance).toBe(v1('/does-not-exist'));
+    expect(body.type).toBe(problemType('NOT_FOUND'));
+  });
+
+  it('an unversioned unknown path is 404 too', async () => {
     const response = await testApp.http().get('/api/does-not-exist');
 
     const body = expectProblem(response, 404, 'NOT_FOUND');
@@ -402,7 +411,19 @@ describe('api-errors: unknown routes return 404 problem details', () => {
     expect(body.type).toBe(problemType('NOT_FOUND'));
   });
 
-  it.each(['/', '/health', '/does-not-exist', '/api', '/api/', '/api/backoffice', '/api/auth', '/api/admin/home/extra'])(
+  it.each([
+    '/',
+    '/health',
+    '/does-not-exist',
+    '/api',
+    '/api/',
+    '/api/backoffice',
+    '/api/auth',
+    '/api/admin/home/extra',
+    v1('/backoffice'),
+    v1('/auth'),
+    v1('/admin/home/extra'),
+  ])(
     'unknown path %s is a 404 problem, even without a session',
     async (path) => {
       expectProblem(await testApp.http().get(path), 404, 'NOT_FOUND');
@@ -415,12 +436,20 @@ describe('api-errors: unknown routes return 404 problem details', () => {
     expectProblem(await testApp.http().get('/api/does-not-exist').set(bearer(staff.accessToken)), 404, 'NOT_FOUND');
   });
 
+  it('an unknown versioned path is 404 for a signed-in user as well, and names the path', async () => {
+    const staff = await signIn(testApp, STAFF.paolo.email, 'backoffice');
+
+    const body = expectProblem(await testApp.http().get(v1('/does-not-exist')).set(bearer(staff.accessToken)), 404, 'NOT_FOUND');
+
+    expect(body.instance).toBe(v1('/does-not-exist'));
+  });
+
   it.each([
     ['DELETE', SIGN_IN],
     ['PUT', SIGN_IN],
     ['GET', SIGN_IN],
     ['POST', '/api/health'],
-    ['POST', '/api/backoffice/home'],
+    ['POST', v1('/backoffice/home')],
   ])('%s %s uses a method the route does not serve and is a 404 problem', async (method, path) => {
     const response = await testApp.http()[method.toLowerCase() as 'get' | 'post' | 'put' | 'delete'](path);
 

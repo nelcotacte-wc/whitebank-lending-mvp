@@ -10,9 +10,9 @@ Gives every API failure one predictable shape, RFC 9457 problem details with a s
 Every error response from the API SHALL be an RFC 9457 problem details body. It SHALL have content type `application/problem+json`, the fields `type`, `title`, `status`, `detail` and `instance`, and a `code` taken from a fixed list. `status` SHALL equal the HTTP status. `title` and `type` SHALL be the same for every occurrence of a code.
 
 #### Scenario: Unauthenticated request
-- **WHEN** a non-public endpoint is called without a session
+- **WHEN** a non-public endpoint, such as `GET /api/v1/backoffice/home`, is called without a session
 - **THEN** the response has status 401 and content type `application/problem+json`
-- **AND** the body has `status` 401, `code` "AUTHENTICATION_REQUIRED", a `type` and `title` fixed for that code, a `detail` saying a sign-in is needed, and an `instance` naming the request path
+- **AND** the body has `status` 401, `code` "AUTHENTICATION_REQUIRED", a `type` and `title` fixed for that code, a `detail` saying a sign-in is needed, and an `instance` naming the request path as called, with its version segment (for example `/api/v1/backoffice/home`)
 
 #### Scenario: Same code, same type and title
 - **WHEN** two different requests each fail with `ROLE_NOT_ALLOWED`
@@ -49,11 +49,12 @@ The API SHALL read request bodies only when they are sent as JSON. A body sent i
 - **AND** no session is started
 
 ### Requirement: Unknown routes return 404 problem details
-The API SHALL answer a request to a path it does not serve with 404 and code `NOT_FOUND`, as problem details.
+The API SHALL answer a request to a path it does not serve with 404 and code `NOT_FOUND`, as problem details. A business path with no version or a version the API does not serve is such a path (api-versioning).
 
 #### Scenario: Unknown path
-- **WHEN** `GET /api/does-not-exist` is requested
+- **WHEN** `GET /api/v1/does-not-exist` is requested
 - **THEN** the response is 404 with code `NOT_FOUND` and content type `application/problem+json`
+- **AND** its `instance` is `/api/v1/does-not-exist`
 
 ### Requirement: Unexpected failures do not leak internals
 The API SHALL answer an unexpected failure with 500 and code `INTERNAL_ERROR`, and a `detail` telling the user to try again and quote the request id. The response SHALL NOT contain stack traces, SQL, file paths or personal data. Every response SHALL carry a request id header, which also appears in the log entry for the failure.

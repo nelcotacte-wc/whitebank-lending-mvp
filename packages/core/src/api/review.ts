@@ -150,7 +150,7 @@ export type ApproverDecisionKind = (typeof ApproverDecisionKind)[keyof typeof Ap
 export const APPROVER_DECISION_KINDS: readonly ApproverDecisionKind[] = Object.values(ApproverDecisionKind);
 
 /**
- * POST /api/applications/:id/recommendation. `version` is the case version the page was rendered from.
+ * POST /api/v1/applications/:id/recommendation. `version` is the case version the page was rendered from.
  * `approve` carries no amount or tenor (the service copies the recommended terms); `counter_offer` carries both.
  */
 export interface RecommendRequest {
@@ -165,7 +165,7 @@ export interface RecommendRequest {
   readonly note?: string;
 }
 
-/** POST /api/applications/:id/approval-decision. The approver never sends terms (S3-3). */
+/** POST /api/v1/applications/:id/approval-decision. The approver never sends terms (S3-3). */
 export interface ApproverDecisionRequest {
   readonly version: number;
   readonly decision: ApproverDecisionKind;
@@ -175,7 +175,7 @@ export interface ApproverDecisionRequest {
   readonly note?: string;
 }
 
-/** POST /api/applications/:id/offer-acceptance. `borrowerAccepted` must be true. */
+/** POST /api/v1/applications/:id/offer-acceptance. `borrowerAccepted` must be true. */
 export interface AcceptOfferRequest {
   readonly version: number;
   readonly borrowerAccepted: true;

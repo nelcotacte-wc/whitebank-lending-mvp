@@ -7,6 +7,7 @@ import { AppModule } from '../src/app.module';
 import { auditRouteAccess } from '../src/access/route-access-audit';
 import { configureApp } from '../src/bootstrap';
 import { loadAppConfig } from '../src/config/app-config';
+import { v1 } from './support/api-paths';
 import { expectProblem } from './support/problem';
 import { bearer } from './support/tokens';
 import { createTestApp, FakeClock, resetAndSeed, signIn, STAFF, type TestApp } from './support/test-app';
@@ -16,6 +17,14 @@ class UndecoratedController {
   @Get()
   list(): string[] {
     return ['secret rows'];
+  }
+}
+
+@Controller({ path: 'qa-undecorated-v2', version: '2' })
+class UndecoratedVersionedController {
+  @Get()
+  list(): string[] {
+    return ['secret rows v2'];
   }
 }
 
@@ -166,6 +175,18 @@ describe('role-access: No endpoint is left without an access rule', () => {
     }
   });
 
+  it('start-up refuses to continue when a versioned route has no access rule', async () => {
+    const { app } = await appWith([UndecoratedVersionedController]);
+    try {
+      await app.init();
+      const config = loadAppConfig({ ...process.env, NODE_ENV: 'test', DB_NAME: process.env.TEST_DB_NAME ?? 'whitebank_test' });
+
+      expect(() => configureApp(app, config)).toThrow(/UndecoratedVersionedController\.list/);
+    } finally {
+      await app.close();
+    }
+  });
+
   it('a route that slipped through without a rule fails closed: 401 without a session, 403 with one', async () => {
     const { app } = await appWith([UndecoratedController]);
     try {
@@ -196,7 +217,7 @@ describe('role-access: No endpoint is left without an access rule', () => {
     await resetAndSeed(testApp.app);
     const staff = await signIn(testApp, STAFF.paolo.email, 'backoffice');
 
-    const response = await testApp.http().get('/api/qa-undecorated').set(bearer(staff.accessToken));
+    const response = await testApp.http().get(v1('/qa-undecorated')).set(bearer(staff.accessToken));
 
     expectProblem(response, 404, 'NOT_FOUND');
   });

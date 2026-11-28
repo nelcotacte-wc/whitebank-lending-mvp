@@ -1,3 +1,4 @@
+import { API_V1_BASE_PATH } from '@whitebank-lending-mvp/core/api';
 import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -114,7 +115,7 @@ describe('API unavailable while opening a console page (role-access) when the AP
     await LandingPage();
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('http://api.test:3000/api/admin/home');
+    expect(url).toBe(`http://api.test:3000${API_V1_BASE_PATH}/admin/home`);
     expect((init.headers as Record<string, string>).Authorization).toBe(`Bearer ${TOKEN}`);
   });
 

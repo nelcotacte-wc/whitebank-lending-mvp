@@ -1,10 +1,11 @@
 import { SEED_IDS } from '@whitebank-lending-mvp/base';
 import { Role } from '@whitebank-lending-mvp/core';
+import { v1 } from './support/api-paths';
 import { expectProblem, invalidFields } from './support/problem';
 import { setUserActive, setUserRole } from './support/tokens';
 import { createTestApp, DEMO_PASSWORD, resetAndSeed, STAFF, type TestApp } from './support/test-app';
 
-const SIGN_IN = '/api/auth/sign-in';
+const SIGN_IN = v1('/auth/sign-in');
 const WRONG_PASSWORD = 'Not-The-Password-1';
 
 let testApp: TestApp;

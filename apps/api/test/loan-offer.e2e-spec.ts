@@ -9,6 +9,7 @@ import {
 } from '@whitebank-lending-mvp/core';
 import type { Response } from 'supertest';
 import { SimulatedServiceFaults } from '../src/adapters/simulated-service-faults';
+import { v1 } from './support/api-paths';
 import { type Applicant, clearApplications, PERSONAS, readCase, submit } from './support/decision-support';
 import { expectProblem, invalidFields, type ProblemBody } from './support/problem';
 import { bearer, setUserRole } from './support/tokens';
@@ -60,13 +61,13 @@ function resetFaults(): void {
 // ---------------------------------------------------------------------------
 
 function prepare(id: string, token: string = tokens.paolo): Promise<Response> {
-  return Promise.resolve(testApp.http().post(`/api/applications/${id}/offer`).set(bearer(token)));
+  return Promise.resolve(testApp.http().post(v1(`/applications/${id}/offer`)).set(bearer(token)));
 }
 
 function accept(id: string, body: Record<string, unknown>, options: { token?: string; key?: string | null } = {}): Promise<Response> {
   const token = options.token ?? tokens.paolo;
   const key = options.key === undefined ? randomUUID() : options.key;
-  const call = testApp.http().post(`/api/applications/${id}/offer-acceptance`).set(bearer(token));
+  const call = testApp.http().post(v1(`/applications/${id}/offer-acceptance`)).set(bearer(token));
   return Promise.resolve(key === null ? call.send(body) : call.set('Idempotency-Key', key).send(body));
 }
 
@@ -120,7 +121,7 @@ async function joelApproved(): Promise<ApplicationDetail> {
   expect(referred.status).toBe('REFERRED');
   const recommended = await testApp
     .http()
-    .post(`/api/applications/${referred.id}/recommendation`)
+    .post(v1(`/applications/${referred.id}/recommendation`))
     .set(bearer(tokens.paolo))
     .set('Idempotency-Key', randomUUID())
     .send(recommendCounterOffer(referred.version));
@@ -130,7 +131,7 @@ async function joelApproved(): Promise<ApplicationDetail> {
   const recommendedCase = decidedCase(recommended);
   const approved = await testApp
     .http()
-    .post(`/api/applications/${referred.id}/approval-decision`)
+    .post(v1(`/applications/${referred.id}/approval-decision`))
     .set(bearer(tokens.rina))
     .set('Idempotency-Key', randomUUID())
     .send({ version: recommendedCase.version, decision: 'approve' });
@@ -375,7 +376,7 @@ describe("loan-offer: the loan officer prepares the offer from the core's quote"
     const mariaCase = await mariaAutoApproved();
     const before = await stored(mariaCase.id);
 
-    const response = await testApp.http().post(`/api/applications/${mariaCase.id}/offer`);
+    const response = await testApp.http().post(v1(`/applications/${mariaCase.id}/offer`));
 
     expectProblem(response, 401, 'AUTHENTICATION_REQUIRED');
     await expectUnchanged(mariaCase.id, before);
@@ -385,7 +386,7 @@ describe("loan-offer: the loan officer prepares the offer from the core's quote"
     const mariaCase = await mariaAutoApproved();
     await prepare(mariaCase.id);
 
-    const response = await testApp.http()[method](`/api/applications/${mariaCase.id}/offer`).set(bearer(tokens.paolo));
+    const response = await testApp.http()[method](v1(`/applications/${mariaCase.id}/offer`)).set(bearer(tokens.paolo));
 
     expect([401, 403, 404, 405]).toContain(response.status);
     expect((await stored(mariaCase.id)).offers).toBe(1);
@@ -710,7 +711,7 @@ describe('loan-offer: only a loan officer prepares an offer, for an approved cas
     const referred = await submit(testApp, tokens.paolo, joel);
     const recommended = await testApp
       .http()
-      .post(`/api/applications/${referred.id}/recommendation`)
+      .post(v1(`/applications/${referred.id}/recommendation`))
       .set(bearer(tokens.paolo))
       .set('Idempotency-Key', randomUUID())
       .send(recommendCounterOffer(referred.version));
@@ -965,7 +966,7 @@ describe("loan-offer: acceptance needs a prepared offer and the borrower's confi
 
     const response = await testApp
       .http()
-      .post(`/api/applications/${prepared.id}/offer-acceptance`)
+      .post(v1(`/applications/${prepared.id}/offer-acceptance`))
       .set('Idempotency-Key', randomUUID())
       .send(acceptance(prepared.version));
 
@@ -1315,7 +1316,7 @@ describe('loan-offer: recording acceptance is idempotent', () => {
     const final = await accepted(await mariaAutoApproved());
 
     for (const method of ['put', 'patch', 'delete'] as const) {
-      const response = await testApp.http()[method](`/api/applications/${final.id}/offer-acceptance`).set(bearer(tokens.paolo));
+      const response = await testApp.http()[method](v1(`/applications/${final.id}/offer-acceptance`)).set(bearer(tokens.paolo));
       expect([401, 403, 404, 405]).toContain(response.status);
     }
     expect((await stored(final.id)).acceptances).toBe(1);
@@ -1335,12 +1336,12 @@ describe('simulated-e-signature: the e-signature fault mode set at start does no
       const paolo = (await signIn(started, STAFF.paolo.email, STAFF.paolo.console)).accessToken;
 
       const created = await submit(started, paolo, maria);
-      const offer = await started.http().post(`/api/applications/${created.id}/offer`).set(bearer(paolo));
+      const offer = await started.http().post(v1(`/applications/${created.id}/offer`)).set(bearer(paolo));
       const current = await readCase(started, paolo, created.id);
       const startedAt = Date.now();
       const response = await started
         .http()
-        .post(`/api/applications/${created.id}/offer-acceptance`)
+        .post(v1(`/applications/${created.id}/offer-acceptance`))
         .set(bearer(paolo))
         .set('Idempotency-Key', randomUUID())
         .send(acceptance(current.version));

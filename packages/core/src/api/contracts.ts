@@ -2,7 +2,7 @@ import type { Console } from './consoles';
 import type { ProblemCode } from './problem-codes';
 import type { Role } from './roles';
 
-/** POST /api/auth/sign-in request body. */
+/** POST /api/v1/auth/sign-in request body. */
 export interface SignInRequest {
   readonly email: string;
   readonly password: string;
@@ -15,7 +15,7 @@ export interface SessionUser {
   readonly role: Role;
 }
 
-/** POST /api/auth/sign-in response body. Only the console's server sees accessToken. */
+/** POST /api/v1/auth/sign-in response body. Only the console's server sees accessToken. */
 export interface SignInResponse {
   readonly accessToken: string;
   /** ISO 8601 instant. */
@@ -39,7 +39,7 @@ export interface AvailableFeature {
   readonly href: string;
 }
 
-/** GET /api/backoffice/home and GET /api/admin/home response body. */
+/** GET /api/v1/backoffice/home and GET /api/v1/admin/home response body. */
 export interface ConsoleHome {
   readonly user: SessionUser;
   readonly console: Console;

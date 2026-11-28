@@ -1,4 +1,4 @@
-import { ProblemCode } from '@whitebank-lending-mvp/core/api';
+import { API_V1_BASE_PATH, ProblemCode } from '@whitebank-lending-mvp/core/api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const cookieStore = vi.hoisted(() => ({ get: vi.fn() }));
@@ -55,7 +55,7 @@ describe('getConsoleHome', () => {
     await expect(getConsoleHome()).resolves.toEqual(HOME);
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe('http://api.test:3000/api/admin/home');
+    expect(url).toBe(`http://api.test:3000${API_V1_BASE_PATH}/admin/home`);
     expect(init?.method).toBe('GET');
     expect(init?.headers).toMatchObject({ Authorization: 'Bearer jwt-token' });
   });
@@ -69,8 +69,8 @@ describe('getConsoleHome', () => {
     await getConsoleHome();
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      'http://localhost:3000/api/admin/home',
-      'http://api.test:3000/api/admin/home',
+      `http://localhost:3000${API_V1_BASE_PATH}/admin/home`,
+      `http://api.test:3000${API_V1_BASE_PATH}/admin/home`,
     ]);
   });
 
@@ -146,7 +146,7 @@ describe('signIn', () => {
     await expect(signIn({ email: 'leo.santiago@whitebank.test', password: 'pw' })).resolves.toEqual(SESSION);
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe('http://api.test:3000/api/auth/sign-in');
+    expect(url).toBe(`http://api.test:3000${API_V1_BASE_PATH}/auth/sign-in`);
     expect(init?.method).toBe('POST');
     expect(JSON.parse(init?.body as string)).toEqual({ email: 'leo.santiago@whitebank.test', password: 'pw', console: 'admin' });
     expect(init?.headers).not.toHaveProperty('Authorization');

@@ -1,4 +1,4 @@
-import { ProblemCode } from '@whitebank-lending-mvp/core/api';
+import { API_V1_BASE_PATH, ProblemCode } from '@whitebank-lending-mvp/core/api';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -64,7 +64,7 @@ describe('a loan officer signs in to the admin console (role-access: Loan office
     await signInAction({ email: 'paolo.tan@whitebank.test', password: 'synthetic-demo-password' });
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('http://api.test:3000/api/auth/sign-in');
+    expect(url).toBe(`http://api.test:3000${API_V1_BASE_PATH}/auth/sign-in`);
     expect(JSON.parse(init.body as string)).toMatchObject({ console: 'admin' });
   });
 });
