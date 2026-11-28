@@ -78,6 +78,10 @@ The system SHALL let a user call an endpoint only when the user's role is one th
 | `GET /api/applications` | no | staff console | loan officer, approver, loan operations, loan operations supervisor |
 | `GET /api/applications/:id` | no | staff console | loan officer, approver, loan operations, loan operations supervisor |
 | `GET /api/applications/:id/decision-record/replay` | no | staff console | loan officer, approver, loan operations, loan operations supervisor |
+| `POST /api/applications/:id/recommendation` | no | staff console | loan officer |
+| `POST /api/applications/:id/approval-decision` | no | staff console | approver |
+| `POST /api/applications/:id/offer` | no | staff console | loan officer |
+| `POST /api/applications/:id/offer-acceptance` | no | staff console | loan officer |
 
 ### Requirement: The current role and status are checked on every request
 The system SHALL check, on every request, that the session's user still exists, is still active and still has the role the session was issued for. If any of these no longer holds, the request SHALL be refused with 401 and code `SESSION_INVALID`, even before the session's expiry time.

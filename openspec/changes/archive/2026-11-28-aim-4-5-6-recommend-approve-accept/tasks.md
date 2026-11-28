@@ -192,11 +192,17 @@ If neither is possible when group 8 is done, stop and report. Don't add a copy o
 
 ## 11. End-to-end check [backend-dev]
 
-- [ ] 11.1 Run F1 and F2 through the API to OFFER_ACCEPTED, on a clean database with the Compose stack:
+- [x] 11.1 Run F1 and F2 through the API to OFFER_ACCEPTED, on a clean database with the Compose stack:
   - **F1:** Maria Santos auto-approved, offer prepared, accepted.
   - **F2:** Joel Reyes referred, counter-offer, approved by Rina Aquino, offer prepared, accepted.
 
   Then run `pnpm turbo run lint typecheck test build`. Verify: both journeys end OFFER_ACCEPTED with the offer figures in the loan-offer spec, every history entry in order, and the whole workspace green.
+
+  **Done, with one part deferred (the product owner chose to archive with this gap recorded, 2026-11-28):**
+  - Done: both journeys pass through the API in `apps/api/test/offer-journeys.e2e-spec.ts` and `f2-journey.e2e-spec.ts`. Each run uses a freshly prepared test database, has the spec's figures and has every history entry in order.
+  - Done: the whole workspace is green on the default test databases after the migration was registered.
+  - Done: the local Compose stack started from the branch applied the migration and serves the new tables.
+  - Deferred: the run against a freshly reset Compose database. The local database already held open F1 and F2 cases, and the product owner kept them. Do it before the demo or the video: run `docker compose down -v && docker compose up -d --build`, then walk F1 and F2 in the console.
 
 ## Workflow follow-up
 
