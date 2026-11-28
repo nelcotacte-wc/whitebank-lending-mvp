@@ -49,6 +49,7 @@ import {
   CONSENT_TYPES,
   Console,
   CurrentPrincipal,
+  DESTINATION_ACCOUNT_PATTERN,
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENT_REPLAYED_HEADER,
   IdempotencyKey,
@@ -138,7 +139,7 @@ const SUBMIT_BOOKING_BODY: ApiBodyOptions = {
       version: { type: 'integer', minimum: 1, description: 'The case version the page was rendered from.' },
       destinationAccount: {
         type: 'string',
-        pattern: '^[0-9]{10,16}$',
+        pattern: DESTINATION_ACCOUNT_PATTERN.source,
         example: '100200300401',
         description: 'A synthetic settlement account for the simulated payout: 10 to 16 digits.',
       },
@@ -574,7 +575,7 @@ export class ApplicationsController {
   @ApiForbiddenResponse({ description: 'ROLE_NOT_ALLOWED: this role has no case list.' })
   @ApiUnprocessableEntityResponse({ description: 'VALIDATION_FAILED: the view is not one this list has.' })
   list(@CurrentPrincipal() principal: Principal, @Query() query: ListApplicationsQueryDto): Promise<ApplicationSummary[]> {
-    return query.view === 'booking-exceptions' ? this.reads.listBookingExceptions(principal) : this.reads.list(principal);
+    return this.reads.listForView(principal, query.view);
   }
 
   /** One case: application, consents, decision and history. */

@@ -391,6 +391,22 @@ describe('loan-disbursement: the case page when the core cannot be read', () => 
     expect(read.loanAccount).toEqual({ status: 'unavailable', cause: 'timeout', accountNumber });
   });
 
+  it('Core holds no record of the booked account: 200 with the case, and the account unavailable with cause not_found (not a 500)', async () => {
+    const maria = await mariaPending();
+    await disbursedBy(maria);
+    const accountNumber = (await readCase(testApp, tokens.marco, maria.id)).disbursement!.accountNumber;
+    jest.spyOn(testApp.app.get<CoreBankingPort>(CORE_BANKING_PORT), 'findLoanAccount').mockResolvedValue(null);
+
+    const response = await testApp.http().get(apiPath(`/applications/${maria.id}`)).set(bearer(tokens.marco));
+
+    expect(response.status).toBe(200);
+    const read = response.body as ApplicationDetail;
+    expect(read).toMatchObject({ id: maria.id, status: 'DISBURSED' });
+    expect(read.disbursement).toMatchObject({ accountNumber });
+    expect(read.loanAccount).toEqual({ status: 'unavailable', cause: 'not_found', accountNumber });
+    expect(read.recordsAgree?.offerAndLoanAccount).toBeNull();
+  });
+
   it('with the core unreadable, the offer-and-account comparison is not made and is not reported as agreeing', async () => {
     const maria = await mariaPending();
     await disbursedBy(maria);
