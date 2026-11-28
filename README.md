@@ -164,6 +164,9 @@ sign in on the staff console (3001) and reach the case list from the landing pag
 | `POST /api/v1/applications/:id/offer` (prepares the offer of an AUTO_APPROVED or APPROVED case from the simulated core's quote; no body and no `Idempotency-Key`; 201 with the offer, or 200 with the stored offer when the case already has one) | loan officer |
 | `POST /api/v1/applications/:id/offer-acceptance` (records that the borrower accepted the offer, signed with the simulated e-signature, and moves the case to OFFER_ACCEPTED; body `{ "version", "borrowerAccepted": true }`; needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | loan officer |
 | `POST /api/v1/applications/:id/booking` (submits the booking of an OFFER_ACCEPTED case and moves it to BOOKING_PENDING_CHECK; body `{ "version", "destinationAccount" }`, where `destinationAccount` is a synthetic settlement account of 10 to 16 digits; needs an `Idempotency-Key` header (a UUID); 200 with `{ "applicationId", "status", "version", "outcome" }`, also for a repeat with the same key, action, body and user, which adds `Idempotent-Replayed: true`) | loan operations |
+| `POST /api/v1/applications/:id/booking/check` (checks the booking of a BOOKING_PENDING_CHECK case: books the loan in the simulated core banking service under the booking's key, compares the account with the accepted offer, then pays out the net proceeds, the principal minus the processing fee, to the synthetic destination in the same request; body `{ "version" }`; needs an `Idempotency-Key` header (a UUID); 200 with `{ "applicationId", "status", "version", "outcome", "payout"? }`, the status being DISBURSED, BOOKED (payout not made) or BOOKING_FAILED with a stored cause; a repeat with the same key, action, body and user returns what the request recorded, with `Idempotent-Replayed: true`) | loan operations supervisor; never the user who submitted the booking (403 `SELF_CHECK_NOT_ALLOWED`) |
+| `POST /api/v1/applications/:id/booking/retry` (retries the booking of a BOOKING_FAILED case whose cause is `unavailable`, with the same booking key and request, so the earlier check stands; body `{ "version" }`; needs an `Idempotency-Key` header (a UUID); on success the case moves to BOOKED and the payout follows in the same request; same 200 shape and replay as the check) | loan operations (the maker may retry) |
+| `POST /api/v1/applications/:id/disbursement/retry` (retries the payout of a BOOKED case whose latest payout failed as `unavailable`, or was never started, with the same disbursement key, destination and net amount; body `{ "version" }`; needs an `Idempotency-Key` header (a UUID); the same key cannot pay twice; 200 with `{ "applicationId", "status", "version", "outcome" }`, status DISBURSED or BOOKED if the payout fails again) | loan operations (the maker may retry) |
 
 A case outside the caller's role view answers 403 `ROLE_NOT_ALLOWED`; an unknown id
 answers 404. In this release the loan officer sees every case, the approver sees
@@ -296,15 +299,56 @@ scorecard points are this project's own (assumption A-25), not a real lender's.
 `POST /api/v1/applications/:id/booking` lets loan operations submit the booking of an
 OFFER_ACCEPTED case with a synthetic payout destination. The submit stores the booking
 with its maker, creates its booking and disbursement keys on the server, and moves the
-case to BOOKING_PENDING_CHECK with one history entry. It calls no simulated service. The
-check by a second user, the booking retry and the payout are not documented here yet.
+case to BOOKING_PENDING_CHECK with one history entry. It calls no simulated service.
 
 Errors, as RFC 9457 problem details, for the two codes this release adds to booking:
 
 | Status and code | When |
 |---|---|
 | 403 `SELF_CHECK_NOT_ALLOWED` | the user who submitted a booking tries to check it; the title is "You can't check your own booking" |
-| 409 `RETRY_NOT_AVAILABLE` | a booking retry after a `rejected` or `mismatch` cause; the title is "This can't be retried" and the detail says to escalate the case |
+| 409 `RETRY_NOT_AVAILABLE` | a booking or payout retry after a `rejected` or `mismatch` cause; the title is "This can't be retried" and the detail says to escalate the case |
+
+The check and the payout run in the same request. The check is made by a loan operations
+supervisor other than the maker. It stores the check, then asks the simulated core banking
+service to open the loan account under the booking's key, and compares the account it
+returns with the accepted offer: principal, tenor, rates, interest, total of payments,
+processing fee, instalment count, and every schedule line's instalment, principal part and
+interest part. Dates are not compared, so a booking on a later day than the quote still
+agrees. The simulated disbursement service then pays the net proceeds, the principal minus
+the processing fee (₱150,000.00 pays ₱147,000.00 after a ₱3,000.00 fee), to the synthetic
+destination. Both services are simulations, labelled Simulated in the API.
+
+A check ends in one of three states:
+
+- `DISBURSED`: the account matches the offer and the payout went through.
+- `BOOKED`: the account matches the offer, but the payout did not go through. The loan
+  account is kept and the payout attempts are listed with their cause. The case reads
+  "Booked, not yet disbursed", or "Booked, payout not started" when no payout was tried.
+  A payout that is refused or differs from the account also stays BOOKED, with no retry.
+- `BOOKING_FAILED`: the core did not book the loan, or the account does not match the
+  offer. The cause is stored with the attempt and named in the history entry.
+
+The causes are:
+
+- `unavailable`: the core is in outage (no account was created), or it did not answer in
+  time (the outcome is unknown). Only this cause can be retried.
+- `rejected`: the core refused the booking, with its code. `ALREADY_BOOKED` names the
+  existing account.
+- `mismatch`: the account differs from the offer, and the differing field is named.
+
+Loan operations retries an `unavailable` booking with `booking/retry`, using the same key
+and request, so the supervisor's check stands and a second account cannot be opened.
+Loan operations retries an `unavailable` or missing payout with `disbursement/retry`, using
+the same disbursement key, so a payout cannot be made twice. A `rejected` or `mismatch`
+cause, for the booking or the payout, has no action in this release: the page and the
+error say to escalate.
+
+Submit, check and both retries share one replay rule. A repeat with the same
+`Idempotency-Key`, action, body and user returns what that request recorded, with
+`Idempotent-Replayed: true`, and calls no service. Once the request has finished, that is
+its original response. A repeat that arrives while the request is still paying out returns
+what it has recorded so far. The same key used for another action, case, body or user gets
+409 `IDEMPOTENCY_KEY_REUSED`.
 
 ## Develop on your host
 
@@ -361,14 +405,14 @@ before running it again.
 - All data is synthetic: staff, applicants, the personal loan product and rule set v1.
 - Built: application capture, the automated decision, the case list and case page,
   and the replay check, referral review, approvals, the offer and acceptance API, and
-  the booking submit API.
+  the booking submit and check APIs.
   Not built yet: the console's offer and acceptance screens, booking and disbursement
   screens. Each console's landing page lists what is planned and which backlog item
   delivers it.
 - The credit bureau, KYC/AML screening, core banking, e-signature and disbursement are
   simulations behind interfaces in `packages/contracts`, labelled as simulated.
-  No real provider is called. Core banking and disbursement have no screens or
-  booking flow yet; their records and fault modes are described in
+  No real provider is called. Core banking and disbursement have no screens yet; their
+  booking and payout run through the API only. Their records and fault modes are described in
   [docs/simulated-core.md](docs/simulated-core.md).
 - The customer site is a placeholder page. It has no sign-in and no application form.
 - Sign-in is for local testing only: no SSO and no MFA.
