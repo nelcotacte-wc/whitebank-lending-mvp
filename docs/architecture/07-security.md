@@ -4,7 +4,7 @@ Part of the [solution architecture](README.md). Section numbers (§n) are the sa
 
 ## 9. Security boundaries
 
-**Answers:** LND-PLT-001, LND-NFR-008, NFR-009, LND-WF-005, LND-CMP-010, CMP-011, P3; mechanics cap. 1, std. 1, std. 5, std. 6; AGENTS.md non-negotiables; ADR-002.
+**Answers:** LND-PLT-001, LND-NFR-008, NFR-009, LND-WF-005, LND-CMP-010, CMP-011, P3; mechanics cap. 1, std. 1, std. 5, std. 6; AGENTS.md non-negotiables; ADR-002; ADR-005 R5, R6 and its amendment.
 
 **Design:** four trust zones. The browser holds no readable token. The console server only forwards. The API decides everything. The database refuses what the API should never do, even if the API is wrong.
 
@@ -42,7 +42,10 @@ flowchart LR
 |---|---|---|---|---|---|---|
 | Token unreadable by scripts; CSRF | | httpOnly cookie; Origin check on Server Actions | bearer only, no CORS | | | In scope |
 | Authentication, expiry, deactivation, role change | messages | | 401 codes; user re-read every request | | | In scope; MFA, SSO Deferred |
-| Role and console per endpoint | mirrors only | | 403 `ROLE_NOT_ALLOWED`; start-up audit of every route | | | In scope |
+| Role and console per endpoint | mirrors only | | 403 `ROLE_NOT_ALLOWED`; start-up audit of every route at every version served, refusing to start if one lacks a rule | | | In scope |
+| Public endpoints | | | only sign-in (`/api/v1/auth/sign-in`), `/api/health`, and `/api/docs` outside production; health and docs carry no version | | | In scope (ADR-002 R5, ADR-005 R2) |
+| Unversioned or unknown-version path | | | 404 `NOT_FOUND` problem detail, no fallback to v1; `instance` carries the path the caller used | | | In scope (ADR-005 R5, R6) |
+| Path letter case | | | routing ignores letter case and a trailing slash (Express default, predates versioning); no access rule, route audit, throttle or docs switch depends on the path | | | In scope as is; any edge, proxy or log rule must match paths case-insensitively until routing is case-sensitive (G-39) |
 | Case visibility | not-allowed view | | | case views by role and status (A-28, G-25) | | In scope |
 | Only listed moves by the named actor | | | | transition table | closed status set; insert only as DRAFT; version steps by one | In scope |
 | Concurrent actions on a case | stale-page message | | | version compare → `CONCURRENT_UPDATE` | conditional update | In scope |
@@ -61,4 +64,4 @@ flowchart LR
 | Audit of sign-ins, configuration and data access | | | | | | Deferred (G-27) |
 | Lending cannot read `core_sim` | | | | code boundary | same login today | MVP-only (G-16) |
 
-Known limits: a token lives until it expires (at most 60 minutes); throttle and fault state are in memory, so one API instance; the owner login can still TRUNCATE.
+Known limits: a token lives until it expires (at most 60 minutes); throttle and fault state are in memory, so one API instance; the owner login can still TRUNCATE; the sign-in throttle keeps a budget per handler, so before a second API version serves sign-in it must key on email and address only, or the versions double the attempts allowed (ADR-005 amendment, G-40).
