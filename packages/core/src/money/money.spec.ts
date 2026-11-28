@@ -1,4 +1,4 @@
-import { formatAmount, InvalidDecimalError, roundToCentavo, toDecimal, TooManyDecimalPlacesError } from './money';
+import { formatAmount, formatAmountOrNull, InvalidDecimalError, roundToCentavo, toDecimal, TooManyDecimalPlacesError } from './money';
 import { numericTransformer } from './numeric-transformer';
 
 describe('money helper (ADR-001)', () => {
@@ -25,6 +25,11 @@ describe('money helper (ADR-001)', () => {
 
   it('formats with exactly two places', () => {
     expect(formatAmount(toDecimal('120000'))).toBe('120000.00');
+  });
+
+  it('formats a present amount like formatAmount and keeps a missing one null', () => {
+    expect(formatAmountOrNull(toDecimal('120000'))).toBe('120000.00');
+    expect(formatAmountOrNull(null)).toBeNull();
   });
 });
 

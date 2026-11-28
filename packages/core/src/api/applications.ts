@@ -1,5 +1,13 @@
 import type { ApplicationStatus } from './application-status';
 import { formatPercent, formatPesos } from './format';
+import type {
+  AcceptanceView,
+  ApproverDecisionView,
+  CaseActions,
+  OfferView,
+  RecommendationView,
+  ViewerAuthorityView,
+} from './review';
 
 // Framework-free types and wording for applications, decisions and case
 // history (design D7). The API and the staff console both import them, so the
@@ -423,6 +431,18 @@ export interface ApplicationApplicantView {
   readonly ageYears: number;
 }
 
+/**
+ * The rates the case's pinned product version holds for its decided grade, as stored
+ * (decimal strings, percent). Read, never computed (ADR-001 R7): the approval
+ * confirmation shows the monthly rate before an offer exists.
+ */
+export interface CasePricingView {
+  /** Percent per month, for example "1.6000". */
+  readonly monthlyAddOnRatePercent: string;
+  /** Percent of the amount, for example "2.0000". */
+  readonly processingFeeRatePercent: string;
+}
+
 /** GET /api/applications/:id response body, and the body of POST /api/applications. */
 export interface ApplicationDetail {
   readonly id: string;
@@ -443,4 +463,18 @@ export interface ApplicationDetail {
   readonly history: readonly CaseEventView[];
   /** ISO 8601 instant. */
   readonly createdAt: string;
+  /** Newest first. */
+  readonly recommendations: readonly RecommendationView[];
+  /** Newest first. */
+  readonly approverDecisions: readonly ApproverDecisionView[];
+  /** Null until the loan officer prepares it. */
+  readonly offer: OfferView | null;
+  /** Null until the borrower's acceptance is recorded. */
+  readonly acceptance: AcceptanceView | null;
+  /** Present for an approver only; null for every other role. */
+  readonly viewerAuthority: ViewerAuthorityView | null;
+  /** What this viewer may do to the case now. */
+  readonly actions: CaseActions;
+  /** The pinned product version's rates for the decided grade. Null when the decision has no grade. */
+  readonly pricing: CasePricingView | null;
 }

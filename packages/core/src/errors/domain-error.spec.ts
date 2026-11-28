@@ -1,5 +1,13 @@
+import { REVIEW_MESSAGES } from '../api/review';
 import { Role } from '../api/roles';
-import { RoleNotAllowedError } from './domain-error';
+import {
+  AuthorityExceededError,
+  NotApprovableError,
+  OfferNotAvailableError,
+  RoleNotAllowedError,
+  SelfApprovalNotAllowedError,
+  SimulatedServiceUnavailableError,
+} from './domain-error';
 
 describe('RoleNotAllowedError', () => {
   it('uses the default wording with the role label', () => {
@@ -13,5 +21,59 @@ describe('RoleNotAllowedError', () => {
 
     expect(error.code).toBe('ROLE_NOT_ALLOWED');
     expect(error.detail).toBe("Your role (Approver) can't open this case at its current stage.");
+  });
+});
+
+describe('review and offer errors', () => {
+  it('carry their problem codes and the detail they are given', () => {
+    const authority = new AuthorityExceededError('You have no approval authority recorded.');
+    const approvable = new NotApprovableError('This case has no risk grade.');
+    const offer = new OfferNotAvailableError("Prepare the offer before recording the borrower's acceptance.");
+
+    expect([authority.code, approvable.code, offer.code]).toEqual([
+      'AUTHORITY_EXCEEDED',
+      'NOT_APPROVABLE',
+      'OFFER_NOT_AVAILABLE',
+    ]);
+    expect(authority.detail).toBe('You have no approval authority recorded.');
+    expect(approvable.detail).toBe('This case has no risk grade.');
+    expect(offer.detail).toBe("Prepare the offer before recording the borrower's acceptance.");
+  });
+
+  it('words a self-approval refusal as the spec does', () => {
+    const error = new SelfApprovalNotAllowedError();
+
+    expect(error.code).toBe('SELF_APPROVAL_NOT_ALLOWED');
+    expect(error.detail).toBe('You made this recommendation, so another approver must decide it.');
+  });
+});
+
+describe('SimulatedServiceUnavailableError', () => {
+  it('words a core banking outage as the loan-offer spec does', () => {
+    const error = new SimulatedServiceUnavailableError('Core banking', 'outage', REVIEW_MESSAGES.noOfferPrepared);
+
+    expect(error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(error.unavailableCause).toBe('outage');
+    expect(error.detail).toBe('Core banking (simulated) is unavailable (outage). No offer was prepared. Try again shortly.');
+  });
+
+  it('words an e-signature timeout with the cause and what was left undone', () => {
+    const error = new SimulatedServiceUnavailableError('E-signature', 'timeout', REVIEW_MESSAGES.nothingRecorded);
+
+    expect(error.detail).toBe('E-signature (simulated) is unavailable (timeout). Nothing was recorded. Try again shortly.');
+  });
+});
+
+describe('offer difference wording', () => {
+  it('words a lower recommended amount as the loan-offer spec does', () => {
+    expect(REVIEW_MESSAGES.offerLowerThanRequested('280000.00', '300000.00')).toBe(
+      'Offer ₱280,000.00 is lower than the ₱300,000.00 requested: the recommended amount supported by verified income.',
+    );
+  });
+
+  it('words an approved counter-offer as the loan-offer spec does', () => {
+    expect(REVIEW_MESSAGES.offerIsCounterOffer('200000.00', 24)).toBe(
+      'Offer differs from the request (₱200,000.00 over 24 months): approved as a counter-offer.',
+    );
   });
 });
