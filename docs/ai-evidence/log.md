@@ -58,8 +58,8 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - Smaller fixes: base and API tests shared one test database and could race (separate databases now); the throttler needed a clock-driven store to test the 60-second window; the Dockerfiles installed turbo with npm (now `pnpm dlx`); an ESLint path setting only worked from the repo root.
   - Next.js 16 differs from the design in small ways (the `proxy.ts` name, async `cookies()`, `retry` in `error.tsx`, streamed redirects); recorded in design D11.
   - CI caught what the local run missed: on the PR, the API e2e `beforeAll` hooks timed out at Jest's 5 s default, because re-seeding staff hashes six passwords at bcrypt cost 12 (about 1.3 s on my Mac, several seconds on a GitHub runner). `packages/base` already had a 30 s test timeout for the same reason; the API suite got the same, with no assertion or bcrypt cost changed. Confirmed locally (sign-in suite 105/105, full API suite 464/464 in 107 s) and the PR's checks then passed. CI also showed `--affected` falling back to "everything changed" because the checkout has no local `main` branch.
-- **What I decided myself**: <!-- for me to confirm --> JWT with `@nestjs/jwt` + `bcryptjs`, no passport; the full §3 seed in AIM-1; approval of dependency groups A and B; Swagger as a public exception outside production; applying the verifier's fixes; a qa-tester pass on the seed data written before the agent routing existed; JSON-only bodies and the unusable-header scenario; fixing both /spec-review gaps before code review.
-- **Ownership check (me)**: <!-- to be written by me -->.
+- **What I decided myself**: JWT with `@nestjs/jwt` + `bcryptjs`, no passport; the full §3 seed in AIM-1; approval of dependency groups A and B; Swagger as a public exception outside production; applying the verifier's fixes; a qa-tester pass on the seed data written before the agent routing existed; JSON-only bodies and the unusable-header scenario; fixing both /spec-review gaps before code review.
+- **Ownership check (me)**:
 ### AIM-21 Solution architecture, first part — 2026-11-28 (draft by Claude; the design notes come later from the frozen code)
 - **Asked Claude to**: write the solution architecture like a solutions architect would, from the PRD and the challenge requirements, before slice 2 merges, and add an agent that keeps it current.
 - **Context given**: the PRD and mechanics re-read in full (kept outside the repo because the PRD is confidential), AGENTS.md, the ADRs, the AIM-1 specs, docs/product/, and the open slice 2 and slice 4a changes read from their branches.
@@ -69,8 +69,8 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - The first draft took specs, open changes and tickets as sources ranked above the PRD, so every diagram was labelled by slice and the PRD was only a comparison view. I pointed out that the architecture should come from the requirements, not the tickets; the agent's source order was changed (mechanics for scope, PRD for requirements, then ADRs; specs and tickets are delivery) and the documents were restructured.
   - The PRD-first pass put requirements no ticket covered back into the design: a core quote so the offer matches what is booked, one supervisor check covering booking and disbursement, a defined meaning for a failed booking, and the authority applied stored with each approval. Each is listed as a gap for me to decide.
   - <!-- for me: anything I changed after reading it -->
-- **What I decided myself**: write the architecture before slice 2 merges; add a solutions-architect agent; keep the work under AIM-21. <!-- for me to confirm -->
-- **Ownership check (me)**: <!-- to be written by me -->.
+- **What I decided myself**: write the architecture before slice 2 merges; add a solutions-architect agent; keep the work under AIM-21.
+- **Ownership check (me)**:
 
 ### AIM-2 + AIM-3 Capture an application and decide it automatically — 2026-11-28 (draft by Claude; ownership check still open)
 - **Asked Claude to**: propose AIM-2 and AIM-3 as one OpenSpec change (slice 2: capture and submit an application, then decide it automatically with an immutable decision record and a replay check), then build it group by group.
@@ -108,8 +108,8 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - Spec review: the outage label (same fix as the security item above), the breakpoint aligned across the artifacts, and short sample consent texts added (`CONSENT_TEXTS`, marked as sample wording, stored as version v1).
   - Code review: the blocking rule-label defect and the other findings listed above. Rejected: renaming the database constraint (first pass), because the migration had already run on local databases; a test pins the generated name instead.
   - Deferred follow-ups: composite tenant foreign keys; a shared link class; a Pill primitive; the text-xs nit; a further split of the decision function into smaller parts (code review, second pass); a confirm step on submit (AIM-4); a browser check at 360 px and the console sign-in form post (AIM-10). Known limitation: the KYC/AML result for an unknown applicant is an invented default that reads as "identity not verified".
-- **What I decided myself**: <!-- for me to confirm --> the three product-owner calls of 2026-11-28 in `docs/product/decisions.md`: a simulated-service outage refers the case now, with the admin-console control left for AIM-9; capture, submit and decide is one action with an `Idempotency-Key`, with drafts left for AIM-16; the officer types the verified monthly income from the payslip, with no OCR. Also slice 2 as one change and one PR, per the slicing entry in the same file.
-- **Ownership check (me)**: <!-- to be written by me -->.
+- **What I decided myself**: the three product-owner calls of 2026-11-28 in `docs/product/decisions.md`: a simulated-service outage refers the case now, with the admin-console control left for AIM-9; capture, submit and decide is one action with an `Idempotency-Key`, with drafts left for AIM-16; the officer types the verified monthly income from the payslip, with no OCR. Also slice 2 as one change and one PR, per the slicing entry in the same file.
+- **Ownership check (me)**:
 
 ### AIM-7 + AIM-8 (slice 4a) Simulated core banking and disbursement — 2026-11-28 (draft by Claude; ownership check still open)
 - **Asked Claude to**: explore and propose the part of AIM-7 + AIM-8 that doesn't depend on applications, as its own change in a separate worktree: the ADR-001 schedule, `CoreBankingPort` and `DisbursementPort`, simulated adapters with a `core_sim` migration, idempotency that survives a timeout after the core commits, unique constraints, and fault switches set from config. Out of scope: booking flow, maker-checker, statuses, case history, net vs gross, screens. No new dependencies; don't touch slice 2's modules or adapters. Later: rebase onto slice 2's branch, then onto main once slice 2 merged; then three changes from the architecture review (G-1 quote, G-8 spec delta, G-6 ADR amendment).
@@ -186,7 +186,7 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - One change and one PR for the three items, per the slicing in BACKLOG.md.
   - I registered the migration and made every commit myself.
   - Left for later: whether the approver's decline and return fields should appear only after choosing one, and whether the offer shows its rate as "1.6%" like the confirmations.
-- **Ownership check (me)**: <!-- to be written by me -->.
+- **Ownership check (me)**:
 
 ### AIM-25 Version the staff API under /api/v1 — 2026-11-28 (draft by Claude; ownership check still open)
 - **Asked Claude to**: add AIM-25 to the backlog, draft ADR-005 (URI versioning, unversioned health and docs, a version bumped only for a breaking change), then, once I accepted it, propose one change with paths only: one switch in the API bootstrap, one shared base-path constant for both consoles and the API tests, the route audit kept, and `instance` carrying the versioned path. No code until slice 3 was on main. Later I asked for parallel agents to go faster.

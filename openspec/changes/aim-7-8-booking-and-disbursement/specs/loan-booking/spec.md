@@ -459,7 +459,7 @@ Bookings, booking checks, booking attempts and booking request outcomes SHALL be
 - **THEN** the database refuses it and the outcome is unchanged
 
 ### Requirement: The database enforces the booking rules
-The database SHALL refuse, whatever the API does: a check whose checker is the booking's maker; a second booking for an application; a booking that names another application's accepted offer; a booking key or disbursement key already used by another booking; and a second successful booking attempt for one booking.
+The database SHALL refuse, whatever the API does: a check whose checker is the booking's maker; a second booking for an application; a booking that names another application's accepted offer; a booking key already used as another booking's booking key, or a disbursement key already used as another booking's disbursement key; and a second successful booking attempt for one booking.
 
 #### Scenario: Database refuses a check by the maker
 - **GIVEN** Marco Bautista submitted Maria Santos's booking
@@ -478,7 +478,7 @@ The database SHALL refuse, whatever the API does: a check whose checker is the b
 
 #### Scenario: Database refuses a reused booking or disbursement key
 - **GIVEN** Maria Santos's booking holds booking key B and disbursement key D
-- **WHEN** a booking for Joel Reyes's application using B, or using D, is inserted directly in the database
+- **WHEN** a booking for Joel Reyes's application using B as its booking key, or D as its disbursement key, is inserted directly in the database
 - **THEN** the database refuses each
 
 #### Scenario: Database refuses a second successful booking outcome

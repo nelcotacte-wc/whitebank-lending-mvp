@@ -99,7 +99,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
 ## 3. Database: booking tables [backend-dev]
 
-- [ ] 3.1 Write the migration `AddBookings` per design D2:
+- [x] 3.1 Write the migration `AddBookings` per design D2:
   - `bookings`, `booking_checks`, `booking_request_outcomes` and `booking_attempts`, with their
     CHECKs, uniques, partial
     uniques and composite FKs;
@@ -112,10 +112,10 @@ destination in the port and the simulator, and the loan account and disbursement
   Register it after slice 3's migration; if the guard hook blocks `migrations/index.ts`, the
   human adds the line. Add the tables to the harness truncate list and to
   `database-login.e2e-spec.ts`. Verify: migrations run up and down on a clean database.
-- [ ] 3.2 Add the TypeORM entities and repositories in `packages/base/src/booking/`, with the
+- [x] 3.2 Add the TypeORM entities and repositories in `packages/base/src/booking/`, with the
   `numeric` money transformer (ADR-001 R2). Verify: base typecheck passes, and a DB spec
   round-trips one row of each table.
-- [ ] 3.3 [qa-tester] Write DB specs that insert directly through the owner and app logins.
+- [x] 3.3 [qa-tester] Write DB specs that insert directly through the owner and app logins.
   Verify these pass:
   - loan-booking › "Editing a booking's destination is refused", "Deleting a check or an
     attempt is refused", "The API's database login cannot change booking records"
@@ -400,7 +400,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
 ## 9. Boundary lint (G-16) [implementer]
 
-- [ ] 9.1 Add the `no-restricted-imports` block to `eslint.config.mjs` (design D11). Lending
+- [x] 9.1 Add the `no-restricted-imports` block to `eslint.config.mjs` (design D11). Lending
   code in `apps/api/src/**` outside `adapters/**` may not import the core-sim, core-banking or
   disbursement adapter internals; module files are allowed. Add the permanent regression
   test `apps/api/src/lint-boundary.spec.ts`. It uses ESLint's Node API and `lintText` on an
@@ -423,7 +423,7 @@ destination in the port and the simulator, and the loan account and disbursement
   In `packages/base/src/application-lifecycle/README.md`, move the five rows from "Planned" to
   "In the table now", with loan operations as the retry actor (G-11). Verify: both READMEs
   list the rows and endpoints as built.
-- [ ] 10.2 [product-analyst] In BACKLOG.md:
+- [x] 10.2 [product-analyst] In BACKLOG.md:
   - update AIM-8's story: net proceeds, the one check pays out, and the Open line removed.
     Add the records-agree check to AIM-8's Proves line (G-21);
   - update AIM-9's story: loan operations retries, BOOKING_FAILED with a cause; AIM-9 keeps
