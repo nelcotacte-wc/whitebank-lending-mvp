@@ -4,7 +4,7 @@ Acceptance lives in each item's OpenSpec change as GIVEN/WHEN/THEN Scenarios, wr
 
 Sources: `docs/product/mvp-definition.md` (scope; "capability n" and "standard n" mean its §1 lists), `prd-analysis.md`, `prototype-analysis.md`, `brief.md`. PRD ids use the PRD's own `LND-` form. Users are seeded staff only; applicants are seeded synthetic data. Web only. The Must order splits the five slices in mvp-definition §8 into ten thinner items (see `decisions.md`, 2026-11-27), so the keys here replace the §8 keys.
 
-**Slices** (one OpenSpec change and one PR each; commits keep one ticket key each, see `decisions.md`): AIM-1 · AIM-2 + AIM-3 · AIM-4 + AIM-5 + AIM-6 · AIM-7 + AIM-8 4a (simulated core and disbursement) · AIM-7 + AIM-8 4b (booking and disbursement on the lending side) · AIM-9 · AIM-10. Each item's "Change:" names its slice's change once proposed.
+**Slices** (one OpenSpec change and one PR each; commits keep one ticket key each, see `decisions.md`): AIM-1 · AIM-2 + AIM-3 · AIM-4 + AIM-5 + AIM-6 · AIM-7 + AIM-8 4a (simulated core and disbursement) · AIM-7 + AIM-8 4b (booking and disbursement on the lending side) · AIM-9 · AIM-10 · AIM-25. Each item's "Change:" names its slice's change once proposed.
 
 ## Definition of done (every item)
 An item is done only when all of these hold, on top of its own Scenarios:
@@ -108,6 +108,14 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Proves: capability 6 and deliverable 1's test list end to end (rule outcomes approve/refer/decline, out-of-limit amount, unauthorized action, authority breach, duplicate booking or safe retry); the video order F1, F2, failure or retry, then decision record, loan account and case history. Unit and integration tests ship with each item (definition of done); this item adds the browser journeys only. Open: Playwright (new dependency).
 - PRD: none beyond the items it exercises
 - Change:
+
+## AIM-25 Version the staff API under /api/v1
+- Status: in-progress
+- Priority: Must
+- Story: As the product engineer, I want the staff API under /api/v1, so that a later breaking change can ship as v2 without breaking the consoles.
+- Proves: a versioned API contract (a technical story, not one of the mvp-definition standards); business endpoints served under `/api/v1` by Nest URI versioning with default version 1; health and API docs stay unversioned (`/api/health`, `/api/docs`) so the Compose healthchecks don't move; an unversioned or unknown-version business path returns 404 as a problem detail; the route-access audit still covers every versioned route; one shared base-path constant used by both console API clients and the API e2e helpers; no behavior change beyond paths. Binding rule: ADR-005 (`docs/adr/005-api-versioning.md`, Accepted). Sequenced after slice 3 (AIM-4 + AIM-5 + AIM-6) reaches main, because slice 3 edits the console API clients and API e2e tests.
+- PRD: none (engineering standard)
+- Change: aim-25-api-versioning
 
 ## Deliverables (Must)
 
