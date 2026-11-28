@@ -4,9 +4,11 @@ A staff-facing lending system for a fictional bank, built for a take-home assess
 It runs entirely on your machine with synthetic data. Nothing here is real, and no
 real provider is ever called.
 
-This first slice (AIM-1) is a walking skeleton: a database with seed data, an API
-that signs staff in and enforces roles, a staff console and an admin console, all
-started with one command. Loan features arrive in later backlog items (see BACKLOG.md).
+A personal loan goes from application to disbursement here: a loan officer captures and
+offers it, loan operations books it, a loan operations supervisor checks the booking, and
+the simulated payout follows. The database has seed data, the API signs staff in and
+enforces roles, and a staff console and an admin console are started with one command.
+The admin console's simulated-service controls are not built yet (AIM-9; see BACKLOG.md).
 
 ## Prerequisites
 
@@ -120,8 +122,9 @@ Each service has its own fault mode, set with an environment variable:
 - `outage`: every call to the service fails at once as unavailable.
 - `timeout`: the service gives no answer. For the credit bureau and KYC/AML, the call
   is treated as unavailable once `SIM_SERVICE_TIMEOUT_MS` has passed. Core banking and
-  disbursement calls wait for the caller's own deadline instead; `SIM_SERVICE_TIMEOUT_MS`
-  does not apply to them.
+  disbursement calls wait for the caller's deadline, which is `SIM_SERVICE_TIMEOUT_MS` as
+  well (the offer, the booking, the payout and the loan account read). The simulator itself
+  never gives up.
 - `timeout_after_commit` (core banking only): the account is stored, then the call gives
   no answer. A retry with the same idempotency key returns the stored account. See
   [the safe retry](docs/simulated-core.md#timeout_after_commit-and-the-safe-retry).
@@ -144,6 +147,13 @@ Or put the variable in `.env` (values there win over `.env.example`). The modes
 are fixed when the API starts, so change them and restart the API. The admin
 console control to switch a mode without a restart arrives with AIM-9.
 
+To see a failed booking, prepare and accept an offer with the stack in `normal` mode, then
+restart only the API with `SIM_CORE_BANKING_MODE=outage`. Submit and check the booking: the
+case moves to BOOKING_FAILED with the cause `unavailable`. Set the mode back to `normal`,
+restart the API, and loan operations can retry the booking. For a failed payout, use
+`SIM_DISBURSEMENT_MODE=outage` instead: the case stays BOOKED, and loan operations retries the
+payout. The case page and the booking exceptions list say which of the two it is.
+
 ## Applications and automated decisions
 
 A loan officer captures a personal loan application for a seeded applicant, and the
@@ -157,6 +167,7 @@ sign in on the staff console (3001) and reach the case list from the landing pag
 | `GET /api/v1/applications/form-options` | loan officer |
 | `POST /api/v1/applications` (needs an `Idempotency-Key` header; 201, or 200 with `Idempotent-Replayed: true` for a repeat) | loan officer |
 | `GET /api/v1/applications` (the cases in the caller's role view, newest first, at most 200) | loan officer, approver, loan operations, loan operations supervisor |
+| `GET /api/v1/applications?view=booking-exceptions` (within the caller's role view, the BOOKING_FAILED cases and the BOOKED cases with no successful payout, newest first, at most 200; each row carries `bookingException` with its `kind`, `label` and `cause`; any other `view` value answers 422 `VALIDATION_FAILED`) | loan operations and its supervisor; the loan officer also gets these rows, because its view holds every status; an approver gets an empty list; the tenant administrator gets 403 `ROLE_NOT_ALLOWED` |
 | `GET /api/v1/applications/:id` (the case, its decision and its history, newest first) | loan officer, approver, loan operations, loan operations supervisor |
 | `GET /api/v1/applications/:id/decision-record/replay` (recomputes the decision from its stored inputs and versions) | loan officer, approver, loan operations, loan operations supervisor |
 | `POST /api/v1/applications/:id/recommendation` (needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | loan officer |
@@ -350,6 +361,26 @@ its original response. A repeat that arrives while the request is still paying o
 what it has recorded so far. The same key used for another action, case, body or user gets
 409 `IDEMPOTENCY_KEY_REUSED`.
 
+`GET /api/v1/applications/:id` returns `booking` (the maker, the checker, the destination
+and the attempts; `viewerIsMaker` is true only for the user who submitted it), `loanAccount`
+(read from the simulated core only when the case stores an account number), `disbursement`
+and `recordsAgree`, and the `actions` for submit, check, booking retry and disbursement retry.
+The booking's `netProceeds` and `processingFee` are the figures the case page shows before
+the check. `recordsAgree` says "Agrees" or "Differs" with the fields for three comparisons: the
+decision or approved terms against the offer, the offer against the loan account, and the
+payout against the account. Dates are never compared.
+
+The staff console's "Booking exceptions" tab (loan operations and the supervisor) lists the
+same rows, worded as the case page words them: "Booking failed" with the cause,
+"Booked, not yet disbursed" when the latest payout failed, and "Booked, payout not started"
+when no payout was tried.
+
+Retries are manual. Each booking or payout retry is a person's action from the case page or
+the exceptions list. There is no automatic retry, no backoff and no circuit breaker, so a
+retry costs speed, not integrity. A booking that ends `rejected` or `mismatch` cannot be
+submitted again in this release; the case is a dead end and has to be escalated. The
+destination is checked for its format only: there is no customer account lookup.
+
 ## Develop on your host
 
 Start only the database, then run the apps from your machine:
@@ -404,16 +435,16 @@ before running it again.
 
 - All data is synthetic: staff, applicants, the personal loan product and rule set v1.
 - Built: application capture, the automated decision, the case list and case page,
-  and the replay check, referral review, approvals, the offer and acceptance API, and
-  the booking submit and check APIs.
-  Not built yet: the console's offer and acceptance screens, booking and disbursement
-  screens. Each console's landing page lists what is planned and which backlog item
-  delivers it.
+  and the replay check, referral review, approvals, the offer and acceptance, the
+  booking and its check, the booking and payout retries, the booking exceptions list,
+  and the loan account, schedule, disbursement and records-agree views on the case page.
+  Not built yet: the admin console's simulated-service controls (AIM-9). Each console's
+  landing page lists what is planned and which backlog item delivers it.
 - The credit bureau, KYC/AML screening, core banking, e-signature and disbursement are
   simulations behind interfaces in `packages/contracts`, labelled as simulated.
-  No real provider is called. Core banking and disbursement have no screens yet; their
-  booking and payout run through the API only. Their records and fault modes are described in
-  [docs/simulated-core.md](docs/simulated-core.md).
+  No real provider is called. The case page labels the core banking and the payout as
+  Simulated, and the synthetic destination as Synthetic. Their records and fault modes are
+  described in [docs/simulated-core.md](docs/simulated-core.md).
 - The customer site is a placeholder page. It has no sign-in and no application form.
 - Sign-in is for local testing only: no SSO and no MFA.
 
@@ -437,6 +468,9 @@ before running it again.
 - The database trigger that makes product versions and rule sets immutable does not
   fire on `TRUNCATE`, so a database owner can still empty those tables. The
   application never issues `TRUNCATE`; only the tests do.
+- Reading a case with a stored loan account asks the simulated core for it, so the read can
+  wait up to `SIM_SERVICE_TIMEOUT_MS` while the core is in `timeout` mode. The page shows the
+  cause; nothing is hidden.
 - The page behaviour of the consoles (layout at phone and desktop width, the
   sign-in and landing screens) is checked by hand only. There are no browser
   tests yet.
