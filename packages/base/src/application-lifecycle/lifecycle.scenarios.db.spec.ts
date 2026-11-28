@@ -210,10 +210,10 @@ describe('application lifecycle scenarios (application-lifecycle spec)', () => {
   }
 
   describe('The transition table for this release', () => {
-    it('lists exactly the eleven moves of the release with their actors', () => {
+    it('lists exactly the sixteen moves of the release with their actors', () => {
       const listed = APPLICATION_TRANSITIONS.map((row) => [row.from, row.to, row.actor]);
 
-      expect(listed).toHaveLength(11);
+      expect(listed).toHaveLength(16);
       expect(listed).toEqual(
         expect.arrayContaining([
           [null, ApplicationStatus.Draft, [Role.LoanOfficer]],
@@ -227,6 +227,11 @@ describe('application lifecycle scenarios (application-lifecycle spec)', () => {
           [ApplicationStatus.Recommended, ApplicationStatus.Referred, [Role.Approver]],
           [ApplicationStatus.AutoApproved, ApplicationStatus.OfferAccepted, [Role.LoanOfficer]],
           [ApplicationStatus.Approved, ApplicationStatus.OfferAccepted, [Role.LoanOfficer]],
+          [ApplicationStatus.OfferAccepted, ApplicationStatus.BookingPendingCheck, [Role.LoanOperations]],
+          [ApplicationStatus.BookingPendingCheck, ApplicationStatus.Booked, [Role.LoanOperationsSupervisor]],
+          [ApplicationStatus.BookingPendingCheck, ApplicationStatus.BookingFailed, [Role.LoanOperationsSupervisor]],
+          [ApplicationStatus.BookingFailed, ApplicationStatus.Booked, [Role.LoanOperations]],
+          [ApplicationStatus.Booked, ApplicationStatus.Disbursed, [Role.LoanOperationsSupervisor, Role.LoanOperations]],
         ]),
       );
     });
@@ -260,6 +265,11 @@ describe('application lifecycle scenarios (application-lifecycle spec)', () => {
           'RECOMMENDED->REFERRED',
           'AUTO_APPROVED->OFFER_ACCEPTED',
           'APPROVED->OFFER_ACCEPTED',
+          'OFFER_ACCEPTED->BOOKING_PENDING_CHECK',
+          'BOOKING_PENDING_CHECK->BOOKED',
+          'BOOKING_PENDING_CHECK->BOOKING_FAILED',
+          'BOOKING_FAILED->BOOKED',
+          'BOOKED->DISBURSED',
         ].sort(),
       );
     });
@@ -330,22 +340,22 @@ describe('application lifecycle scenarios (application-lifecycle spec)', () => {
       expect(await snapshot(id)).toEqual({ status: 'AUTO_APPROVED', version: 3, history: 1 });
     });
 
-    it('refuses a move planned for a later release (OFFER_ACCEPTED to BOOKING_PENDING_CHECK) even for the role that will own it', async () => {
+    it('refuses a move that skips the booking steps (OFFER_ACCEPTED to BOOKED) even for the role that owns the booking', async () => {
       const id = await insertApplication(ApplicationStatus.OfferAccepted, 3);
 
       await expectRefusedAndUnchanged(
         id,
-        move(id, ApplicationStatus.OfferAccepted, ApplicationStatus.BookingPendingCheck, staff(Role.LoanOperations), 3),
+        move(id, ApplicationStatus.OfferAccepted, ApplicationStatus.Booked, staff(Role.LoanOperations), 3),
         Problem.InvalidStatusTransition,
         409,
       );
     });
 
     it.each([
-      [ApplicationStatus.OfferAccepted, ApplicationStatus.BookingPendingCheck, Role.LoanOperations],
-      [ApplicationStatus.BookingPendingCheck, ApplicationStatus.Booked, Role.LoanOperationsSupervisor],
-      [ApplicationStatus.Booked, ApplicationStatus.Disbursed, Role.LoanOperations],
-    ])('refuses the later-release move %s to %s by a %s', async (from, to, role) => {
+      [ApplicationStatus.OfferAccepted, ApplicationStatus.Disbursed, Role.LoanOperations],
+      [ApplicationStatus.BookingPendingCheck, ApplicationStatus.Disbursed, Role.LoanOperationsSupervisor],
+      [ApplicationStatus.BookingFailed, ApplicationStatus.Disbursed, Role.LoanOperations],
+    ])('refuses the move %s to %s by a %s, which the table does not list', async (from, to, role) => {
       const id = await insertApplication(from, 2);
 
       await expectRefusedAndUnchanged(id, move(id, from, to, staff(role), 2), Problem.InvalidStatusTransition, 409);

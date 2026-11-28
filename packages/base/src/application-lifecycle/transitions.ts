@@ -2,6 +2,13 @@ import { ApplicationStatus, Role } from '@whitebank-lending-mvp/core';
 import type { EntityManager } from 'typeorm';
 import type { JsonObject } from '../database/json-object';
 import type { Application } from '../applications/application.entity';
+import {
+  bookingCheckedGuard,
+  bookingFailedGuard,
+  bookingRetryGuard,
+  bookingSubmissionGuard,
+  payoutGuard,
+} from '../booking/booking-guards';
 import { offerAcceptanceGuard } from '../offers/offer-acceptance-guard';
 import { approvalGuard, declineGuard, returnGuard } from '../referral-review/approver-decision-guard';
 import { recommendationGuard } from '../referral-review/recommendation-guard';
@@ -80,6 +87,38 @@ export const APPLICATION_TRANSITIONS: readonly ApplicationTransition[] = [
     to: ApplicationStatus.OfferAccepted,
     actor: [Role.LoanOfficer],
     guard: offerAcceptanceGuard,
+  },
+  // AIM-7 and AIM-8 (change aim-7-8-booking-and-disbursement, design D1). All are made by staff: the user whose
+  // request caused the move, never the system.
+  {
+    from: ApplicationStatus.OfferAccepted,
+    to: ApplicationStatus.BookingPendingCheck,
+    actor: [Role.LoanOperations],
+    guard: bookingSubmissionGuard,
+  },
+  {
+    from: ApplicationStatus.BookingPendingCheck,
+    to: ApplicationStatus.Booked,
+    actor: [Role.LoanOperationsSupervisor],
+    guard: bookingCheckedGuard,
+  },
+  {
+    from: ApplicationStatus.BookingPendingCheck,
+    to: ApplicationStatus.BookingFailed,
+    actor: [Role.LoanOperationsSupervisor],
+    guard: bookingFailedGuard,
+  },
+  {
+    from: ApplicationStatus.BookingFailed,
+    to: ApplicationStatus.Booked,
+    actor: [Role.LoanOperations],
+    guard: bookingRetryGuard,
+  },
+  {
+    from: ApplicationStatus.Booked,
+    to: ApplicationStatus.Disbursed,
+    actor: [Role.LoanOperationsSupervisor, Role.LoanOperations],
+    guard: payoutGuard,
   },
 ];
 

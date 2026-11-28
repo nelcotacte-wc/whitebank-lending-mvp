@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ApplicantsModule } from '../applicants/applicants.module';
 import { ApplicationLifecycleModule } from '../application-lifecycle/application-lifecycle.module';
+import { BookingModule } from '../booking/booking.module';
 import { DecisioningModule } from '../decisioning/decisioning.module';
 import { OffersModule } from '../offers/offers.module';
 import { ProductsModule } from '../products/products.module';
@@ -21,6 +22,7 @@ import { ApplicationsModule } from './applications.module';
     ApplicationsModule,
     ApplicationLifecycleModule,
     ApplicantsModule,
+    BookingModule,
     DecisioningModule,
     OffersModule,
     ProductsModule,

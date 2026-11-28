@@ -15,6 +15,12 @@ import { ApplicationLifecycle } from '../application-lifecycle/application-lifec
 import { CaseEvent } from '../application-lifecycle/case-event.entity';
 import { CaseEventsRepository } from '../application-lifecycle/case-events.repository';
 import { Applicant } from '../applicants/applicant.entity';
+import { BookingAttempt } from '../booking/booking-attempt.entity';
+import { BookingAttemptsRepository } from '../booking/booking-attempts.repository';
+import { BookingCheck } from '../booking/booking-check.entity';
+import { BookingChecksRepository } from '../booking/booking-checks.repository';
+import { Booking } from '../booking/booking.entity';
+import { BookingsRepository } from '../booking/bookings.repository';
 import { DecisionRecord } from '../decisioning/decision-record.entity';
 import { DecisionRecordsRepository } from '../decisioning/decision-records.repository';
 import { decide, ENGINE_VERSION, toStoredParts } from '../decisioning/engine';
@@ -142,6 +148,9 @@ describe('ApplicationReadService (loan-applications and automated-decision specs
       dataSource.getRepository(LoanProductGradeRate),
       new OffersRepository(dataSource.getRepository(Offer)),
       new OfferAcceptancesRepository(dataSource.getRepository(OfferAcceptance)),
+      new BookingsRepository(dataSource.getRepository(Booking)),
+      new BookingChecksRepository(dataSource.getRepository(BookingCheck)),
+      new BookingAttemptsRepository(dataSource.getRepository(BookingAttempt)),
     );
   });
 

@@ -6,6 +6,7 @@ import {
   type ApplicationSummary,
   ApplicationStatus,
   type ApproverDecisionView,
+  type BookingView,
   type CaseEventActorView,
   type CaseEventChangesView,
   type CaseActions,
@@ -328,11 +329,12 @@ export interface OfferActionState {
  * officer's `recommend` on a REFERRED case, the approver's `decide` on a
  * RECOMMENDED one, and the loan officer's `prepareOffer` (an AUTO_APPROVED or
  * APPROVED case with terms and no offer) and `acceptOffer` (the same statuses,
- * with an offer). The record-level refusals (the recommender deciding, an
+ * with an offer), and loan operations' `submitBooking` (an OFFER_ACCEPTED case with no booking
+ * yet). The record-level refusals (the recommender deciding, an
  * authority that does not cover the case) stay with the API and the viewer's
  * authority.
  */
-export function toCaseActions(role: Role, status: ApplicationStatus, offer: OfferActionState): CaseActions {
+export function toCaseActions(role: Role, status: ApplicationStatus, offer: OfferActionState, bookingSubmitted = false): CaseActions {
   const offerable =
     role === Role.LoanOfficer && (status === ApplicationStatus.AutoApproved || status === ApplicationStatus.Approved);
   return {
@@ -340,8 +342,8 @@ export function toCaseActions(role: Role, status: ApplicationStatus, offer: Offe
     decide: role === Role.Approver && status === ApplicationStatus.Recommended,
     prepareOffer: offerable && !offer.offerPrepared && offer.hasTermsToOffer,
     acceptOffer: offerable && offer.offerPrepared,
-    // TODO(AIM-7/AIM-8, group 4 onward): the booking actions are computed with the booking API; false until then.
-    submitBooking: false,
+    submitBooking: role === Role.LoanOperations && status === ApplicationStatus.OfferAccepted && !bookingSubmitted,
+    // TODO(AIM-7/AIM-8, group 5 onward): the check and the retries are computed with their API; false until then.
     checkBooking: false,
     retryBooking: false,
     retryDisbursement: false,
@@ -494,6 +496,8 @@ export function toDetail(parts: {
   readonly offer: OfferView | null;
   /** Null until the borrower's acceptance is recorded. */
   readonly acceptance: AcceptanceView | null;
+  /** Null until loan operations submits the booking. */
+  readonly booking: BookingView | null;
 }): ApplicationDetail {
   const { application, applicant } = parts;
   const applicantView: ApplicationApplicantView = {
@@ -524,8 +528,8 @@ export function toDetail(parts: {
     pricing: parts.pricing,
     offer: parts.offer,
     acceptance: parts.acceptance,
-    // TODO(AIM-7/AIM-8, group 4 onward): read from the booking tables and the core; null until then.
-    booking: null,
+    booking: parts.booking,
+    // TODO(AIM-7/AIM-8, group 5 onward): read from the core and the payout attempts; null until then.
     loanAccount: null,
     disbursement: null,
     recordsAgree: null,

@@ -18,6 +18,10 @@ import {
 import { In, Repository } from 'typeorm';
 import { Applicant } from '../applicants/applicant.entity';
 import { CaseEventsRepository } from '../application-lifecycle/case-events.repository';
+import { BookingAttemptsRepository } from '../booking/booking-attempts.repository';
+import { BookingChecksRepository } from '../booking/booking-checks.repository';
+import { toBookingView } from '../booking/booking-view';
+import { BookingsRepository } from '../booking/bookings.repository';
 import { DecisionRecord } from '../decisioning/decision-record.entity';
 import { DecisionRecordsRepository } from '../decisioning/decision-records.repository';
 import { replay } from '../decisioning/engine/replay';
@@ -82,6 +86,9 @@ export class ApplicationReadService {
     @InjectRepository(LoanProductGradeRate) private readonly gradeRates: Repository<LoanProductGradeRate>,
     private readonly offers: OffersRepository,
     private readonly acceptances: OfferAcceptancesRepository,
+    private readonly bookings: BookingsRepository,
+    private readonly bookingChecks: BookingChecksRepository,
+    private readonly bookingAttempts: BookingAttemptsRepository,
   ) {}
 
   /** The seeded applicants and the newest personal loan version's limits, for the application form. */
@@ -187,7 +194,7 @@ export class ApplicationReadService {
   }
 
   private async detailOf(principal: Principal, application: Application): Promise<ApplicationDetail> {
-    const [decision, applicant, product, events, consents, recommendations, approverDecisions, offer, acceptance] = await Promise.all([
+    const [decision, applicant, product, events, consents, recommendations, approverDecisions, offer, acceptance, booking] = await Promise.all([
       this.requireDecision(application),
       this.applicants.findOneByOrFail({ id: application.applicantId, tenantId: application.tenantId }),
       this.products.getById(application.loanProductId),
@@ -197,7 +204,11 @@ export class ApplicationReadService {
       this.approvals.listForApplication(application.id),
       this.offers.findByApplicationId(application.id),
       this.acceptances.findByApplicationId(application.id),
+      this.bookings.findByApplicationId(application.id),
     ]);
+    const [bookingCheck, bookingAttempts] = booking
+      ? await Promise.all([this.bookingChecks.findByBookingId(booking.id), this.bookingAttempts.listForBooking(booking.id)])
+      : [null, []];
     const [ruleSet, scorecard] = await Promise.all([
       this.ruleSets.findOneByOrFail({ id: decision.ruleSetId }),
       this.scorecards.getById(decision.scorecardId),
@@ -209,6 +220,11 @@ export class ApplicationReadService {
       ...approverDecisions.map((approverDecision) => approverDecision.approverId),
       ...(offer ? [offer.preparedBy] : []),
       ...(acceptance ? [acceptance.recordedBy] : []),
+    ]);
+    const bookingStaff = await this.staff.directoryByIds(application.tenantId, [
+      ...(booking ? [booking.makerId] : []),
+      ...(bookingCheck ? [bookingCheck.checkerId] : []),
+      ...bookingAttempts.map((attempt) => attempt.triggeredBy),
     ]);
     const viewerAuthority = await this.viewerAuthority(principal, decision, recommendations[0] ?? null);
     const recommendedTerms = recommendedTermsOf(decision);
@@ -225,10 +241,11 @@ export class ApplicationReadService {
       actions: toCaseActions(principal.role, application.status, {
         offerPrepared: offer !== null,
         hasTermsToOffer: hasTermsToOffer(application.status, decision),
-      }),
+      }, booking !== null),
       pricing: await this.pricing(product, decision),
       offer: offer ? toOfferView(offer, offerDifference(offer, application, recommendedTerms), staffNames) : null,
       acceptance: acceptance ? toAcceptanceView(acceptance, applicant.fullName, staffNames) : null,
+      booking: booking ? toBookingView(booking, bookingStaff, bookingCheck, bookingAttempts) : null,
     });
   }
 

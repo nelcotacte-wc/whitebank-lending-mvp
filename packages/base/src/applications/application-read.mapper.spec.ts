@@ -394,3 +394,24 @@ describe('toOfferView and toAcceptanceView', () => {
     });
   });
 });
+
+describe('toCaseActions: submitBooking (loan-booking spec)', () => {
+  it('offers the submit to loan operations on an OFFER_ACCEPTED case with no booking', () => {
+    expect(toCaseActions(Role.LoanOperations, ApplicationStatus.OfferAccepted, WITH_OFFER).submitBooking).toBe(true);
+  });
+
+  it('does not offer it once a booking exists', () => {
+    expect(toCaseActions(Role.LoanOperations, ApplicationStatus.OfferAccepted, WITH_OFFER, true).submitBooking).toBe(false);
+  });
+
+  it.each([ApplicationStatus.Approved, ApplicationStatus.BookingPendingCheck, ApplicationStatus.BookingFailed, ApplicationStatus.Booked, ApplicationStatus.Disbursed])(
+    'does not offer it on a %s case',
+    (status) => {
+      expect(toCaseActions(Role.LoanOperations, status, WITH_OFFER).submitBooking).toBe(false);
+    },
+  );
+
+  it.each([Role.LoanOperationsSupervisor, Role.LoanOfficer, Role.Approver, Role.TenantAdmin])('does not offer it to %s', (role) => {
+    expect(toCaseActions(role, ApplicationStatus.OfferAccepted, WITH_OFFER).submitBooking).toBe(false);
+  });
+});
