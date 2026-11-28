@@ -36,6 +36,7 @@ export const SIGN_IN_THROTTLE = {
 export interface SimulatedServicesConfig {
   readonly creditBureauMode: FaultMode;
   readonly kycAmlMode: FaultMode;
+  readonly eSignatureMode: FaultMode;
   /** Deadline for each service call, in milliseconds. */
   readonly timeoutMs: number;
 }
@@ -98,6 +99,7 @@ export function loadAppConfig(env: Env): AppConfig {
     simulatedServices: {
       creditBureauMode: reader.enumeration('SIM_CREDIT_BUREAU_MODE', FAULT_MODES, isFaultMode, 'normal'),
       kycAmlMode: reader.enumeration('SIM_KYC_AML_MODE', FAULT_MODES, isFaultMode, 'normal'),
+      eSignatureMode: reader.enumeration('SIM_E_SIGNATURE_MODE', FAULT_MODES, isFaultMode, 'normal'),
       timeoutMs: reader.integer('SIM_SERVICE_TIMEOUT_MS', { min: 100, max: 10_000, fallback: DEFAULT_SERVICE_TIMEOUT_MS }),
     },
     simulatedCore: {

@@ -129,11 +129,13 @@ describe('loadAppConfig (local-stack spec)', () => {
       expect(loadAppConfig(valid).simulatedServices).toEqual({
         creditBureauMode: 'normal',
         kycAmlMode: 'normal',
+        eSignatureMode: 'normal',
         timeoutMs: 3000,
       });
       expect(
-        loadAppConfig({ ...valid, SIM_CREDIT_BUREAU_MODE: '', SIM_KYC_AML_MODE: ' ', SIM_SERVICE_TIMEOUT_MS: '' }).simulatedServices,
-      ).toEqual({ creditBureauMode: 'normal', kycAmlMode: 'normal', timeoutMs: 3000 });
+        loadAppConfig({ ...valid, SIM_CREDIT_BUREAU_MODE: '', SIM_KYC_AML_MODE: ' ', SIM_E_SIGNATURE_MODE: '', SIM_SERVICE_TIMEOUT_MS: '' })
+          .simulatedServices,
+      ).toEqual({ creditBureauMode: 'normal', kycAmlMode: 'normal', eSignatureMode: 'normal', timeoutMs: 3000 });
     });
 
     it('reads each service mode and the timeout', () => {
@@ -141,15 +143,22 @@ describe('loadAppConfig (local-stack spec)', () => {
         ...valid,
         SIM_CREDIT_BUREAU_MODE: 'outage',
         SIM_KYC_AML_MODE: 'timeout',
+        SIM_E_SIGNATURE_MODE: 'outage',
         SIM_SERVICE_TIMEOUT_MS: '2000',
       });
 
-      expect(config.simulatedServices).toEqual({ creditBureauMode: 'outage', kycAmlMode: 'timeout', timeoutMs: 2000 });
+      expect(config.simulatedServices).toEqual({
+        creditBureauMode: 'outage',
+        kycAmlMode: 'timeout',
+        eSignatureMode: 'outage',
+        timeoutMs: 2000,
+      });
     });
 
     it.each([
       ['SIM_CREDIT_BUREAU_MODE', 'broken'],
       ['SIM_KYC_AML_MODE', 'Outage'],
+      ['SIM_E_SIGNATURE_MODE', 'slow'],
     ])('Unknown fault mode: %s=%p is refused, naming the variable and not the value', (name, value) => {
       const problems = problemsFor({ ...valid, [name]: value });
 

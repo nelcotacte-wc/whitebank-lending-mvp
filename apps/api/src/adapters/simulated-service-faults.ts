@@ -21,6 +21,7 @@ const ALL_NORMAL: Record<ServiceName, FaultMode> = {
   kyc_aml: 'normal',
   core_banking: 'normal',
   disbursement: 'normal',
+  e_signature: 'normal',
 };
 
 /** A fault mode that the named service does not have. */
@@ -44,7 +45,7 @@ function assertModeAllowed(service: ServiceName, mode: FaultMode): void {
 /**
  * In-memory fault mode for each simulated service (design D6). Seeded from
  * config at start-up (SIM_CREDIT_BUREAU_MODE, SIM_KYC_AML_MODE,
- * SIM_CORE_BANKING_MODE, SIM_DISBURSEMENT_MODE) and provided by
+ * SIM_CORE_BANKING_MODE, SIM_DISBURSEMENT_MODE, SIM_E_SIGNATURE_MODE) and provided by
  * SimulatedServicesModule, so e2e tests take it from the Nest container. A
  * service left out of the seed starts in `normal`. The test hook is `setMode`;
  * no HTTP endpoint changes it yet (AIM-9 adds the admin control).
