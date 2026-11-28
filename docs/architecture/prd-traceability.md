@@ -4,7 +4,7 @@ Every requirement ID in the WhiteBank Lending PRD (Draft v0.1, 139 IDs), mapped 
 
 Columns:
 - **Coverage** (design scope for this release): **MVP** the design covers it within the mechanics' scope; **Partial** some of it, the rest deferred; **Deferred** not in this release, with the reason.
-- **Design element**: the section of [solution-architecture.md](solution-architecture.md) that answers it.
+- **Design element**: the architecture section (§n) that answers it; the [README](README.md) maps each section to its file.
 - **Delivery or reason**: the AIM item and its state, or why it is deferred. States: Built (`main`), In progress (2-3) = `feat/AIM-2-3-application-and-decision`, In progress (7-8 core) = `feat/AIM-7-8-independent-core`, Planned. "No item" means the design covers it but no ticket does yet (a gap in §14).
 
 Deferral reasons:
@@ -219,7 +219,7 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 
 ## 11. Non-functional requirements (NFR)
 
-Detail in [solution-architecture.md §11](solution-architecture.md#11-non-functional-targets).
+Detail in [§11](08-deployment-and-nfr.md#11-non-functional-targets).
 
 | ID | Topic | Coverage | Design element | Delivery or reason |
 |---|---|---|---|---|

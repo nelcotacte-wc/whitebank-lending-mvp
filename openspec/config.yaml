@@ -9,6 +9,9 @@ context: |
   Next.js 16, React 19, Tailwind CSS 4, shadcn/ui, react-hook-form with Zod, Vitest;
   pnpm 9 workspaces and Turborepo.
   Agent guide: AGENTS.md. Binding decisions: docs/adr/. Work items: BACKLOG.md (AIM-<n>).
+  Design reference: docs/architecture/, designed from the PRD within the mechanics'
+  scope. Its README maps each section (§1-§15) to a file; read 01-principles-and-scope.md
+  and the sections the change touches, and the gaps (G-n) in 10-gaps-and-decisions.md.
   Layout: apps/api (NestJS bootstrap, adapters), apps/backoffice (staff console),
   apps/admin (admin console), apps/web (customer site), packages/core (shared
   decorators, DTOs, guards, utils), packages/contracts (port interfaces),
@@ -20,6 +23,8 @@ rules:
   proposal:
     - Reference the ticket key (AIM-<n>).
     - Name the modules that change and why.
+    - Name the docs/architecture sections (§n) the change implements and the gaps
+      (G-n) it closes or opens. State any departure from the architecture and why.
   specs:
     - Every requirement is a "### Requirement:" block with at least one
       "#### Scenario:" written as GIVEN / WHEN / THEN.

@@ -1,0 +1,64 @@
+# Architecture: Security boundaries
+
+Part of the [solution architecture](README.md). Section numbers (§n) are the same in every file; the README maps each to its file.
+
+## 9. Security boundaries
+
+**Answers:** LND-PLT-001, LND-NFR-008, NFR-009, LND-WF-005, LND-CMP-010, CMP-011, P3; mechanics cap. 1, std. 1, std. 5, std. 6; AGENTS.md non-negotiables; ADR-002.
+
+**Design:** four trust zones. The browser holds no readable token. The console server only forwards. The API decides everything. The database refuses what the API should never do, even if the API is wrong.
+
+```mermaid
+flowchart LR
+  subgraph Z1["Zone 1 - Browser, untrusted"]
+    U["Staff user"]
+  end
+  subgraph Z2["Zone 2 - Console server"]
+    S1["httpOnly SameSite=Lax cookie holds the JWT"]
+    S2["Server Actions: Origin must match host"]
+  end
+  subgraph Z3["Zone 3 - API"]
+    G1["Authentication: verify JWT, re-read user and role"]
+    G2["Access guard: console and role per endpoint, deny by default"]
+    G3["Service policy: case views, transition table, guards"]
+    G4["Simulated adapters behind ports"]
+  end
+  subgraph Z4["Zone 4 - Database"]
+    D1["CHECKs, unique and partial unique indexes"]
+    D2["Append-only and write-guard triggers"]
+    D3["API login: no DDL, no DELETE or TRUNCATE"]
+  end
+  U -->|"form posts, page loads"| S1
+  S1 -->|"Authorization: Bearer"| G1
+  G1 --> G2
+  G2 --> G3
+  G3 -->|"port calls with deadline"| G4
+  G3 -->|"one transaction per move"| D1
+  D1 --- D2
+  D2 --- D3
+```
+
+| Control | UI | Console server | API guard | Service policy | Database | MVP |
+|---|---|---|---|---|---|---|
+| Token unreadable by scripts; CSRF | | httpOnly cookie; Origin check on Server Actions | bearer only, no CORS | | | In scope |
+| Authentication, expiry, deactivation, role change | messages | | 401 codes; user re-read every request | | | In scope; MFA, SSO Deferred |
+| Role and console per endpoint | mirrors only | | 403 `ROLE_NOT_ALLOWED`; start-up audit of every route | | | In scope |
+| Case visibility | not-allowed view | | | case views by role and status (A-28, G-25) | | In scope |
+| Only listed moves by the named actor | | | | transition table | closed status set; insert only as DRAFT; version steps by one | In scope |
+| Concurrent actions on a case | stale-page message | | | version compare → `CONCURRENT_UPDATE` | conditional update | In scope |
+| Idempotent submit, approve, book, disburse | button disabled while pending | key made server-side | key required | replay or `IDEMPOTENCY_KEY_REUSED` | unique keys; core key ledger | In scope |
+| One open application | form alert | | | pre-check | partial unique index | In scope |
+| Override reason | required field | | | guard on recommend | | In scope |
+| Authority limit | approve state | | | guard; authority applied stored | authority rows | In scope |
+| Maker-checker: recommender ≠ approver; booking maker ≠ checker | | | | user ids compared in the move's transaction | | In scope |
+| One account per application; one disbursement per account; amount ≤ principal | | | | core adapter | `core_sim` unique keys and trigger | In scope (Simulated core) |
+| Append-only history, consents, decision records, core records | | | | | triggers; INSERT-only grants | In scope |
+| Immutable configuration versions | | | | | triggers; SELECT-only grants | In scope |
+| Confirmation before approve, decline, book, disburse | dialog | | | | | In scope (UI only by design) |
+| Fault switches | admin console | | tenant administrator only | | | In scope (A-19) |
+| Secrets and personal data out of logs | | no secrets on consoles | 4xx not logged; request id | | | In scope |
+| AML re-screen before disbursement | | | | guard on the booking check | | Deferred (G-3) |
+| Audit of sign-ins, configuration and data access | | | | | | Deferred (G-27) |
+| Lending cannot read `core_sim` | | | | code boundary | same login today | MVP-only (G-16) |
+
+Known limits: a token lives until it expires (at most 60 minutes); throttle and fault state are in memory, so one API instance; the owner login can still TRUNCATE.

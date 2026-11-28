@@ -6,10 +6,37 @@ Written 2026-11-28. The delivery view reflects `main` at 5a22ca7 and the two ope
 
 ## Files
 
-| File | What it holds | Read time |
+Each topic is its own file, so a step reads only what it needs. Section numbers (§1–§15) are the same everywhere.
+
+| File | Sections | What it holds |
 |---|---|---|
-| [solution-architecture.md](solution-architecture.md) | The design: principles, context, containers, components and ports, data, lifecycle, decision pipeline, four sequence flows, security boundaries, deployment, non-functional targets, integration hub. Then the delivery view and the gaps | about 15 minutes |
-| [prd-traceability.md](prd-traceability.md) | All 139 PRD requirement IDs: MVP, partial or deferred, the design element that answers each, then the item delivering it and its state | reference |
+| [01-principles-and-scope.md](01-principles-and-scope.md) | §1 | P1–P3 as design rules; what the mechanics put in and out of scope. **Read first, always.** |
+| [02-context-and-containers.md](02-context-and-containers.md) | §2, §3 | System context (MVP and PRD target); the running containers |
+| [03-components-and-integrations.md](03-components-and-integrations.md) | §4, §12 | API modules, ports and simulated adapters; the PRD's integration hub vs our ports |
+| [04-data.md](04-data.md) | §5 | Who owns which data (lending vs the simulated core); main entities |
+| [05-lifecycle-and-decisioning.md](05-lifecycle-and-decisioning.md) | §6, §7 | The status machine with actors and guards; the decision pipeline |
+| [06-sequence-flows.md](06-sequence-flows.md) | §8 | F1, F2, booking with a core timeout and retry, provider outage |
+| [07-security.md](07-security.md) | §9 | Trust zones and where each check is enforced |
+| [08-deployment-and-nfr.md](08-deployment-and-nfr.md) | §10, §11 | Deployment; the PRD's non-functional targets: met, scaled down or deferred |
+| [09-delivery-view.md](09-delivery-view.md) | §13 | What is Built, In progress or Planned, by item |
+| [10-gaps-and-decisions.md](10-gaps-and-decisions.md) | §14, §15 | Gaps between delivery and design (G-n), open decisions, recommended ADRs and backlog changes |
+| [prd-traceability.md](prd-traceability.md) | — | All 139 PRD requirement IDs: coverage, the section that answers each, the delivering item |
+
+## What to read for which job
+
+| Job | Read |
+|---|---|
+| Proposing a slice (`/opsx:propose`) | 01, then the sections the change touches (usually 04, 05, 06, 07), 10 for the gaps it should close, and its rows in prd-traceability.md |
+| Verifying a proposal | 01, the sections the proposal names, 10 |
+| Finding where code lives (explorer) | 03, 04 |
+| Reviewing code | 01, 07, and the sections the change names |
+| Writing the design notes (AIM-21) | everything; 02, 05, 07 and 10 map to the required diagrams, boundaries and decisions |
+
+## How each section reads
+
+- **Answers:** the PRD requirement IDs and principles (P1 configurability, P2 a clear line with the core, P3 compliance built in) and the mechanics capabilities (cap. 1–6) or engineering standards (std. 1–9) it addresses. Numbering follows `docs/product/mvp-definition.md` §1.
+- **Design:** what the system is and does.
+- **MVP scope:** how the mechanics narrow it.
 
 ## Where the design comes from
 
@@ -28,9 +55,9 @@ Specs (`openspec/specs/`), open changes on their branches, BACKLOG.md and the co
 
 | View | Question it answers | Where |
 |---|---|---|
-| **Design** | What the system is, driven by the PRD and narrowed by the mechanics. Each section opens with "Answers:" (PRD IDs, principles, mechanics capabilities or standards), then the design, then "MVP scope:" | solution-architecture.md §1–§12; the design element column in prd-traceability.md |
-| **Delivery** | What is Built on `main`, In progress on a branch, or Planned as an AIM item | solution-architecture.md §13; the delivery column in prd-traceability.md. The only places tickets and branches appear |
-| **Gaps** | Where delivery differs from the design, where the materials conflict, and what no document decides, each with a recommended fix | solution-architecture.md §14 and §15 |
+| **Design** | What the system is, driven by the PRD and narrowed by the mechanics. Each section opens with "Answers:" (PRD IDs, principles, mechanics capabilities or standards), then the design, then "MVP scope:" | Files 01–08 (§1–§12); the design element column in prd-traceability.md |
+| **Delivery** | What is Built on `main`, In progress on a branch, or Planned as an AIM item | 09-delivery-view.md (§13); the delivery column in prd-traceability.md. The only places tickets and branches appear |
+| **Gaps** | Where delivery differs from the design, where the materials conflict, and what no document decides, each with a recommended fix | 10-gaps-and-decisions.md (§14, §15) |
 
 Diagrams show the designed system without ticket, slice or build-state labels. They do mark what is part of the design's scope:
 - **Simulated**: a stand-in for an external system, behind its own port, labelled (blue dashed).

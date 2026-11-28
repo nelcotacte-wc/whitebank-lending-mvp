@@ -26,13 +26,13 @@ Run the OpenSpec CLI with `pnpm exec openspec …`, never npx. Keep specs flat: 
 
 ## Working process
 1. Read the spec and the module's code; the explorer agent finds what a change would touch.
-2. Propose (/opsx:propose). Verify with the proposal-verifier agent; no code before APPROVE.
+2. Propose (/opsx:propose) against the design in docs/architecture/ (its README says what to read). Verify with the proposal-verifier agent; no code before APPROVE.
 3. Implement strictly per tasks.md. No drive-by refactors. Delegate each task group to the agent in its tag: backend-dev (apps/api, packages/base, core, contracts), frontend-dev (apps/backoffice, admin, web, packages/ui), implementer (workspace, Docker, scripts). One group at a time; the main session coordinates.
 4. Every Scenario gets a test: the qa-tester agent writes tests from the spec Scenarios only, after each group. Docs change in the same PR (documenter agent).
 5. /spec-review, manual test, then code review in fresh context: the reviewer agent runs /code-review; add the security-reviewer agent when the change touches sign-in, roles, money, records, config or dependencies, and the design-reviewer agent when it changes UI. The web-e2e agent covers the browser journeys after UI slices. Repeat until each is clean.
 6. Write the item's entry in docs/ai-evidence/log.md (task and context, what Claude produced, how it was verified, what was corrected). The human does the ownership check and commits. BACKLOG.md "Definition of done" applies to every item.
-7. Archive on the branch (/opsx:archive, then check what it changed in openspec/specs/), so the PR carries the updated specs. Then the human opens the PR from the template and merges it.
-The product-analyst agent updates BACKLOG.md when scope changes. The solutions-architect agent keeps docs/architecture/ current; read it before proposing a slice.
+7. Archive on the branch (/opsx:archive, then check what it changed in openspec/specs/), and have the solutions-architect agent update the delivery view and gaps in docs/architecture/, so the PR carries the updated specs and design status. Then the human opens the PR from the template and merges it.
+The product-analyst agent updates BACKLOG.md when scope changes. The solutions-architect agent owns docs/architecture/.
 
 ## Non-negotiables
 - Business rules, role permissions, maker-checker and authority limits are enforced in the API and the database. The UI only reflects them. Users can view and act only on cases their role allows.
