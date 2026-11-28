@@ -1,6 +1,6 @@
 'use client';
 
-import { type ApplicationDetail, ApplicationStatus, BookingAttemptKind } from '@whitebank-lending-mvp/core/api';
+import { type ApplicationDetail, BookingAttemptKind } from '@whitebank-lending-mvp/core/api';
 import { Alert, Badge, Fact, FactList, formatInstant, Money, SimulatedNote } from '@whitebank-lending-mvp/ui';
 import { retryDisbursementAction } from './actions';
 import { BookingAttempts } from './booking-attempts';
@@ -22,11 +22,6 @@ export interface DisbursementPanelProps {
 }
 
 const HEADING_ID = 'disbursement-heading';
-
-/** Whether the case page has a disbursement section: a booked case (payout pending or failed) and a disbursed one. */
-export function showsDisbursementPanel(application: Pick<ApplicationDetail, 'status' | 'disbursement'>): boolean {
-  return application.status === ApplicationStatus.Booked || application.disbursement !== null;
-}
 
 /**
  * The payout. A disbursed case shows the reference, the net amount, the fee deducted, the synthetic destination

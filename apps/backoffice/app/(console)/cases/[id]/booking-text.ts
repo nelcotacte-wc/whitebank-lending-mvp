@@ -1,4 +1,6 @@
 import {
+  type ApplicationDetail,
+  ApplicationStatus,
   BOOKING_EXCEPTION_LABELS,
   BOOKING_MESSAGES,
   type BookingAttemptKind,
@@ -66,6 +68,14 @@ export function retryDisbursementConfirmationText(
 }
 
 export const RETRY_DISBURSEMENT_CONFIRMATION = 'The payout is retried with the same key, so it cannot pay twice.';
+
+/**
+ * Whether the case page has a disbursement section: a booked case (payout pending or failed) and a disbursed one.
+ * Lives here, not in the client panel, because the server-rendered case page calls it.
+ */
+export function showsDisbursementPanel(application: Pick<ApplicationDetail, 'status' | 'disbursement'>): boolean {
+  return application.status === ApplicationStatus.Booked || application.disbursement !== null;
+}
 
 /** The attempts of one kind, oldest first as the API sends them. */
 export function attemptsOfKind(booking: BookingView | null, kind: BookingAttemptKind): readonly BookingAttemptView[] {
