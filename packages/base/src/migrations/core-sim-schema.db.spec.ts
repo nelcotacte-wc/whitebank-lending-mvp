@@ -63,12 +63,18 @@ describe('core_sim schema (simulated-core-banking and simulated-disbursement spe
   const insertDisbursement = (
     db: DataSource,
     accountId: string,
-    options: { idempotencyKey?: string; tenantId?: string; amount?: string } = {},
+    options: { idempotencyKey?: string; tenantId?: string; amount?: string; destination?: string | null } = {},
   ): Promise<unknown> =>
     db.query(
       `INSERT INTO core_sim.disbursements (tenant_id, idempotency_key, loan_account_id, amount, destination_account)
        VALUES ($1, $2, $3, $4, $5)`,
-      [options.tenantId ?? TENANT, options.idempotencyKey ?? randomUUID(), accountId, options.amount ?? '20000.00', DESTINATION],
+      [
+        options.tenantId ?? TENANT,
+        options.idempotencyKey ?? randomUUID(),
+        accountId,
+        options.amount ?? '20000.00',
+        options.destination === undefined ? DESTINATION : options.destination,
+      ],
     );
 
   const insertKey = (db: DataSource, service = 'core_banking', idempotencyKey = randomUUID(), fingerprint = FINGERPRINT): Promise<unknown> =>
@@ -223,6 +229,17 @@ describe('core_sim schema (simulated-core-banking and simulated-disbursement spe
 
       await expect(insertDisbursement(owner, accountId, { amount: '20000.01' })).rejects.toThrow(
         /cannot exceed the principal/,
+      );
+    });
+
+    it.each([
+      ['a destination of 3 digits', '123'],
+      ['a missing destination', null],
+    ])('refuses %s, whoever inserts it', async (_case, destination) => {
+      const accountId = await insertAccount(owner);
+
+      await expect(insertDisbursement(owner, accountId, { destination })).rejects.toThrow(
+        /violates check constraint "disbursements_destination_account_check"/,
       );
     });
 

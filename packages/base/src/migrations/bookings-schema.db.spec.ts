@@ -422,6 +422,33 @@ describe('bookings, checks, request outcomes and booking attempts (loan-booking 
       expect(firstRow(stored).id).toBe(first.id);
     });
 
+    it('bookings_application_id_key alone refuses a second booking for one application, even when the offer is not unique', async () => {
+      // An application has one offer and one acceptance, so a second booking of it always repeats the offer too and
+      // either unique constraint could refuse it. To isolate the application rule, bookings_offer_id_key is dropped
+      // inside a transaction that is always rolled back (Postgres DDL is transactional), so no other test sees it.
+      const { applicationId, offerId } = await mariaCase();
+      await insertBooking(applicationId, offerId);
+      const runner = owner.createQueryRunner();
+      await runner.connect();
+      try {
+        await runner.startTransaction();
+        await runner.query('ALTER TABLE bookings DROP CONSTRAINT bookings_offer_id_key');
+
+        await expect(insertBooking(applicationId, offerId, {}, runner as unknown as Db)).rejects.toThrow(
+          /unique constraint "bookings_application_id_key"/,
+        );
+      } finally {
+        await runner.rollbackTransaction();
+        await runner.release();
+      }
+
+      const constraints: { conname: string }[] = await owner.query(
+        `SELECT conname FROM pg_constraint WHERE conrelid = 'bookings'::regclass AND conname IN ('bookings_application_id_key', 'bookings_offer_id_key') ORDER BY conname`,
+      );
+      expect(constraints.map((constraint) => constraint.conname)).toEqual(['bookings_application_id_key', 'bookings_offer_id_key']);
+      expect(await count('bookings', 'application_id = $1', [applicationId])).toBe(1);
+    });
+
     it("Database refuses a booking of another case's offer: Joel Reyes's application naming Maria Santos's offer", async () => {
       const maria = await mariaCase();
       const joel = await joelCase();
