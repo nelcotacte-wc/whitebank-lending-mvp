@@ -363,7 +363,7 @@ A retry whose core call fails again with the cause `unavailable` SHALL record on
 - **THEN** the response arrives after about 2 seconds with 200, the status BOOKING_FAILED, and an outcome holding the new attempt with the cause `unavailable` with "timeout"
 
 ### Requirement: Checking and retrying a booking are idempotent
-Every check and retry SHALL carry a UUID `Idempotency-Key` header, or get 422. An accepted one SHALL answer 200 with `{ applicationId, status, version, outcome }`, the outcome being its attempts. The key is bound to its action, case, body and user: a repeat matching all four SHALL answer 200 with the original result and `Idempotent-Replayed: true`, change nothing and call no service; the key reused with another action, case, body or user SHALL get 409 `IDEMPOTENCY_KEY_REUSED`.
+Every check and retry SHALL carry a UUID `Idempotency-Key`, or get 422, and answer 200 with `{ applicationId, status, version, outcome }` (its attempts). The key binds action, case, body and user: a repeat matching all four SHALL answer 200 with what the request has recorded (its full result once finished) and `Idempotent-Replayed: true`, changing nothing and calling no service; any other reuse SHALL get 409 `IDEMPOTENCY_KEY_REUSED`.
 
 #### Scenario: Check sent twice
 - **GIVEN** Ella Reyes checked Maria Santos's booking with key K and the case was booked
@@ -371,6 +371,13 @@ Every check and retry SHALL carry a UUID `Idempotency-Key` header, or get 422. A
 - **THEN** the response is 200 with the original result, the same `{ applicationId, status, version, outcome }` as the first response, and the header `Idempotent-Replayed: true`
 - **AND** nothing changes: the case has the same status, version and history, with one "Booking pending check → Booked" entry
 - **AND** no service is called: the simulated core banking and disbursement services received no new request, and the simulated core holds one account for the application
+
+#### Scenario: A repeat while the check is still paying out
+- **GIVEN** Ella Reyes's check of Maria Santos's booking with key K has booked the case at version 6, and a test double holds its payout call
+- **WHEN** Ella Reyes sends the same request with key K again
+- **THEN** the response is 200 with status BOOKED, version 6 and the book attempt, and the header `Idempotent-Replayed: true`
+- **AND** nothing changes and no service is called
+- **AND** once the held payout completes, the first request answers 200 with status DISBURSED at version 7, and a further repeat with key K returns that same result
 
 #### Scenario: Same check key from another supervisor
 - **GIVEN** Ella Reyes checked Maria Santos's booking with key K

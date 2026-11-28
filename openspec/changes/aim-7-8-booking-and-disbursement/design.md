@@ -24,7 +24,7 @@ they reach this branch only at the gate (task 1.1).
   - `timeout_after_commit` commits and then never answers.
   - `DisbursementPort.disburse` with one payout per account and a key ledger, and the modes
     `normal`, `outage` and `timeout`.
-  - Adapters in `apps/api/v1/src/adapters/{core-banking,disbursement,core-sim}/`. The payout
+  - Adapters in `apps/api/src/adapters/{core-banking,disbursement,core-sim}/`. The payout
     request fingerprint is `fingerprintDisburse` (`core-sim/request-fingerprint.ts`).
   - `PortCallOptions.signal` is optional.
 - **Deadline:**
@@ -45,7 +45,7 @@ they reach this branch only at the gate (task 1.1).
 - **Console:** `ConfirmDialog`, `OfferFigures` and `SimulatedBadge`, and the case page's
   `actions.ts`. **(slice 3)**
 - **Test harness:**
-  - `apps/api/v1/test/support/test-app.ts` (`STAFF.marco`, `STAFF.ella`, `signIn`,
+  - `apps/api/test/support/test-app.ts` (`STAFF.marco`, `STAFF.ella`, `signIn`,
     `resetAndSeed`).
   - `core-sim.ts` (`truncateCoreSim`, `deadline`, `passedDeadline`, `refusalOf`,
     `waitUntilBlockedOnLock`).
@@ -133,6 +133,10 @@ INSERT and SELECT only. Amounts are `numeric(15,2)` (ADR-001 R1).
   attempt failed) or "Booked, payout not started" (no attempt yet).
 
 ### D3. Submit (maker)
+0. **Boundary validation (DTO).** `destinationAccount` must be a string matching
+   `^[0-9]{10,16}$` and `version` an integer of at least 1, else 422 `VALIDATION_FAILED` with the
+   field error, before any business check (code-standards rule 6). The business checks below
+   then run in this order: key lookup, role and view, version, status.
 1. **Idempotency lookup by client key.**
    - If the key exists with the same user and fingerprint, answer the original result (D8).
    - If it exists with another user or fingerprint, answer 409 `IDEMPOTENCY_KEY_REUSED`.
@@ -140,13 +144,12 @@ INSERT and SELECT only. Amounts are `numeric(15,2)` (ADR-001 R1).
    and then the status must be OFFER_ACCEPTED (else 409 `INVALID_STATUS_TRANSITION`). This is
    the lifecycle's own order, so the pre-check and the conditional update give the same
    answer.
-3. Validate `destinationAccount` against `^[0-9]{10,16}$`, else 422.
-4. Generate B and D (`randomUUID`).
-5. In one transaction:
+3. Generate B and D (`randomUUID`).
+4. In one transaction:
    - insert `bookings`, naming the case's accepted offer, with `resulting_version`;
    - `move()` OFFER_ACCEPTED → BOOKING_PENDING_CHECK as Marco. The reason masks the
      destination to its last four digits.
-6. A unique violation is resolved exactly as submit's `resolveConflict` does: re-read by client
+5. A unique violation is resolved exactly as submit's `resolveConflict` does: re-read by client
    key.
    - The same key, with the same user and fingerprint: replay.
    - The same key, otherwise: `IDEMPOTENCY_KEY_REUSED`.
@@ -314,13 +317,18 @@ INSERT and SELECT only. Amounts are `numeric(15,2)` (ADR-001 R1).
   `checker_id` or `triggered_by`, as submit does. A key from another user is 409
   `IDEMPOTENCY_KEY_REUSED` even with the same body. The pre-check gives the clear answer. The
   same comparison runs again inside the transaction, when a unique violation sends the request
-  back to the lookup (D3 step 6, D4 step 5).
+  back to the lookup (D3 step 5, D4 step 5).
 - **A replay returns the original result and changes nothing**, with 200 and
   `Idempotent-Replayed: true`:
   - it is rebuilt from the append-only records that request wrote, as
     `{ applicationId, status, version, outcome }`. For a check or booking retry, that means
     its check row or attempts, plus its `booking_request_outcomes` row when there is one;
   - `status` and `version` come from the request's last record;
+  - a repeat that arrives while the first request is still running returns what that request
+    has recorded so far: for a check still paying out, its book attempt at BOOKED. Once the
+    request has finished, the replay equals the first response. A 409 "in progress" was
+    rejected: a running request and one that stopped after transaction 1 leave the same
+    records, so it would need a completion marker and a time cutoff;
   - no service is called, and no row or history entry is written;
   - the console re-reads the case separately.
 
@@ -365,16 +373,16 @@ INSERT and SELECT only. Amounts are `numeric(15,2)` (ADR-001 R1).
   - Not `NOT NULL DEFAULT …`, because that would invent a destination for old rows.
 
 ### D11. Boundary rule and its permanent test (G-16)
-- In `eslint.config.mjs`, a `no-restricted-imports` block for `apps/api/v1/src/**` outside
-  `apps/api/v1/src/adapters/**` forbids `**/adapters/core-sim/**`, `**/adapters/core-banking/**`
+- In `eslint.config.mjs`, a `no-restricted-imports` block for `apps/api/src/**` outside
+  `apps/api/src/adapters/**` forbids `**/adapters/core-sim/**`, `**/adapters/core-banking/**`
   and `**/adapters/disbursement/**` except their module files. `packages/base` cannot reach
   `apps/api` at all.
-- **A permanent regression test,** `apps/api/v1/src/lint-boundary.spec.ts`:
+- **A permanent regression test,** `apps/api/src/lint-boundary.spec.ts`:
   - It runs ESLint's Node API, already a dev dependency, against the repo config.
   - It lints an in-memory source string with `lintText(…, { filePath:
-    'apps/api/v1/src/applications/boundary-probe.ts' })` that imports a core-sim entity, and
+    'apps/api/src/applications/boundary-probe.ts' })` that imports a core-sim entity, and
     expects the `no-restricted-imports` error.
-  - A second case lints the same import under `apps/api/v1/src/adapters/` and expects none.
+  - A second case lints the same import under `apps/api/src/adapters/` and expects none.
 - The test runs in the normal API test suite, so no CI file changes.
   - Why not a temporary fixture: a removed fixture proves the rule only once, and a later edit
     to the config could silently drop it.
@@ -384,7 +392,7 @@ INSERT and SELECT only. Amounts are `numeric(15,2)` (ADR-001 R1).
   `@IdempotencyKey()` and `ParseUUIDPipe`. Each answers 200 with
   `BookingActionResult { applicationId, status, version, outcome, payout? }`; the replay adds
   `Idempotent-Replayed: true`.
-- **Core types** (`packages/core/src/api/v1/booking.ts`):
+- **Core types** (`packages/core/src/api/booking.ts`):
   - requests: `SubmitBookingRequest { version, destinationAccount }` and
     `BookingActionRequest { version }`;
   - views: `BookingActionResult`, `BookingView` (maker and checker as staff references,

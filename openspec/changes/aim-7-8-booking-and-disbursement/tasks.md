@@ -12,7 +12,7 @@ loan-booking › "Two checks at the same time".
 
 **Agents:** the tag in brackets names the agent that owns each group. The last task of each
 group belongs to the qa-tester: tests written from the listed Scenarios only, before the next
-group starts. API tests are Jest e2e in `apps/api/v1/test/` or DB specs in `packages/base`.
+group starts. API tests are Jest e2e in `apps/api/test/` or DB specs in `packages/base`.
 Console tests are Vitest `*.scenarios.test.tsx`.
 
 **Concurrency tests** ("… at the same time" and the race Scenarios) hold both requests past
@@ -59,7 +59,7 @@ destination in the port and the simulator, and the loan account and disbursement
   - Add the problem codes `SELF_CHECK_NOT_ALLOWED` (403, "You can't check your own booking")
     and `RETRY_NOT_AVAILABLE` (409, "This can't be retried"), with their `DomainError`
     subclasses.
-  - Add `packages/core/src/api/v1/booking.ts` with `SubmitBookingRequest`,
+  - Add `packages/core/src/api/booking.ts` with `SubmitBookingRequest`,
     `BookingActionRequest`, `BookingView`, `BookingAttemptView`, `LoanAccountView`
     (available or unavailable), `DisbursementView` and `RecordsAgreeView`.
   - Extend `ApplicationDetail` and `CaseActions` (`submitBooking`, `checkBooking`,
@@ -69,7 +69,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
   Verify: the problem-codes test passes, core typecheck passes, and the subpath test finds no
   Nest, TypeORM or Next imports.
-- [x] 1.5 Add test-only fixtures in `apps/api/v1/test/support/` (design assumption 4b-5). Through
+- [x] 1.5 Add test-only fixtures in `apps/api/test/support/` (design assumption 4b-5). Through
   the owner login, they create a second loan operations user (Nina Cruz) and a second
   supervisor (Lito Ramos), and change a user's role. None is seeded. Verify: a support test
   signs in as each fixture user and gets their role from the staff console landing data.
@@ -79,7 +79,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
 ## 2. Simulated disbursement destination (AIM-8) [backend-dev]
 
-- [x] 2.1 Make these changes in `apps/api/v1/src/adapters/disbursement/` and `core-sim/` (design
+- [x] 2.1 Make these changes in `apps/api/src/adapters/disbursement/` and `core-sim/` (design
   D10):
   - validate `destinationAccount` against `^[0-9]{10,16}$` in `invalid-disburse-fields.ts`;
   - include it in `fingerprintDisburse`;
@@ -181,10 +181,10 @@ destination in the port and the simulator, and the loan account and disbursement
 
 ## 5. Check, comparison, booking failure and payout (AIM-7, AIM-8) [backend-dev]
 
-- [ ] 5.1 Implement the pure functions `compareBookedAccount` and `comparePayout` (design D6),
+- [x] 5.1 Implement the pure functions `compareBookedAccount` and `comparePayout` (design D6),
   and the net-proceeds figure (D5), through the money helper. Verify: unit tests cover every
   compared field, by-value comparison, and dates that are ignored.
-- [ ] 5.2 Implement `BookingCheckService` and `POST /api/v1/applications/:id/booking/check` per
+- [x] 5.2 Implement `BookingCheckService` and `POST /api/v1/applications/:id/booking/check` per
   design D4:
   - the cross-table idempotency lookup with the action in the fingerprint, and at insert the
     key's advisory lock and the lookup again (D8), then version, status and 403
@@ -199,7 +199,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
   Verify: the route audit passes. A unit test with a recording fake port asserts that every
   `createLoanAccount` call carries `options.signal` (G-14). Add the route's row to `ROLE_ACCESS_TABLE` in `apps/api/test/api-versioning.e2e-spec.ts` (AIM-25's guard that the OpenAPI document lists exactly the role-access table).
-- [ ] 5.3 Implement the payout step per design D7:
+- [x] 5.3 Implement the payout step per design D7:
   - `disburse` with D, the stored net amount and the destination, through `callWithDeadline`;
   - `comparePayout`;
   - transaction 2: the attempt, and `move()` BOOKED → DISBURSED as the user whose request
@@ -219,7 +219,7 @@ destination in the port and the simulator, and the loan account and disbursement
   - the check's response is its own result: the status and version of the last record the
     request wrote, its attempts, and the payout note when its payout lost the race (D4 step 7,
     D7).
-- [ ] 5.4 [qa-tester] Write API e2e tests against the simulated core and the disbursement
+- [x] 5.4 [qa-tester] Write API e2e tests against the simulated core and the disbursement
   service, using test doubles where a Scenario names one. Verify these pass:
   - loan-booking › "F1, Ella checks and books Maria Santos's loan", "F2, Ella checks and books
     Joel Reyes's loan", "The case stays BOOKED when the payout cannot follow"
@@ -253,6 +253,15 @@ destination in the port and the simulator, and the loan account and disbursement
   - application-lifecycle › "F1 booked and disbursed"
   - role-access › "Loan operations cannot check a booking"; "Every role against every
     endpoint", for the check row
+
+- [x] 5.5 Bring forward the read side of 7.1 that group 5's Scenarios need. `GET
+  /api/v1/applications/:id` returns `loanAccount` through `findLoanAccount` with
+  `callWithDeadline` (available, or unavailable with the cause and the account number, design
+  D9), and `disbursement` (reference, net amount, processing fee deducted, synthetic
+  destination, time, labelled Simulated). Verify: the recording fake asserts that
+  `findLoanAccount` carries `options.signal`; the 5 read-side tests in
+  `booking-check.e2e-spec.ts` pass; and the new Scenario loan-booking › "A repeat while the
+  check is still paying out" has a test (qa-tester).
 
 ## 6. Retries (AIM-7 booking retry, AIM-8 payout retry) [backend-dev]
 
@@ -326,14 +335,14 @@ destination in the port and the simulator, and the loan account and disbursement
 
 ## 7. Read side: loan account, records agree, exceptions (AIM-7, AIM-8) [backend-dev]
 
-- [ ] 7.1 Extend `GET /api/v1/applications/:id` per design D9:
-  - `loanAccount` through `findLoanAccount` with `callWithDeadline`, giving available, or
-    unavailable with the cause and the account number;
-  - `disbursement`, and `recordsAgree` built from D6's functions;
-  - the four `actions` flags. `checkBooking` is false for the maker.
+- [ ] 7.1 Extend `GET /api/v1/applications/:id` per design D9 (`loanAccount` and
+  `disbursement` came with task 5.5):
+  - `recordsAgree` built from D6's functions;
+  - the remaining `actions` flags (`retryBooking`, `retryDisbursement`). `checkBooking` came
+    with 5.2 and is false for the maker.
 
-  Verify: the recording fake asserts that `findLoanAccount` carries `options.signal`, and no
-  lending module imports a `core_sim` entity.
+  Verify: no lending module imports a `core_sim` entity, and the recordsAgree API fields match
+  the loan-disbursement Scenarios.
 - [ ] 7.2 Add `?view=booking-exceptions` to `GET /api/v1/applications` (design D12): BOOKING_FAILED,
   plus BOOKED with no successful payout (a failed payout, or a payout not started), within the
   caller's case view. Verify: the list e2e
@@ -401,11 +410,11 @@ destination in the port and the simulator, and the loan account and disbursement
 ## 9. Boundary lint (G-16) [implementer]
 
 - [x] 9.1 Add the `no-restricted-imports` block to `eslint.config.mjs` (design D11). Lending
-  code in `apps/api/v1/src/**` outside `adapters/**` may not import the core-sim, core-banking or
+  code in `apps/api/src/**` outside `adapters/**` may not import the core-sim, core-banking or
   disbursement adapter internals; module files are allowed. Add the permanent regression
-  test `apps/api/v1/src/lint-boundary.spec.ts`. It uses ESLint's Node API and `lintText` on an
-  in-memory probe: the import is an error under `apps/api/v1/src/applications/` and allowed under
-  `apps/api/v1/src/adapters/`. No CI file changes. Verify:
+  test `apps/api/src/lint-boundary.spec.ts`. It uses ESLint's Node API and `lintText` on an
+  in-memory probe: the import is an error under `apps/api/src/applications/` and allowed under
+  `apps/api/src/adapters/`. No CI file changes. Verify:
   - `pnpm turbo run lint` passes;
   - the regression test passes in the API test suite, and fails if the rule block is removed;
   - the rule is described in the README's architecture notes (documenter).
