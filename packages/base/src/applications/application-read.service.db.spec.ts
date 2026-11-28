@@ -19,8 +19,17 @@ import { DecisionRecord } from '../decisioning/decision-record.entity';
 import { DecisionRecordsRepository } from '../decisioning/decision-records.repository';
 import { decide, ENGINE_VERSION, toStoredParts } from '../decisioning/engine';
 import type { BureauOutcome, DecisionInput, KycAmlOutcome } from '../decisioning/engine';
+import { OfferAcceptance } from '../offers/offer-acceptance.entity';
+import { OfferAcceptancesRepository } from '../offers/offer-acceptances.repository';
+import { Offer } from '../offers/offer.entity';
+import { OffersRepository } from '../offers/offers.repository';
+import { LoanProductGradeRate } from '../products/loan-product-grade-rate.entity';
 import { LoanProduct } from '../products/loan-product.entity';
 import { ProductsRepository } from '../products/products.repository';
+import { ApprovalDecision } from '../referral-review/approval-decision.entity';
+import { ApprovalDecisionsRepository } from '../referral-review/approval-decisions.repository';
+import { Recommendation } from '../referral-review/recommendation.entity';
+import { RecommendationsRepository } from '../referral-review/recommendations.repository';
 import { RuleSet } from '../rule-sets/rule-set.entity';
 import { Scorecard } from '../scorecards/scorecard.entity';
 import { ScorecardsRepository } from '../scorecards/scorecards.repository';
@@ -31,6 +40,8 @@ import {
 } from '../seed/seed-data';
 import { runSeed } from '../seed/run-seed';
 import { SEED_IDS } from '../seed/seed-ids';
+import { ApprovalAuthoritiesRepository } from '../staff/approval-authorities.repository';
+import { ApprovalAuthority } from '../staff/approval-authority.entity';
 import { StaffUser } from '../staff/staff-user.entity';
 import { StaffUsersRepository } from '../staff/staff-users.repository';
 import { connectTestDatabase, truncateAll } from '../testing/test-database';
@@ -125,6 +136,12 @@ describe('ApplicationReadService (loan-applications and automated-decision specs
       new ProductsRepository(dataSource.getRepository(LoanProduct)),
       dataSource.getRepository(Applicant),
       dataSource.getRepository(RuleSet),
+      new RecommendationsRepository(dataSource.getRepository(Recommendation)),
+      new ApprovalDecisionsRepository(dataSource.getRepository(ApprovalDecision)),
+      new ApprovalAuthoritiesRepository(dataSource.getRepository(ApprovalAuthority)),
+      dataSource.getRepository(LoanProductGradeRate),
+      new OffersRepository(dataSource.getRepository(Offer)),
+      new OfferAcceptancesRepository(dataSource.getRepository(OfferAcceptance)),
     );
   });
 
@@ -421,6 +438,120 @@ describe('ApplicationReadService (loan-applications and automated-decision specs
       const { id } = await decideCase(joel());
 
       await expect(service.getDetail(user, id)).rejects.toMatchObject({ code: 'ROLE_NOT_ALLOWED', detail });
+    });
+
+    describe('getDetailAfterReturn (design D7: the return exception holds only while the return is the latest move)', () => {
+      const benUserId = SEED_IDS.staff.benCastro;
+      const ben = principal(Role.Approver, benUserId, 'Ben Castro');
+      const UNKNOWN_DECISION = '00000000-0000-4000-8000-0000000000bb';
+
+      async function insertRecommendation(applicationId: string, sequence: number): Promise<string> {
+        const rows: { id: string }[] = await dataSource.query(
+          `INSERT INTO recommendations (tenant_id, application_id, sequence, recommender_id, decision, amount, tenor_months,
+                                        matches_automated, reason_code, note, idempotency_key, request_fingerprint)
+           VALUES ($1, $2, $3, $4, 'counter_offer', 120000.00, 36, false, 'RVW_AFFORDABILITY', 'Synthetic note.', gen_random_uuid(), 'f')
+           RETURNING id`,
+          [SEED_IDS.tenant, applicationId, sequence, SEED_IDS.staff.paoloTan],
+        );
+        return rows[0]?.id ?? '';
+      }
+
+      async function insertDecision(
+        applicationId: string,
+        recommendationId: string,
+        approverId: string,
+        kind: 'return' | 'decline',
+      ): Promise<string> {
+        const rows: { id: string }[] = await dataSource.query(
+          `INSERT INTO approval_decisions (tenant_id, application_id, recommendation_id, approver_id, decision, reason_code, note,
+                                           idempotency_key, request_fingerprint)
+           VALUES ($1, $2, $3, $4, $5, $6, 'Synthetic note.', gen_random_uuid(), 'f')
+           RETURNING id`,
+          [SEED_IDS.tenant, applicationId, recommendationId, approverId, kind, kind === 'decline' ? 'RVW_AFFORDABILITY' : null],
+        );
+        return rows[0]?.id ?? '';
+      }
+
+      /** A REFERRED case with one recommendation and Rina's return of it as the newest decision. */
+      async function returnedByRina(): Promise<{ id: string; recommendationId: string; decisionId: string }> {
+        const { id } = await decideCase(joel());
+        const recommendationId = await insertRecommendation(id, 1);
+        const decisionId = await insertDecision(id, recommendationId, rina.userId, 'return');
+        return { id, recommendationId, decisionId };
+      }
+
+      it('reads the REFERRED case for the approver whose return is the newest decision, without the case-view filter', async () => {
+        const { id, decisionId } = await returnedByRina();
+
+        const detail = await service.getDetailAfterReturn(rina, id, decisionId);
+
+        expect(detail.status).toBe('REFERRED');
+        expect(detail.approverDecisions[0]).toMatchObject({ decision: 'return' });
+        await expect(service.getDetail(rina, id)).rejects.toMatchObject({ code: 'ROLE_NOT_ALLOWED' });
+      });
+
+      it('is 403 ROLE_NOT_ALLOWED when the return was made by another approver', async () => {
+        const { id, decisionId } = await returnedByRina();
+
+        await expect(service.getDetailAfterReturn(ben, id, decisionId)).rejects.toMatchObject({ code: 'ROLE_NOT_ALLOWED' });
+      });
+
+      it("is 403 when a later decision is the newest, even though the earlier return was this approver's", async () => {
+        const { id, decisionId } = await returnedByRina();
+        const second = await insertRecommendation(id, 2);
+        await insertDecision(id, second, benUserId, 'return');
+
+        await expect(service.getDetailAfterReturn(rina, id, decisionId)).rejects.toMatchObject({ code: 'ROLE_NOT_ALLOWED' });
+      });
+
+      it('is 403 when a recommendation newer than the return exists, and carries nothing of the case', async () => {
+        const { id, decisionId } = await returnedByRina();
+        await insertRecommendation(id, 2);
+
+        const refusal = await service.getDetailAfterReturn(rina, id, decisionId).catch((error: unknown) => error);
+
+        expect(refusal).toMatchObject({ code: 'ROLE_NOT_ALLOWED' });
+        expect(JSON.stringify(refusal)).not.toContain('Synthetic note.');
+      });
+
+      it('is 403 when the newest decision is not a return, even in REFERRED', async () => {
+        const { id, recommendationId } = await returnedByRina();
+        const declineId = await insertDecision(id, recommendationId, rina.userId, 'decline');
+
+        await expect(service.getDetailAfterReturn(rina, id, declineId)).rejects.toMatchObject({ code: 'ROLE_NOT_ALLOWED' });
+      });
+
+      it("is 403 for a decision id that is not the application's newest decision", async () => {
+        const { id } = await returnedByRina();
+
+        await expect(service.getDetailAfterReturn(rina, id, UNKNOWN_DECISION)).rejects.toMatchObject({ code: 'ROLE_NOT_ALLOWED' });
+      });
+
+      it('is 403 for a REFERRED case with no approver decision at all', async () => {
+        const { id } = await decideCase(joel());
+
+        await expect(service.getDetailAfterReturn(rina, id, UNKNOWN_DECISION)).rejects.toMatchObject({ code: 'ROLE_NOT_ALLOWED' });
+      });
+
+      it("answers through the normal read when the case is back in the approver's view", async () => {
+        const { id, decisionId } = await returnedByRina();
+        await setStatus(id, 'RECOMMENDED');
+
+        const detail = await service.getDetailAfterReturn(rina, id, decisionId);
+
+        expect(detail.status).toBe('RECOMMENDED');
+      });
+
+      it('keeps the tenant scope: 404 for another tenant or an unknown id', async () => {
+        const { id, decisionId } = await returnedByRina();
+
+        await expect(
+          service.getDetailAfterReturn({ ...rina, tenantId: '00000000-0000-4000-8000-0000000000ff' }, id, decisionId),
+        ).rejects.toBeInstanceOf(NotFoundError);
+        await expect(
+          service.getDetailAfterReturn(rina, '00000000-0000-4000-8000-0000000000aa', decisionId),
+        ).rejects.toBeInstanceOf(NotFoundError);
+      });
     });
 
     it('opens a case for the approver once it is in her view', async () => {

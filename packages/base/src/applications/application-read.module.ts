@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { ApplicantsModule } from '../applicants/applicants.module';
 import { ApplicationLifecycleModule } from '../application-lifecycle/application-lifecycle.module';
 import { DecisioningModule } from '../decisioning/decisioning.module';
+import { OffersModule } from '../offers/offers.module';
 import { ProductsModule } from '../products/products.module';
+import { ReferralReviewModule } from '../referral-review/referral-review.module';
 import { RuleSetsModule } from '../rule-sets/rule-sets.module';
 import { ScorecardsModule } from '../scorecards/scorecards.module';
 import { StaffModule } from '../staff/staff.module';
@@ -20,7 +22,9 @@ import { ApplicationsModule } from './applications.module';
     ApplicationLifecycleModule,
     ApplicantsModule,
     DecisioningModule,
+    OffersModule,
     ProductsModule,
+    ReferralReviewModule,
     RuleSetsModule,
     ScorecardsModule,
     StaffModule,

@@ -1,6 +1,22 @@
-import { Role } from '@whitebank-lending-mvp/core';
+import { ApplicationStatus, RecommendDecision, ReviewReasonCode, Role, toDecimal } from '@whitebank-lending-mvp/core';
 import type { CaseEvent } from '../application-lifecycle/case-event.entity';
-import { SYSTEM_ACTOR, toCaseEventView, toChangesView, UNKNOWN_STAFF_NAME } from './application-read.mapper';
+import type { OfferAcceptance } from '../offers/offer-acceptance.entity';
+import type { Offer } from '../offers/offer.entity';
+import type { ApprovalDecision } from '../referral-review/approval-decision.entity';
+import type { Recommendation } from '../referral-review/recommendation.entity';
+import {
+  SYSTEM_ACTOR,
+  offerDifference,
+  toAcceptanceView,
+  toApproverDecisionView,
+  toCaseActions,
+  toCaseEventView,
+  toChangesView,
+  toOfferView,
+  toPricingView,
+  toRecommendationView,
+  UNKNOWN_STAFF_NAME,
+} from './application-read.mapper';
 
 function event(overrides: Partial<CaseEvent>): CaseEvent {
   return {
@@ -63,5 +79,318 @@ describe('toChangesView', () => {
     expect(toChangesView({})).toEqual({ before: {}, after: {} });
     expect(toChangesView(null)).toEqual({ before: {}, after: {} });
     expect(toChangesView([1, 2])).toEqual({ before: {}, after: {} });
+  });
+});
+
+describe('toRecommendationView', () => {
+  const names = new Map([['u-1', 'Paolo Tan']]);
+  const recommendation: Recommendation = {
+    id: 'r-1',
+    tenantId: 't-1',
+    applicationId: 'a-1',
+    sequence: 2,
+    recommenderId: 'u-1',
+    decision: RecommendDecision.CounterOffer,
+    amount: toDecimal('120000'),
+    tenorMonths: 36,
+    matchesAutomated: false,
+    reasonCode: ReviewReasonCode.Affordability,
+    note: 'Lower instalment fits his take-home pay.',
+    idempotencyKey: 'k-1',
+    requestFingerprint: 'f',
+    createdAt: new Date('2026-11-28T02:00:00.000Z'),
+  };
+
+  it('shows the amount as a decimal string, the staff wording of the reason and the recommender', () => {
+    expect(toRecommendationView(recommendation, names)).toEqual({
+      id: 'r-1',
+      sequence: 2,
+      decision: 'counter_offer',
+      amount: '120000.00',
+      tenorMonths: 36,
+      matchesAutomated: false,
+      reasonCode: 'RVW_AFFORDABILITY',
+      reasonText: "Affordability: a lower instalment fits the applicant's income.",
+      note: 'Lower instalment fits his take-home pay.',
+      recommender: { displayName: 'Paolo Tan', roleLabel: 'Loan officer' },
+      createdAt: '2026-11-28T02:00:00.000Z',
+    });
+  });
+
+  it('shows a decline with no terms and an unknown recommender by the safeguard name', () => {
+    const view = toRecommendationView(
+      { ...recommendation, decision: RecommendDecision.Decline, amount: null, tenorMonths: null, recommenderId: 'u-9' },
+      names,
+    );
+    expect(view).toMatchObject({ amount: null, tenorMonths: null });
+    expect(view.recommender.displayName).toBe(UNKNOWN_STAFF_NAME);
+  });
+});
+
+describe('toApproverDecisionView', () => {
+  const names = new Map([['u-2', 'Rina Aquino']]);
+  const approval: ApprovalDecision = {
+    id: 'd-1',
+    tenantId: 't-1',
+    applicationId: 'a-1',
+    recommendationId: 'r-1',
+    approverId: 'u-2',
+    decision: 'approve',
+    amount: toDecimal('120000'),
+    tenorMonths: 36,
+    grade: 'C',
+    authorityId: 'au-1',
+    authorityMaxAmount: toDecimal('1000000'),
+    authorityGrades: ['C', 'A', 'B'],
+    reasonCode: null,
+    note: null,
+    idempotencyKey: 'k-2',
+    requestFingerprint: 'f',
+    createdAt: new Date('2026-11-28T03:00:00.000Z'),
+  };
+
+  it('shows an approval with its terms, grade and the authority as stored with it', () => {
+    expect(toApproverDecisionView(approval, names)).toEqual({
+      id: 'd-1',
+      recommendationId: 'r-1',
+      decision: 'approve',
+      amount: '120000.00',
+      tenorMonths: 36,
+      grade: 'C',
+      authority: { maxAmount: '1000000.00', grades: ['A', 'B', 'C'] },
+      reasonCode: null,
+      reasonText: null,
+      note: null,
+      approver: { displayName: 'Rina Aquino', roleLabel: 'Approver' },
+      createdAt: '2026-11-28T03:00:00.000Z',
+    });
+  });
+
+  it('shows a decline with its reason and note and no terms or authority', () => {
+    const view = toApproverDecisionView(
+      {
+        ...approval,
+        decision: 'decline',
+        amount: null,
+        tenorMonths: null,
+        grade: null,
+        authorityId: null,
+        authorityMaxAmount: null,
+        authorityGrades: null,
+        reasonCode: ReviewReasonCode.Affordability,
+        note: 'Repayment is too heavy.',
+      },
+      names,
+    );
+
+    expect(view).toMatchObject({
+      decision: 'decline',
+      amount: null,
+      grade: null,
+      authority: null,
+      reasonText: "Affordability: a lower instalment fits the applicant's income.",
+      note: 'Repayment is too heavy.',
+    });
+  });
+
+  it('does not invent a name for an approver it cannot find', () => {
+    expect(toApproverDecisionView({ ...approval, approverId: 'u-9' }, names).approver.displayName).toBe(UNKNOWN_STAFF_NAME);
+  });
+});
+
+const NO_OFFER = { offerPrepared: false, hasTermsToOffer: true } as const;
+const WITH_OFFER = { offerPrepared: true, hasTermsToOffer: true } as const;
+
+describe('toCaseActions', () => {
+  it('offers the decision to an approver on a RECOMMENDED case only', () => {
+    expect(toCaseActions(Role.Approver, ApplicationStatus.Recommended, NO_OFFER).decide).toBe(true);
+    expect(toCaseActions(Role.Approver, ApplicationStatus.Approved, NO_OFFER).decide).toBe(false);
+    expect(toCaseActions(Role.Approver, ApplicationStatus.Referred, NO_OFFER).decide).toBe(false);
+  });
+
+  it('offers the decision to no other role', () => {
+    expect(toCaseActions(Role.LoanOfficer, ApplicationStatus.Recommended, NO_OFFER).decide).toBe(false);
+    expect(toCaseActions(Role.LoanOperations, ApplicationStatus.Recommended, NO_OFFER).decide).toBe(false);
+    expect(toCaseActions(Role.TenantAdmin, ApplicationStatus.Recommended, NO_OFFER).decide).toBe(false);
+  });
+
+  it('offers the recommendation to a loan officer on a REFERRED case only', () => {
+    expect(toCaseActions(Role.LoanOfficer, ApplicationStatus.Referred, NO_OFFER).recommend).toBe(true);
+    expect(toCaseActions(Role.LoanOfficer, ApplicationStatus.AutoApproved, NO_OFFER).recommend).toBe(false);
+    expect(toCaseActions(Role.LoanOfficer, ApplicationStatus.Recommended, NO_OFFER).recommend).toBe(false);
+  });
+
+  it('offers it to no other role', () => {
+    expect(toCaseActions(Role.Approver, ApplicationStatus.Referred, NO_OFFER).recommend).toBe(false);
+    expect(toCaseActions(Role.LoanOperations, ApplicationStatus.Referred, NO_OFFER).recommend).toBe(false);
+    expect(toCaseActions(Role.TenantAdmin, ApplicationStatus.Referred, NO_OFFER).recommend).toBe(false);
+  });
+
+  it.each([ApplicationStatus.AutoApproved, ApplicationStatus.Approved])(
+    'offers "Prepare offer" to a loan officer on a %s case with terms and no offer',
+    (status) => {
+      expect(toCaseActions(Role.LoanOfficer, status, NO_OFFER)).toMatchObject({ prepareOffer: true, acceptOffer: false });
+    },
+  );
+
+  it.each([ApplicationStatus.AutoApproved, ApplicationStatus.Approved])(
+    'offers the acceptance, and no longer the offer, to a loan officer on a %s case with an offer',
+    (status) => {
+      expect(toCaseActions(Role.LoanOfficer, status, WITH_OFFER)).toMatchObject({ prepareOffer: false, acceptOffer: true });
+    },
+  );
+
+  it('offers neither on a case with no amount to offer', () => {
+    const noTerms = { offerPrepared: false, hasTermsToOffer: false } as const;
+
+    expect(toCaseActions(Role.LoanOfficer, ApplicationStatus.AutoApproved, noTerms)).toMatchObject({
+      prepareOffer: false,
+      acceptOffer: false,
+    });
+  });
+
+  it.each([ApplicationStatus.Referred, ApplicationStatus.Recommended, ApplicationStatus.OfferAccepted, ApplicationStatus.Declined])(
+    'offers neither to a loan officer on a %s case',
+    (status) => {
+      expect(toCaseActions(Role.LoanOfficer, status, WITH_OFFER)).toMatchObject({ prepareOffer: false, acceptOffer: false });
+      expect(toCaseActions(Role.LoanOfficer, status, NO_OFFER)).toMatchObject({ prepareOffer: false, acceptOffer: false });
+    },
+  );
+
+  it.each([Role.Approver, Role.LoanOperations, Role.LoanOperationsSupervisor, Role.TenantAdmin])(
+    'offers neither to %s',
+    (role) => {
+      expect(toCaseActions(role, ApplicationStatus.Approved, NO_OFFER)).toMatchObject({ prepareOffer: false, acceptOffer: false });
+      expect(toCaseActions(role, ApplicationStatus.Approved, WITH_OFFER)).toMatchObject({ prepareOffer: false, acceptOffer: false });
+    },
+  );
+});
+
+describe('toPricingView', () => {
+  const product = { processingFeeRate: toDecimal('2.0000') };
+
+  it('shows the stored grade rate and processing fee rate as strings for a graded case', () => {
+    expect(toPricingView(product, { monthlyAddOnRate: toDecimal('1.6000') })).toEqual({
+      monthlyAddOnRatePercent: '1.6000',
+      processingFeeRatePercent: '2.0000',
+    });
+  });
+
+  it('is null for a case whose decision has no grade', () => {
+    expect(toPricingView(product, null)).toBeNull();
+  });
+});
+
+describe('offerDifference (loan-offer spec: the offer carries the terms the case was approved on)', () => {
+  const request = (amount: string, tenorMonths: number) => ({ amount: toDecimal(amount), tenorMonths });
+  const offer = (amount: string, tenorMonths: number) => ({ amount: toDecimal(amount), tenorMonths });
+
+  it('says nothing when the offer is what was requested', () => {
+    expect(offerDifference(offer('150000.00', 24), request('150000.00', 24), { amount: '150000.00', tenorMonths: 24 })).toBeNull();
+  });
+
+  it('names the verified-income recommendation when the auto-approved amount is lower', () => {
+    const difference = offerDifference(offer('280000.00', 24), request('300000.00', 24), { amount: '280000.00', tenorMonths: 24 });
+
+    expect(difference).toEqual({
+      requestedAmount: '300000.00',
+      requestedTenorMonths: 24,
+      amountDiffers: true,
+      tenorDiffers: false,
+      text: 'Offer ₱280,000.00 is lower than the ₱300,000.00 requested: the recommended amount supported by verified income.',
+    });
+  });
+
+  it('calls terms other than the recommended ones a counter-offer', () => {
+    const difference = offerDifference(offer('120000.00', 36), request('200000.00', 24), { amount: '150000.00', tenorMonths: 24 });
+
+    expect(difference).toMatchObject({
+      amountDiffers: true,
+      tenorDiffers: true,
+      text: 'Offer differs from the request (₱200,000.00 over 24 months): approved as a counter-offer.',
+    });
+  });
+
+  it('calls it a counter-offer when the decision recommended no terms at all', () => {
+    expect(offerDifference(offer('120000.00', 36), request('200000.00', 24), null)?.text).toBe(
+      'Offer differs from the request (₱200,000.00 over 24 months): approved as a counter-offer.',
+    );
+  });
+
+  it('compares amounts by value, so 150000.0 is 150000.00', () => {
+    expect(offerDifference(offer('150000.0', 24), request('150000.00', 24), null)).toBeNull();
+  });
+});
+
+describe('toOfferView and toAcceptanceView', () => {
+  const names = new Map([['u-1', 'Paolo Tan']]);
+  const storedOffer = {
+    id: 'o-1',
+    basis: 'recommended_terms',
+    amount: toDecimal('150000.00'),
+    tenorMonths: 24,
+    grade: 'A',
+    monthlyAddOnRate: toDecimal('1.2'),
+    processingFeeRate: toDecimal('2'),
+    interest: toDecimal('43200'),
+    totalOfPayments: toDecimal('193200'),
+    processingFee: toDecimal('3000'),
+    regularInstalment: toDecimal('8050'),
+    finalInstalment: toDecimal('8050'),
+    instalmentCount: 24,
+    valueDate: '2026-11-28',
+    maturityDate: '2028-11-28',
+    schedule: [{ instalmentNumber: 1, dueDate: '2026-12-28', instalment: '8050.00', principalPart: '6250.00', interestPart: '1800.00' }],
+    quoteProvider: 'Simulated core banking',
+    quoteReference: 'SIM-QT-0123456789abcdef',
+    simulated: true,
+    preparedBy: 'u-1',
+    createdAt: new Date('2026-11-28T02:00:00.000Z'),
+  } as unknown as Offer;
+
+  it('shows the offer as the core quoted it, with amounts and rates as fixed-scale strings and the simulated label', () => {
+    const view = toOfferView(storedOffer, null, names);
+
+    expect(view).toMatchObject({
+      amount: '150000.00',
+      monthlyAddOnRatePercent: '1.2000',
+      processingFeeRatePercent: '2.0000',
+      interest: '43200.00',
+      totalOfPayments: '193200.00',
+      processingFee: '3000.00',
+      regularInstalment: '8050.00',
+      finalInstalment: '8050.00',
+      instalmentCount: 24,
+      valueDate: '2026-11-28',
+      quoteProvider: 'Simulated core banking',
+      quoteReference: 'SIM-QT-0123456789abcdef',
+      simulated: true,
+      preparedBy: { displayName: 'Paolo Tan', roleLabel: 'Loan officer' },
+      preparedAt: '2026-11-28T02:00:00.000Z',
+      differenceFromRequest: null,
+    });
+    expect(view.schedule).toEqual(storedOffer.schedule);
+  });
+
+  it('shows the acceptance with the applicant, the recorder and the simulated signature', () => {
+    const acceptance = {
+      id: 'x-1',
+      offerId: 'o-1',
+      recordedBy: 'u-1',
+      signatureReference: 'SIM-ES-0A1B2C3D4E5F',
+      signatureProvider: 'Simulated e-signature',
+      signedAt: new Date('2026-11-28T03:00:00.000Z'),
+    } as unknown as OfferAcceptance;
+
+    expect(toAcceptanceView(acceptance, 'Maria Santos', names)).toEqual({
+      id: 'x-1',
+      offerId: 'o-1',
+      acceptedByName: 'Maria Santos',
+      recordedBy: { displayName: 'Paolo Tan', roleLabel: 'Loan officer' },
+      signatureReference: 'SIM-ES-0A1B2C3D4E5F',
+      signatureProvider: 'Simulated e-signature',
+      simulated: true,
+      signedAt: '2026-11-28T03:00:00.000Z',
+    });
   });
 });
