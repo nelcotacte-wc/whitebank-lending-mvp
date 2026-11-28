@@ -1,5 +1,6 @@
 // Framework-free API types shared with the web apps. Nothing here may import
 // NestJS, TypeORM, Next.js or anything outside this folder.
+export * from './api-paths';
 export * from './application-status';
 export * from './applications';
 export * from './consoles';
