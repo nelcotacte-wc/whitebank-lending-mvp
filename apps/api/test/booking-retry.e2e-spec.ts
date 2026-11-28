@@ -27,14 +27,18 @@ import {
   checkBody,
   DESTINATION_F1,
   DESTINATION_F2,
+  exceptionOf,
   holdApplicationRow,
   joelOfferAccepted,
+  listBookingExceptions,
+  listRows,
   mariaOfferAccepted,
   postBooking,
   postBookingRetry,
   postCheck,
   postPayoutRetry,
   readCase,
+  rowFor,
   signInEveryoneWithFixtures,
   storedCase,
 } from './support/booking-support';
@@ -54,8 +58,9 @@ import { createTestApp, ownerConnection, resetAndSeed, type TestApp } from './su
  * seconds, as the timeout Scenarios state. The "at the same time" Scenarios park both requests on a row lock held
  * by the owner login after their pre-checks, so the transaction's guard decides, not the pre-check.
  *
- * Scenarios with a case-page or booking-exceptions-list part (the `?view=booking-exceptions` lines and the page
- * wording) belong to the read side (task 7.x); only their API write side is asserted here.
+ * The `?view=booking-exceptions` lines of these Scenarios and the `actions.retryBooking` / `actions.retryDisbursement`
+ * flags are asserted here too (task 7.3), through `expectListed` and `expectNotListed`; the case-page wording is a
+ * page part and is not asserted. The list and flag Scenarios of their own are in booking-read.e2e-spec.ts.
  */
 const SERVICE_TIMEOUT_MS = 2000;
 const REPLAYED = IDEMPOTENT_REPLAYED_HEADER.toLowerCase();
@@ -64,6 +69,9 @@ const PAYOUT_REFERENCE = /^SIM-DB-\d{6}$/;
 const NO_PERSON = /Marco|Bautista|Ella|Reyes|Nina|Cruz|Lito|Ramos|Maria|Santos|Joel/;
 const COMPLETED_BY_ANOTHER = 'completed by another request';
 const ESCALATE = 'Retrying will not help. Escalate this case.';
+const NOT_YET_DISBURSED = 'Booked, not yet disbursed';
+const PAYOUT_NOT_STARTED = 'Booked, payout not started';
+const BOOKING_FAILED_LABEL = 'Booking failed';
 
 const MARCO = { displayName: 'Marco Bautista', roleLabel: 'Loan operations', kind: 'staff' };
 const NINA = { displayName: 'Nina Cruz', roleLabel: 'Loan operations', kind: 'staff' };
@@ -354,6 +362,30 @@ function expectAboutTwoSeconds(elapsedMs: number): void {
   expect(elapsedMs).toBeLessThan(SERVICE_TIMEOUT_MS * 3);
 }
 
+/** Marco's and Ella's booking exceptions lists hold the case, worded `label` with a cause text that contains `cause` (null: no cause). */
+async function expectListed(id: string, label: string, cause: string | null): Promise<void> {
+  const exception = exceptionOf(rowFor(listRows(await listBookingExceptions(testApp, tokens.marco)), id));
+  expect(exception?.label).toBe(label);
+  if (cause === null) {
+    expect(exception?.cause).toBeNull();
+  } else {
+    expect(exception?.cause).toContain(cause);
+  }
+  const forElla = exceptionOf(rowFor(listRows(await listBookingExceptions(testApp, tokens.ella)), id));
+  expect(forElla).toEqual(exception);
+}
+
+async function expectNotListed(id: string): Promise<void> {
+  expect(rowFor(listRows(await listBookingExceptions(testApp, tokens.marco)), id)).toBeUndefined();
+  expect(rowFor(listRows(await listBookingExceptions(testApp, tokens.ella)), id)).toBeUndefined();
+}
+
+/** The retry flags Marco's case page would offer. */
+async function marcoFlags(id: string): Promise<{ retryBooking: boolean; retryDisbursement: boolean }> {
+  const { actions } = await readCase(testApp, tokens.marco, id);
+  return { retryBooking: actions.retryBooking, retryDisbursement: actions.retryDisbursement };
+}
+
 function expectRetryNotAvailable(response: Response, cause: 'rejected' | 'mismatch'): void {
   const problem = expectProblem(response, 409, 'RETRY_NOT_AVAILABLE');
   expect(problem.title).toBe("This can't be retried");
@@ -390,6 +422,8 @@ describe('loan-booking: loan operations retries an unavailable booking with the 
     expect(entries[0]!.reason).not.toMatch(NO_PERSON);
     expect(read.booking?.checker).toMatchObject({ displayName: 'Ella Reyes' });
     expect(await owner.query('SELECT 1 FROM booking_checks WHERE application_id = $1', [maria.id])).toHaveLength(1);
+    await expectNotListed(maria.id);
+    expect(await marcoFlags(maria.id)).toEqual({ retryBooking: false, retryDisbursement: false });
   });
 
   it('Timeout after commit, then a safe retry', async () => {
@@ -436,6 +470,8 @@ describe('loan-booking: loan operations retries an unavailable booking with the 
     expect(Date.parse(read.booking!.attempts[0]!.createdAt)).toBeLessThanOrEqual(Date.parse(read.booking!.attempts[1]!.createdAt));
     expect(read.booking!.attempts.map((attempt) => attempt.sequence)).toEqual([1, 2]);
     expect((await storedCase(testApp, maria.id)).history).toBe(before);
+    await expectListed(maria.id, BOOKING_FAILED_LABEL, 'outage');
+    expect(await marcoFlags(maria.id)).toEqual({ retryBooking: true, retryDisbursement: false });
   });
 
   it('Retry that times out', async () => {
@@ -450,6 +486,8 @@ describe('loan-booking: loan operations retries an unavailable booking with the 
     expect(resultOf(response).status).toBe('BOOKING_FAILED');
     expect(attemptsOf(response)).toHaveLength(1);
     expect(attemptsOf(response)[0]).toMatchObject({ kind: 'book', outcome: 'unavailable', unavailableCause: 'timeout' });
+    await expectListed(maria.id, BOOKING_FAILED_LABEL, 'timeout');
+    expect((await marcoFlags(maria.id)).retryBooking).toBe(true);
   });
 
   it('Booking retry ends rejected', async () => {
@@ -477,6 +515,8 @@ describe('loan-booking: loan operations retries an unavailable booking with the 
 
     expectRetryNotAvailable(again, 'rejected');
     expect(refuse.mock.calls).toHaveLength(callsBefore);
+    await expectListed(maria.id, BOOKING_FAILED_LABEL, 'rejected (INVALID_REQUEST)');
+    expect((await marcoFlags(maria.id)).retryBooking).toBe(false);
   });
 
   it('Booking retry ends mismatch', async () => {
@@ -507,6 +547,8 @@ describe('loan-booking: loan operations retries an unavailable booking with the 
 
     expectRetryNotAvailable(again, 'mismatch');
     expect((core.createLoanAccount as jest.Mock).mock.calls).toHaveLength(callsBefore);
+    await expectListed(maria.id, BOOKING_FAILED_LABEL, 'mismatch (interest)');
+    expect((await marcoFlags(maria.id)).retryBooking).toBe(false);
   });
 
   it('Failed retry after another request moved the case', async () => {
@@ -902,6 +944,8 @@ describe('loan-disbursement: the payout after a booking retry', () => {
     watch.expectNone();
     expect(await snapshot(maria.id)).toEqual(before);
     expect((await storedCase(testApp, maria.id)).status).toBe('BOOKED');
+    await expectListed(maria.id, NOT_YET_DISBURSED, 'mismatch (amount)');
+    expect((await marcoFlags(maria.id)).retryDisbursement).toBe(false);
   });
 
   it('Payout fails after a booking retry', async () => {
@@ -919,6 +963,8 @@ describe('loan-disbursement: the payout after a booking retry', () => {
     expect(payouts).toHaveLength(1);
     expect(payouts[0]).toMatchObject({ outcome: 'unavailable' });
     expect(await corePayouts(maria.id)).toEqual([]);
+    await expectListed(maria.id, NOT_YET_DISBURSED, 'outage');
+    expect(await marcoFlags(maria.id)).toEqual({ retryBooking: false, retryDisbursement: true });
   });
 });
 
@@ -943,6 +989,8 @@ describe('loan-disbursement: loan operations retries a failed payout with the sa
     expect(read.history[0]).toMatchObject({ fromStatus: 'BOOKED', toStatus: 'DISBURSED', actor: MARCO, reason: disbursedReason(reference!) });
     expect(read.history[0]!.reason).not.toMatch(NO_PERSON);
     expect(await corePayouts(maria.id)).toHaveLength(1);
+    await expectNotListed(maria.id);
+    expect(await marcoFlags(maria.id)).toEqual({ retryBooking: false, retryDisbursement: false });
   });
 
   it('Payout that was made but not confirmed', async () => {
@@ -972,6 +1020,8 @@ describe('loan-disbursement: loan operations retries a failed payout with the sa
     expect(stopped.status).toBe(500);
     expect(await storedCase(testApp, maria.id)).toMatchObject({ status: 'BOOKED', version: 6 });
     expect(await attemptRows(maria.id, 'disburse')).toEqual([]);
+    await expectListed(maria.id, PAYOUT_NOT_STARTED, null);
+    expect(await marcoFlags(maria.id)).toEqual({ retryBooking: false, retryDisbursement: true });
 
     const response = await postPayoutRetry(testApp, tokens.marco, maria.id, checkBody(6));
 
@@ -981,6 +1031,7 @@ describe('loan-disbursement: loan operations retries a failed payout with the sa
     const read = await readCase(testApp, tokens.marco, maria.id);
     expect(read.history[0]).toMatchObject({ fromStatus: 'BOOKED', toStatus: 'DISBURSED', actor: MARCO, reason: disbursedReason(reference!) });
     expect(await corePayouts(maria.id)).toHaveLength(1);
+    await expectNotListed(maria.id);
   });
 });
 
@@ -1007,6 +1058,8 @@ describe('loan-disbursement: a payout retry that fails records its attempt and k
     }
     expect((await storedCase(testApp, maria.id)).history).toBe(historyBefore);
     expect(await corePayouts(maria.id)).toEqual([]);
+    await expectListed(maria.id, NOT_YET_DISBURSED, 'outage');
+    expect((await marcoFlags(maria.id)).retryDisbursement).toBe(true);
   });
 
   it('Retry that times out', async () => {
@@ -1023,6 +1076,8 @@ describe('loan-disbursement: a payout retry that fails records its attempt and k
     const latest = payoutAttempts(attemptsOf(response)).at(-1);
     expect(latest).toMatchObject({ outcome: 'unavailable', unavailableCause: 'timeout' });
     expect(payoutAttemptsOf(await readCase(testApp, tokens.marco, joel.id))).toHaveLength(2);
+    await expectListed(joel.id, NOT_YET_DISBURSED, 'timeout');
+    expect((await marcoFlags(joel.id)).retryDisbursement).toBe(true);
   });
 
   it('Payout retry ends rejected', async () => {
@@ -1048,6 +1103,8 @@ describe('loan-disbursement: a payout retry that fails records its attempt and k
     expectProblem(again, 409, 'RETRY_NOT_AVAILABLE');
     expect(refuse.mock.calls).toHaveLength(callsBefore);
     expect(await storedCase(testApp, maria.id)).toMatchObject({ status: 'BOOKED', version: 6 });
+    await expectListed(maria.id, NOT_YET_DISBURSED, 'rejected (ALREADY_DISBURSED)');
+    expect((await marcoFlags(maria.id)).retryDisbursement).toBe(false);
   });
 
   it('Payout retry ends mismatch', async () => {
@@ -1073,6 +1130,8 @@ describe('loan-disbursement: a payout retry that fails records its attempt and k
 
     expectRetryNotAvailable(again, 'mismatch');
     expect((service.disburse as jest.Mock).mock.calls).toHaveLength(callsBefore);
+    await expectListed(maria.id, NOT_YET_DISBURSED, 'mismatch (amount)');
+    expect((await marcoFlags(maria.id)).retryDisbursement).toBe(false);
   });
 
   it('Failed payout retry after the case was disbursed meanwhile', async () => {
@@ -1461,6 +1520,7 @@ describe("loan-disbursement: a payout retry racing the check's own payout disbur
     const entries = entryFor(read, 'BOOKED', 'DISBURSED');
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ actor: MARCO });
+    await expectNotListed(maria.id);
   });
 
   it('Replaying a check whose payout lost the race', async () => {
@@ -1490,6 +1550,7 @@ describe("loan-disbursement: a payout retry racing the check's own payout disbur
     expect(entryFor(read, 'BOOKED', 'DISBURSED')).toHaveLength(1);
     expect(payoutAttemptsOf(read)).toHaveLength(1);
     expect(await corePayouts(maria.id)).toHaveLength(1);
+    await expectNotListed(maria.id);
   });
 
   it("The check's payout wins the race with a payout retry", async () => {
@@ -1583,6 +1644,7 @@ describe("loan-disbursement: a payout retry racing the check's own payout disbur
     const read = await readCase(testApp, tokens.marco, maria.id);
     expect(entryFor(read, 'BOOKED', 'DISBURSED')).toHaveLength(1);
     expect(await corePayouts(maria.id)).toHaveLength(1);
+    await expectNotListed(maria.id);
   });
 });
 
@@ -1652,6 +1714,8 @@ describe('loan-disbursement: a payout the disbursement service refuses leaves th
     expect(problem.detail).toContain(ESCALATE);
     expect(service.disburse).not.toHaveBeenCalled();
     expect(await snapshot(maria.id)).toEqual(before);
+    await expectListed(maria.id, NOT_YET_DISBURSED, 'rejected (ALREADY_DISBURSED)');
+    expect((await marcoFlags(maria.id)).retryDisbursement).toBe(false);
   });
 });
 

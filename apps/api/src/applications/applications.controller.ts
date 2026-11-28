@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Res } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -9,6 +9,7 @@ import {
   ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnprocessableEntityResponse,
@@ -20,6 +21,7 @@ import {
   ApproverDecisionService,
   BookingActionDto,
   CheckBookingService,
+  ListApplicationsQueryDto,
   OfferAcceptanceService,
   OfferService,
   RecommendationService,
@@ -34,6 +36,7 @@ import {
 import {
   Access,
   AMOUNT_PATTERN,
+  APPLICATION_LIST_VIEWS,
   API_V1_BASE_PATH,
   type ApplicationDetail,
   type ApplicationFormOptions,
@@ -555,13 +558,23 @@ export class ApplicationsController {
     return result;
   }
 
-  /** The cases this role may see, newest first. */
+  /**
+   * The cases this role may see, newest first. With `?view=booking-exceptions`: within that view, the BOOKING_FAILED
+   * cases and the BOOKED cases with no successful payout, each row with its `bookingException` (kind, label, cause).
+   */
   @Get()
   @Access({ console: Console.Backoffice, roles: STAFF_ROLES })
-  @ApiOkResponse({ description: "The role's case list." })
+  @ApiQuery({
+    name: 'view',
+    required: false,
+    enum: APPLICATION_LIST_VIEWS,
+    description: 'booking-exceptions lists the failed bookings and the booked cases that have no payout, within the role view.',
+  })
+  @ApiOkResponse({ description: "The role's case list, or its booking exceptions." })
   @ApiForbiddenResponse({ description: 'ROLE_NOT_ALLOWED: this role has no case list.' })
-  list(@CurrentPrincipal() principal: Principal): Promise<ApplicationSummary[]> {
-    return this.reads.list(principal);
+  @ApiUnprocessableEntityResponse({ description: 'VALIDATION_FAILED: the view is not one this list has.' })
+  list(@CurrentPrincipal() principal: Principal, @Query() query: ListApplicationsQueryDto): Promise<ApplicationSummary[]> {
+    return query.view === 'booking-exceptions' ? this.reads.listBookingExceptions(principal) : this.reads.list(principal);
   }
 
   /** One case: application, consents, decision and history. */

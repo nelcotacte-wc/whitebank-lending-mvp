@@ -115,6 +115,44 @@ export async function joelOfferAccepted(testApp: TestApp, tokens: BookingTokens)
   return offerAndAccept(testApp, tokens, referred.id);
 }
 
+/**
+ * Any referred applicant (Liza Navarro, Nico Villareal, Rafael Gomez) counter-offered `amount` over `tenorMonths`, approved, offer
+ * prepared and accepted: OFFER_ACCEPTED at version 6. For the Scenarios that need "another case" next to Maria Santos and Joel Reyes.
+ */
+export async function referredOfferAccepted(
+  testApp: TestApp,
+  tokens: BookingTokens,
+  persona: PersonaInput,
+  counter: { readonly amount: string; readonly tenorMonths: number } = { amount: '120000.00', tenorMonths: 36 },
+): Promise<ApplicationDetail> {
+  const referred = await submitApplication(testApp, tokens.paolo, persona);
+  if (referred.status !== 'REFERRED') {
+    throw new Error(`${persona.name} was ${referred.status}, not REFERRED`);
+  }
+  const recommended = await testApp
+    .http()
+    .post(apiPath(`/applications/${referred.id}/recommendation`))
+    .set(bearer(tokens.paolo))
+    .set('Idempotency-Key', randomUUID())
+    .send({
+      version: referred.version,
+      decision: 'counter_offer',
+      amount: counter.amount,
+      tenorMonths: counter.tenorMonths,
+      reasonCode: 'RVW_AFFORDABILITY',
+      note: 'Lower instalment fits the take-home pay.',
+    });
+  mustBe(recommended, 200, 'recommendation');
+  const approved = await testApp
+    .http()
+    .post(apiPath(`/applications/${referred.id}/approval-decision`))
+    .set(bearer(tokens.rina))
+    .set('Idempotency-Key', randomUUID())
+    .send({ version: (recommended.body as CaseResponse).case.version, decision: 'approve' });
+  mustBe(approved, 200, 'approval');
+  return offerAndAccept(testApp, tokens, referred.id);
+}
+
 /** Maria Santos auto-approved, with no offer yet: a case in the wrong stage for a booking. AUTO_APPROVED at version 3. */
 export async function mariaAutoApprovedOnly(testApp: TestApp, tokens: BookingTokens): Promise<ApplicationDetail> {
   return submitApplication(testApp, tokens.paolo, maria);
@@ -154,6 +192,33 @@ export function postBookingRetry(testApp: TestApp, token: string, id: string, bo
 export function postPayoutRetry(testApp: TestApp, token: string, id: string, body: unknown, key: string | null = randomUUID()): Promise<Response> {
   const call = testApp.http().post(apiPath(`/applications/${id}/disbursement/retry`)).set(bearer(token));
   return Promise.resolve(key === null ? call.send(body as object) : call.set('Idempotency-Key', key).send(body as object));
+}
+
+/**
+ * GET /applications?view=booking-exceptions, built with apiPath(). The rows are `ApplicationSummary` plus
+ * `bookingException` (kind, label, cause); a test reads them through `exceptionOf`.
+ */
+export function listBookingExceptions(testApp: TestApp, token: string): Promise<Response> {
+  return Promise.resolve(testApp.http().get(`${apiPath('/applications')}?view=booking-exceptions`).set(bearer(token)));
+}
+
+/** The rows of a list response, which is a bare array. */
+export function listRows(response: Response): Record<string, unknown>[] {
+  if (response.status !== 200 || !Array.isArray(response.body)) {
+    throw new Error(`Expected a 200 list, got ${response.status}: ${JSON.stringify(response.body).slice(0, 300)}`);
+  }
+  return response.body as Record<string, unknown>[];
+}
+
+/** The row for one case, or undefined. */
+export function rowFor(rows: readonly Record<string, unknown>[], id: string): Record<string, unknown> | undefined {
+  return rows.find((row) => row.id === id);
+}
+
+/** Why a row is listed: its label (the words of the case page) and the text of its cause, null when there is none. */
+export function exceptionOf(row: Record<string, unknown> | undefined): { label: string; cause: string | null; kind: string } | undefined {
+  const exception = row?.bookingException as { kind: string; label: string; cause: { text: string } | null } | undefined;
+  return exception === undefined ? undefined : { kind: exception.kind, label: exception.label, cause: exception.cause?.text ?? null };
 }
 
 /** The body of a check (and of the retries): the case version the page was rendered from. */
