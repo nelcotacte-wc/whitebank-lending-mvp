@@ -798,3 +798,89 @@ describe('actions.retryBooking and actions.retryDisbursement', () => {
     expect((await flags('marco', maria.id)).retryDisbursement).toBe(false);
   });
 });
+
+// ===========================================================================
+// The booking view: viewerIsMaker and the net proceeds before booking
+// ===========================================================================
+
+describe('the booking view on GET /applications/:id', () => {
+  const readBooking = async (token: string, id: string): Promise<NonNullable<ApplicationDetail['booking']>> => {
+    const response = await testApp.http().get(apiPath(`/applications/${id}`)).set(bearer(token));
+    expect(response.status).toBe(200);
+    const booking = (response.body as ApplicationDetail).booking;
+    expect(booking).not.toBeNull();
+    return booking!;
+  };
+
+  it('viewerIsMaker is true for Marco, who submitted the booking, and false for the supervisor Ella', async () => {
+    const maria = await mariaPending();
+
+    expect((await readBooking(tokens.marco, maria.id)).viewerIsMaker).toBe(true);
+    expect((await readBooking(tokens.ella, maria.id)).viewerIsMaker).toBe(false);
+  });
+
+  it('viewerIsMaker is false for another loan operations user, decided by user id and not by role', async () => {
+    const maria = await mariaPending();
+
+    expect((await readBooking(tokens.nina, maria.id)).viewerIsMaker).toBe(false);
+  });
+
+  it('viewerIsMaker stays true for the maker after the check disburses the case', async () => {
+    const maria = await mariaPending();
+    await disbursedBy(maria);
+
+    expect((await readBooking(tokens.marco, maria.id)).viewerIsMaker).toBe(true);
+    expect((await readBooking(tokens.ella, maria.id)).viewerIsMaker).toBe(false);
+  });
+
+  it('F1: a case waiting for its check shows net proceeds 147000.00 and fee 3000.00', async () => {
+    const maria = await mariaPending();
+
+    const booking = await readBooking(tokens.ella, maria.id);
+
+    expect({ netProceeds: booking.netProceeds, processingFee: booking.processingFee }).toEqual({ netProceeds: '147000.00', processingFee: '3000.00' });
+  });
+
+  it('F2: a case waiting for its check shows net proceeds 117600.00 and fee 2400.00', async () => {
+    const joel = await joelPending();
+
+    const booking = await readBooking(tokens.ella, joel.id);
+
+    expect({ netProceeds: booking.netProceeds, processingFee: booking.processingFee }).toEqual({ netProceeds: '117600.00', processingFee: '2400.00' });
+  });
+
+  it('the figures shown before the check are the ones the payout then makes', async () => {
+    const joel = await joelPending();
+    const before = await readBooking(tokens.ella, joel.id);
+    await disbursedBy(joel);
+
+    const read = await readCase(testApp, tokens.ella, joel.id);
+
+    expect(read.disbursement).toMatchObject({ netAmount: before.netProceeds, processingFeeDeducted: before.processingFee });
+  });
+
+  it('a submit answers with the maker flag and the figures', async () => {
+    const accepted = await mariaOfferAccepted(testApp, tokens);
+
+    const response = await postBooking(testApp, tokens.marco, accepted.id, bookingBody(accepted.version, DESTINATION_F1));
+
+    expect(resultOf(response).outcome).toMatchObject({ viewerIsMaker: true, netProceeds: '147000.00', processingFee: '3000.00' });
+  });
+
+  it('an accepted offer that is not yet booked shows its net proceeds on the offer, for the submit panel', async () => {
+    const maria = await mariaOfferAccepted(testApp, tokens);
+
+    const read = await readCase(testApp, tokens.marco, maria.id);
+
+    expect(read.booking).toBeNull();
+    expect(read.offer).toMatchObject({ amount: '150000.00', processingFee: '3000.00', netProceeds: '147000.00' });
+  });
+
+  it('an accepted counter-offer shows its own net proceeds on the offer (F2)', async () => {
+    const joel = await joelOfferAccepted(testApp, tokens);
+
+    const read = await readCase(testApp, tokens.marco, joel.id);
+
+    expect(read.offer).toMatchObject({ amount: '120000.00', processingFee: '2400.00', netProceeds: '117600.00' });
+  });
+});
