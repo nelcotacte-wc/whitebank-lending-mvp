@@ -4,9 +4,12 @@ import {
   CREDIT_BUREAU_PORT,
   type CreditBureauPort,
   type CreditBureauReport,
+  E_SIGNATURE_PORT,
+  type ESignaturePort,
   KYC_AML_PORT,
   type KycAmlPort,
   type KycAmlResult,
+  type OfferSignature,
   ServiceUnavailableError,
 } from './index';
 
@@ -30,6 +33,13 @@ const kycResult: KycAmlResult = {
   producedAt: '2026-11-28T00:00:00.000Z',
   identityVerified: true,
   sanctionsMatch: null,
+};
+
+const offerSignature: OfferSignature = {
+  simulated: true,
+  provider: 'Simulated e-signature',
+  signatureReference: 'SIM-ES-0A1B2C3D4E5F',
+  signedAt: '2026-11-28T00:00:00.000Z',
 };
 
 describe('simulated labelling', () => {
@@ -56,6 +66,18 @@ describe('simulated labelling', () => {
     expect(result.provider).toBe(kycResult.provider);
   });
 
+  it('does not compile an offer signature without simulated: true', () => {
+    // @ts-expect-error a signature without the simulated label must not type-check
+    const signature: OfferSignature = { ...offerSignature, simulated: undefined };
+    expect(signature.provider).toBe(offerSignature.provider);
+  });
+
+  it('does not compile an offer signature labelled simulated: false', () => {
+    // @ts-expect-error only the literal true is allowed
+    const signature: OfferSignature = { ...offerSignature, simulated: false };
+    expect(signature.signatureReference).toBe(offerSignature.signatureReference);
+  });
+
   it('does not compile a bureau report whose amount is a number', () => {
     // @ts-expect-error money is a decimal string (ADR-001 R3)
     const report: CreditBureauReport = { ...bureauReport, monthlyObligations: 12000 };
@@ -67,7 +89,24 @@ describe('port contracts', () => {
   it('has a distinct injection token for each port', () => {
     expect(typeof CREDIT_BUREAU_PORT).toBe('symbol');
     expect(typeof KYC_AML_PORT).toBe('symbol');
+    expect(typeof E_SIGNATURE_PORT).toBe('symbol');
     expect(CREDIT_BUREAU_PORT).not.toBe(KYC_AML_PORT);
+    expect(E_SIGNATURE_PORT).not.toBe(KYC_AML_PORT);
+    expect(E_SIGNATURE_PORT).not.toBe(CREDIT_BUREAU_PORT);
+  });
+
+  it('lets an e-signature implementation return a labelled signature', async () => {
+    const eSignature: ESignaturePort = { sign: () => Promise.resolve(offerSignature) };
+
+    await expect(
+      eSignature.sign({
+        tenantId: 't',
+        idempotencyKey: 'k',
+        signerReference: 'SYN-0001',
+        documentReference: 'offer-1',
+        documentFingerprint: 'f'.repeat(64),
+      }),
+    ).resolves.toMatchObject({ simulated: true, signatureReference: 'SIM-ES-0A1B2C3D4E5F' });
   });
 
   it('can be implemented by an object that returns labelled results', async () => {
