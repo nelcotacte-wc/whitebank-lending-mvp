@@ -65,6 +65,83 @@ describe('booking messages', () => {
   });
 });
 
+describe('booking failure messages (loan-booking spec, exact sentences)', () => {
+  const escalate = "Retrying will not help. Escalate this case; it can't be resolved in this release.";
+
+  it('words a booking that got no answer: an outage created nothing', () => {
+    expect(BOOKING_MESSAGES.bookingUnavailable('outage')).toBe(
+      'Core banking (simulated) is unavailable (outage). No account was created. Retry the booking when it is back.',
+    );
+  });
+
+  it('words a booking that timed out: the outcome is unknown and the retry is safe', () => {
+    expect(BOOKING_MESSAGES.bookingUnavailable('timeout')).toBe(
+      'Booking not confirmed by core banking (simulated): it did not answer in time. The outcome is unknown. Retrying with the same key is safe and cannot create a second account.',
+    );
+  });
+
+  it('words a refusal with its code and the account it named', () => {
+    expect(BOOKING_MESSAGES.bookingRejected('ALREADY_BOOKED', 'SIM-LA-000001')).toBe(
+      `Core banking (simulated) refused the booking (ALREADY_BOOKED, account SIM-LA-000001). ${escalate}`,
+    );
+  });
+
+  it('words a refusal that names only a code, or nothing', () => {
+    expect(BOOKING_MESSAGES.bookingRejected('ALREADY_BOOKED', null)).toBe(
+      `Core banking (simulated) refused the booking (ALREADY_BOOKED). ${escalate}`,
+    );
+    expect(BOOKING_MESSAGES.bookingRejected(null, null)).toBe(`Core banking (simulated) refused the booking. ${escalate}`);
+  });
+
+  it('words a mismatch with the differing fields and the account', () => {
+    expect(BOOKING_MESSAGES.bookingMismatch(['interest', 'schedule.36.principalPart'], 'SIM-LA-000001')).toBe(
+      `The account core banking (simulated) created doesn't match the accepted offer (interest, instalment 36, principal part). Account SIM-LA-000001. ${escalate}`,
+    );
+    expect(BOOKING_MESSAGES.bookingMismatch([], null)).toBe(`The account core banking (simulated) created doesn't match the accepted offer. ${escalate}`);
+  });
+
+  it('words a case with no recorded attempt', () => {
+    expect(BOOKING_MESSAGES.bookingFailedNoAttempt).toBe('Booking failed. No attempt is recorded for this case.');
+  });
+});
+
+describe('payout failure messages (loan-disbursement spec and accepted wording)', () => {
+  const escalate = "Retrying will not help. Escalate this case; it can't be resolved in this release.";
+
+  it('words a payout that was never started', () => {
+    expect(BOOKING_MESSAGES.payoutNotStarted).toBe('Retry the disbursement; the same key cannot pay twice.');
+  });
+
+  it('words an unavailable payout service', () => {
+    expect(BOOKING_MESSAGES.payoutUnavailable('outage')).toBe(
+      'Disbursement (simulated) is unavailable (outage). Retry the disbursement; the same key cannot pay twice.',
+    );
+  });
+
+  it('words a payout that timed out: it may or may not have been made', () => {
+    expect(BOOKING_MESSAGES.payoutUnavailable('timeout')).toBe(
+      'Disbursement (simulated) did not answer in time (timeout). The payout may or may not have been made. Retry the disbursement; the same key cannot pay twice.',
+    );
+  });
+
+  it('words a refused payout with and without its code', () => {
+    expect(BOOKING_MESSAGES.payoutRejected('DESTINATION_CLOSED')).toBe(`Disbursement (simulated) refused the payout (DESTINATION_CLOSED). ${escalate}`);
+    expect(BOOKING_MESSAGES.payoutRejected(null)).toBe(`Disbursement (simulated) refused the payout. ${escalate}`);
+  });
+
+  it('words a payout that differs from the loan account', () => {
+    expect(BOOKING_MESSAGES.payoutMismatch(['amount', 'destination'], 'SIM-LA-000001')).toBe(
+      `The payout disbursement (simulated) made doesn't match the loan account (amount, destination). Account SIM-LA-000001. ${escalate}`,
+    );
+    expect(BOOKING_MESSAGES.payoutMismatch([], null)).toBe(`The payout disbursement (simulated) made doesn't match the loan account. ${escalate}`);
+  });
+
+  it('words the retry notices', () => {
+    expect(BOOKING_MESSAGES.retryDidNotSucceed).toBe('The retry did not succeed. The attempt is listed on this page.');
+    expect(BOOKING_MESSAGES.payoutCompletedByAnother).toBe('Another request already completed the payout. Reload the case to see it.');
+  });
+});
+
 describe('booking request and result types', () => {
   it('does not compile a submit without a destination account', () => {
     // @ts-expect-error the destination account is required

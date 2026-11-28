@@ -200,6 +200,15 @@ export interface BookingView {
   readonly checkedAt: string | null;
   /** Oldest first. */
   readonly attempts: readonly BookingAttemptView[];
+  /**
+   * True only for the user who submitted this booking, compared by user id on the server (never by name).
+   * The maker never sees the check action; the API refuses it either way (SELF_CHECK_NOT_ALLOWED).
+   */
+  readonly viewerIsMaker: boolean;
+  /** The net proceeds the payout will make from the accepted offer: its amount less the processing fee, e.g. "147000.00". */
+  readonly netProceeds: string;
+  /** The processing fee of the offer's quote, kept out of the amount, e.g. "3000.00". */
+  readonly processingFee: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -357,6 +366,25 @@ export interface BookingExceptionRow extends ApplicationSummary {
 // Messages
 // ---------------------------------------------------------------------------
 
+/** Said after every failure that retrying cannot fix. */
+const ESCALATE = "Retrying will not help. Escalate this case; it can't be resolved in this release.";
+
+/** "(CODE, account SIM-LA-000001)", "(CODE)", "(account SIM-LA-000001)" or "", from what the answer named. */
+function parenthesised(parts: readonly (string | null)[]): string {
+  const present = parts.filter((part): part is string => part !== null);
+  return present.length === 0 ? '' : ` (${present.join(', ')})`;
+}
+
+/** " (interest, instalment 3, principal part)" for the differing fields, or "" when none are named. */
+function fieldsDetail(fields: readonly string[]): string {
+  return fields.length === 0 ? '' : ` (${mismatchFieldsText(fields)})`;
+}
+
+/** " Account SIM-LA-000001." when the answer named an account, or "". */
+function accountSentence(accountNumber: string | null): string {
+  return accountNumber === null ? '' : ` Account ${accountNumber}.`;
+}
+
 /** Wording for the refusals and notices of booking and payout, defined once. */
 export const BOOKING_MESSAGES = {
   /** The field error for a missing or malformed `destinationAccount`. */
@@ -371,4 +399,34 @@ export const BOOKING_MESSAGES = {
   /** The loan account panel when the core could not be read. */
   loanAccountUnavailable: (cause: ServiceUnavailableCause, accountNumber: string): string =>
     `Loan account details are unavailable right now: core banking (simulated) is unavailable (${cause}). The account ${accountNumber} is booked.`,
+  /** A BOOKING_FAILED case with no stored attempt (a defect; the page still says what it knows). */
+  bookingFailedNoAttempt: 'Booking failed. No attempt is recorded for this case.',
+  /** The booking got no answer. A timeout leaves the outcome unknown, so the retry is safe; an outage created nothing. */
+  bookingUnavailable: (cause: ServiceUnavailableCause): string =>
+    cause === 'timeout'
+      ? 'Booking not confirmed by core banking (simulated): it did not answer in time. The outcome is unknown. Retrying with the same key is safe and cannot create a second account.'
+      : 'Core banking (simulated) is unavailable (outage). No account was created. Retry the booking when it is back.',
+  /** The core refused the booking: its code, and the account it named, if any. A dead end. */
+  bookingRejected: (rejectionCode: string | null, accountNumber: string | null): string =>
+    `Core banking (simulated) refused the booking${parenthesised([rejectionCode, accountNumber === null ? null : `account ${accountNumber}`])}. ${ESCALATE}`,
+  /** The account the core created differs from the accepted offer: the differing fields and the account. A dead end. */
+  bookingMismatch: (mismatchFields: readonly string[], accountNumber: string | null): string =>
+    `The account core banking (simulated) created doesn't match the accepted offer${fieldsDetail(mismatchFields)}.${accountSentence(accountNumber)} ${ESCALATE}`,
+  /** A BOOKED case whose payout was never started. The label is BOOKING_EXCEPTION_LABELS.payout_not_started. */
+  payoutNotStarted: 'Retry the disbursement; the same key cannot pay twice.',
+  /** The payout got no answer. A timeout leaves it unknown whether the money moved. */
+  payoutUnavailable: (cause: ServiceUnavailableCause): string =>
+    cause === 'timeout'
+      ? 'Disbursement (simulated) did not answer in time (timeout). The payout may or may not have been made. Retry the disbursement; the same key cannot pay twice.'
+      : 'Disbursement (simulated) is unavailable (outage). Retry the disbursement; the same key cannot pay twice.',
+  /** The payout service refused the payout: its code. A dead end. */
+  payoutRejected: (rejectionCode: string | null): string =>
+    `Disbursement (simulated) refused the payout${rejectionCode === null ? '' : ` (${rejectionCode})`}. ${ESCALATE}`,
+  /** The payout differs from the loan account: the differing fields and the account. A dead end. */
+  payoutMismatch: (mismatchFields: readonly string[], accountNumber: string | null): string =>
+    `The payout disbursement (simulated) made doesn't match the loan account${fieldsDetail(mismatchFields)}.${accountSentence(accountNumber)} ${ESCALATE}`,
+  /** The problem shown when a retry ran and failed again. */
+  retryDidNotSucceed: 'The retry did not succeed. The attempt is listed on this page.',
+  /** The problem shown when another request completed the payout first. */
+  payoutCompletedByAnother: 'Another request already completed the payout. Reload the case to see it.',
 } as const;

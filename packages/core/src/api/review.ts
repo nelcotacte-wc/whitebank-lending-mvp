@@ -284,6 +284,11 @@ export interface OfferView {
   readonly interest: string;
   readonly totalOfPayments: string;
   readonly processingFee: string;
+  /**
+   * What the borrower will receive: the amount less the processing fee, e.g. "147000.00". The figure
+   * the booking's submit panel shows before a booking exists; the payout is made from the same arithmetic.
+   */
+  readonly netProceeds: string;
   /** Instalments 1 to n-1, read from the schedule. */
   readonly regularInstalment: string;
   /** Instalment n, read from the schedule. */
