@@ -6,7 +6,7 @@ Part of the [solution architecture](README.md). Section numbers (§n) are the sa
 
 **Answers:** LND-NFR-001, NFR-006, NFR-007, NFR-008, NFR-015; PRD §14 hosting decision; mechanics deliverable 1 and "no production-grade infrastructure"; A-21.
 
-**Design, MVP:** one Docker Compose command from a clean clone. Start order: database healthy → `prepare-database` exits 0 → API healthy → consoles. Ports bound to 127.0.0.1. No dev environment is provided, so the video, the judges and Demo Day use this run (A-21, MVP-only). CI runs lint, typecheck, tests and build against a Postgres container, plus a secrets scan.
+**Design, MVP:** one Docker Compose command from a clean clone. Start order: database healthy → `prepare-database` exits 0 → API healthy (`/api/health`, which carries no version, ADR-005 R2) → consoles. Ports bound to 127.0.0.1. No dev environment is provided, so the video, the judges and Demo Day use this run (A-21, MVP-only). CI runs lint, typecheck, tests and build against a Postgres container, plus a secrets scan.
 
 **PRD target** (Deferred: the mechanics exclude production infrastructure):
 
@@ -34,7 +34,7 @@ flowchart LR
   class CH,EDGE,SVC,HUB,DATA,OBS,CORE,PROV deferred
 ```
 
-Carries over unchanged: the images, the API as the only rule enforcer, tenant ids, ports. Must change before any exposure: TLS and secure cookies, a real `JWT_SECRET` from a vault, shared throttle and fault state before a second API instance, a trusted client address for the sign-in limit, backups.
+Carries over unchanged: the images, the API as the only rule enforcer, tenant ids, ports. Must change before any exposure: TLS and secure cookies, a real `JWT_SECRET` from a vault, shared throttle and fault state before a second API instance, a trusted client address for the sign-in limit, backups, and edge, proxy or log rules that match paths case-insensitively while routing ignores case (G-39).
 
 ---
 
@@ -59,5 +59,5 @@ Carries over unchanged: the images, the API as the only rule enforcer, tenant id
 | LND-NFR-013 | WCAG 2.1 AA borrower journeys | Scaled down | No borrower journey; staff screens labelled and usable at 360 px; not audited. |
 | LND-NFR-014 | Multi-language and currency | Deferred | PHP, en-PH and Asia/Manila only. |
 | LND-NFR-015 | Containerised, cloud-ready | Met in part | Dockerfiles and Compose; no cloud target. |
-| LND-NFR-016 | API-first, modular | Met in part | REST with OpenAPI docs outside production; modules and ports; one deployable API. |
+| LND-NFR-016 | API-first, modular | Met in part | REST with a versioned contract: business endpoints under `/api/v1`, a new version only for a breaking change, the old one kept until both consoles move (ADR-005); OpenAPI docs outside production; modules and ports; one deployable API. |
 | LND-AIS-001 | Scoring outputs in 2 s p95 | Scaled down | In-process scorecard; no probability of default; not timed. |

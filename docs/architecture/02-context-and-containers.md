@@ -96,9 +96,9 @@ flowchart LR
 
 ## 3. Containers
 
-**Answers:** LND-NFR-015, NFR-016; mechanics deliverable 1 (runnable application), std. 1 (rules on the backend), A-21 (no dev environment).
+**Answers:** LND-NFR-015, NFR-016; mechanics deliverable 1 (runnable application), std. 1 (rules on the backend), A-21 (no dev environment); ADR-005 (API versioning).
 
-**Design:** two thin web consoles in front of one API that owns every rule, and one database. Consoles hold no secrets and make no decisions.
+**Design:** two thin web consoles in front of one API that owns every rule, and one database. Consoles hold no secrets and make no decisions. The consoles call the API at a versioned base path, `/api/v1`; health and the API docs carry no version (ADR-005).
 
 ```mermaid
 flowchart LR
@@ -114,8 +114,8 @@ flowchart LR
 
   BR -->|"HTTP, httpOnly session cookie"| BO
   BR -->|"HTTP, httpOnly session cookie"| AD
-  BO -->|"REST JSON, Authorization: Bearer"| API
-  AD -->|"REST JSON, Authorization: Bearer"| API
+  BO -->|"REST JSON /api/v1, Authorization: Bearer"| API
+  AD -->|"REST JSON /api/v1, Authorization: Bearer"| API
   API -->|"SQL as whitebank_app, limited grants"| PG
   PREP -->|"owner login"| PG
   PREP -.->|"must exit 0 before api starts"| API
@@ -128,8 +128,19 @@ flowchart LR
 |---|---|---|
 | `postgres` | Lending tables; the simulated core's `core_sim` schema; a test database | Data only; the API connects with a login that owns nothing |
 | `prepare-database` | Creates the API's login, applies migrations, loads the seed; refuses to seed in production | Owner credentials |
-| `api` | Identity authority, roles, workflow, decisions, money, simulated adapters | `JWT_SECRET` (random per process when unset), DB credentials |
+| `api` | Identity authority, roles, workflow, decisions, money, simulated adapters. Serves business endpoints under `/api/v1`, health at `/api/health` | `JWT_SECRET` (random per process when unset), DB credentials |
 | `backoffice` | Staff pages: case list, case page, capture, recommend, approve, accept, book | The session cookie only |
 | `admin` | Tenant administrator pages: simulated fault switches | The session cookie only |
+
+API paths (ADR-005):
+
+| Path | Version | Who calls it |
+|---|---|---|
+| `/api/v1/...` | v1, the default for every business endpoint | Both consoles' servers and the API tests, through one shared base-path constant; no caller hard-codes the version |
+| `/api/health` | none | The Compose healthcheck |
+| `/api/docs` | none | People, outside production only |
+| `/api/...` without a version, or `/api/v<n>/...` for a version not served | — | Nobody: 404 problem detail, no fallback to v1 |
+
+A new version ships only for a breaking change, and the old one stays until both consoles have moved (ADR-005 R3, R4). Deprecation and sunset headers and version negotiation are deferred until a second version exists.
 
 **MVP scope:** everything runs locally from one command (A-21, MVP-only). The PRD's cloud target is in §10.
