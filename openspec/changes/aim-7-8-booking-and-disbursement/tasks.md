@@ -368,7 +368,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
 ## 8. Staff console: booking, check, failure, account and payout panels [frontend-dev]
 
-- [ ] 8.1 Add `ScheduleTable` to `packages/ui`: a list at 360 px and a table at 1280 px, with
+- [x] 8.1 Add `ScheduleTable` to `packages/ui`: a list at 360 px and a table at 1280 px, with
   the "Simulated" badge. Add `booking-panel.tsx` (checklist, destination field, submit behind
   `ConfirmDialog`) and `booking-check-panel.tsx` (maker, figures, net proceeds, destination,
   check behind `ConfirmDialog`, and for the maker the spec's line "You prepared this booking;
@@ -377,7 +377,7 @@ destination in the port and the simulator, and the loan account and disbursement
   `loanAccount`, `disbursement`, `recordsAgree`) with full Zod schemas matching the core types,
   and add `api-client.test.ts` cases that reject a malformed value for each. Verify:
   backoffice typecheck and lint pass, and the new api-client tests pass.
-- [ ] 8.2 Add `booking-failure-panel.tsx` (the message for each cause, attempts, and "Retry
+- [x] 8.2 Add `booking-failure-panel.tsx` (the message for each cause, attempts, and "Retry
   booking" for loan operations only when the cause is `unavailable`), `loan-account-panel.tsx`,
   `disbursement-panel.tsx` ("Booked, not yet disbursed" or "Booked, payout not started",
   attempts, and "Retry disbursement"),
@@ -385,7 +385,7 @@ destination in the port and the simulator, and the loan account and disbursement
   to the case list. Its rows use the case page's wording: the BOOKING_FAILED cause, "Booked,
   not yet disbursed" and "Booked, payout not started". Verify: backoffice typecheck and lint
   pass.
-- [ ] 8.3 [qa-tester] Write Vitest scenario tests. Verify these pass:
+- [x] 8.3 [qa-tester] Write Vitest scenario tests. Verify these pass:
   - loan-booking › "Booking panel for Marco", "Submit confirmation", "Invalid destination in
     the form", "Stale page on submit", "Other roles see no submit action", "Submit button
     disabled while pending", "Booking panel at phone width"

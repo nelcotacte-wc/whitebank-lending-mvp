@@ -448,6 +448,22 @@ INSERT and SELECT only. Amounts are `numeric(15,2)` (ADR-001 R1).
 - **4b-5 Test-only users.** The tests for "same key from another user" and for maker ≠ checker
   create a second loan operations user and a second supervisor, or change a role, through
   the owner login, like slice 3's test fixtures. None of these is seeded.
+- **4b-6 Failure wording where the brief is silent.** The PRD gives no wording for a booking or
+  payout failure (BKG-005 asks only for a visible exception queue), and the mechanics ask for
+  "useful error messages" and for assumptions to be recorded. The payout timeout, payout
+  rejected and payout mismatch messages and the two retry notices were written in the style of
+  the spec's own messages: what happened, the service labelled simulated, and what to do. The
+  product owner accepted them on 2026-11-28. They live in core's `BOOKING_MESSAGES`, so the
+  API and the console share one wording. *If wrong:* change them in that one place.
+- **4b-7 Manual retries only (a deferral against LND-IH-003).** IH-003 asks for "retries with
+  backoff". Every booking and payout retry here is a person's action from the case page or
+  the booking exceptions list; there is no automatic retry or circuit breaker. A retry is
+  always safe (same key), so the deferral costs speed, not integrity. *If wrong:* add a
+  backoff job that calls the same retry services.
+- **4b-8 The API states who is viewing.** The booking view carries `viewerIsMaker`, computed on
+  the server by user id, and the net proceeds and fee the confirmations show, computed from the
+  stored offer with the payout's own function. The console does no identity comparison and no
+  money arithmetic (mechanics: "Enforce rules on the backend", "Maintain data consistency").
 
 ## Risks / Trade-offs
 
