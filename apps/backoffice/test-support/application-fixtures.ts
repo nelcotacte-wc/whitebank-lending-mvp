@@ -37,13 +37,27 @@ const NO_REVIEW_YET = {
   recommendations: [],
   approverDecisions: [],
   viewerAuthority: null,
-  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: false },
+  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false },
   pricing: null,
   offer: null,
   acceptance: null,
+  booking: null,
+  loanAccount: null,
+  disbursement: null,
+  recordsAgree: null,
 } satisfies Pick<
   ApplicationDetail,
-  'recommendations' | 'approverDecisions' | 'viewerAuthority' | 'actions' | 'pricing' | 'offer' | 'acceptance'
+  | 'recommendations'
+  | 'approverDecisions'
+  | 'viewerAuthority'
+  | 'actions'
+  | 'pricing'
+  | 'offer'
+  | 'acceptance'
+  | 'booking'
+  | 'loanAccount'
+  | 'disbursement'
+  | 'recordsAgree'
 >;
 
 /** The reason the API records for the system's decision entry, for example "Automated decision: Auto-approved (decision record <id>)." */

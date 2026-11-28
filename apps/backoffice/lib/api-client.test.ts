@@ -303,7 +303,11 @@ const DETAIL = {
   pricing: null,
   offer: null,
   acceptance: null,
-  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: false },
+  booking: null,
+  loanAccount: null,
+  disbursement: null,
+  recordsAgree: null,
+  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false },
 };
 
 const SUMMARY = {
@@ -662,7 +666,7 @@ const REVIEWED = {
     },
   ],
   viewerAuthority: { maxAmount: '250000.00', grades: ['A', 'B', 'C'], covers: true, reason: null },
-  actions: { recommend: false, decide: true, prepareOffer: false, acceptOffer: false },
+  actions: { recommend: false, decide: true, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false },
 };
 
 describe('getApplication with the review fields', () => {
@@ -673,7 +677,7 @@ describe('getApplication with the review fields', () => {
 
     expect(result.recommendations?.[0]).toMatchObject({ decision: 'counter_offer', amount: '120000.00', tenorMonths: 36 });
     expect(result.viewerAuthority).toEqual({ maxAmount: '250000.00', grades: ['A', 'B', 'C'], covers: true, reason: null });
-    expect(result.actions).toEqual({ recommend: false, decide: true, prepareOffer: false, acceptOffer: false });
+    expect(result.actions).toEqual({ recommend: false, decide: true, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false });
   });
 
   it('rejects a recommendation with an unknown reason code', async () => {
@@ -831,7 +835,7 @@ const OFFERED = {
   ...DETAIL,
   status: 'APPROVED',
   offer: OFFER,
-  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: true },
+  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: true, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false },
 };
 
 describe('getApplication with the offer and acceptance', () => {

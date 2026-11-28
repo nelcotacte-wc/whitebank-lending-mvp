@@ -4,6 +4,7 @@ import {
   type ApplicationDetail,
   type ApplicationFormOptions,
   type ApproverDecisionRequest,
+  type BookingView,
   type ApplicationStatus,
   type ApplicationSummary,
   CONSENT_TYPES,
@@ -12,6 +13,7 @@ import {
   type ConsoleHome,
   type DecisionGrade,
   DecisionOutcome,
+  type DisbursementView,
   type FieldError,
   HTTP_STATUS,
   IDEMPOTENCY_KEY_HEADER,
@@ -19,11 +21,13 @@ import {
   isApplicationStatus,
   isConsole,
   isRole,
+  type LoanAccountView,
   type OfferView,
   PROBLEM_CODES,
   ProblemCode,
   REASON_CODES,
   type RecommendRequest,
+  type RecordsAgreeView,
   type ReplayResult,
   type Role,
   REVIEW_REASON_CODES,
@@ -303,7 +307,18 @@ const caseActionsSchema = z.object({
   decide: z.boolean(),
   prepareOffer: z.boolean(),
   acceptOffer: z.boolean(),
+  submitBooking: z.boolean(),
+  checkBooking: z.boolean(),
+  retryBooking: z.boolean(),
+  retryDisbursement: z.boolean(),
 });
+
+// TODO(AIM-7, task 8.1): replace with full Zod schemas for booking, loanAccount, disbursement and recordsAgree.
+// Until then these pass-throughs keep the type and let those fields through unvalidated (no API sends them yet).
+const bookingSchema = z.custom<BookingView>((value) => typeof value === 'object' && value !== null);
+const loanAccountSchema = z.custom<LoanAccountView>((value) => typeof value === 'object' && value !== null);
+const disbursementSchema = z.custom<DisbursementView>((value) => typeof value === 'object' && value !== null);
+const recordsAgreeSchema = z.custom<RecordsAgreeView>((value) => typeof value === 'object' && value !== null);
 
 const applicationDetailSchema = z.object({
   id: uuid,
@@ -345,6 +360,10 @@ const applicationDetailSchema = z.object({
   pricing: z
     .object({ monthlyAddOnRatePercent: decimalString, processingFeeRatePercent: decimalString })
     .nullable(),
+  booking: bookingSchema.nullable(),
+  loanAccount: loanAccountSchema.nullable(),
+  disbursement: disbursementSchema.nullable(),
+  recordsAgree: recordsAgreeSchema.nullable(),
 });
 
 const caseResponseSchema = z.object({ case: applicationDetailSchema });
