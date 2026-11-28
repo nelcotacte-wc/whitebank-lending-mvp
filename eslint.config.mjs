@@ -5,7 +5,7 @@ import nextCoreWebVitals from 'eslint-config-next/core-web-vitals';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
-const nodeWorkspaces = ['apps/api/**/*.ts', 'packages/core/**/*.ts', 'packages/base/**/*.ts', 'packages/contracts/**/*.ts'];
+const nodeWorkspaces = ['apps/api/**/*.ts', 'packages/core/**/*.ts', 'packages/base/**/*.ts', 'packages/contracts/**/*.ts', 'apps/e2e/**/*.ts', 'apps/e2e/**/*.mjs'];
 const reactWorkspaces = ['apps/backoffice/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}', 'apps/web/**/*.{ts,tsx}', 'packages/ui/**/*.{ts,tsx}'];
 
 export default tseslint.config(
@@ -14,6 +14,9 @@ export default tseslint.config(
       '**/dist/**',
       '**/.next/**',
       '**/coverage/**',
+      // Playwright output: reports bundle their own JavaScript after a failing run.
+      '**/playwright-report/**',
+      '**/test-results/**',
       '**/next-env.d.ts',
       '**/*.config.{js,cjs,mjs,ts}',
       '**/jest.config.cjs',
