@@ -289,6 +289,8 @@ export function recordsComparisonText(differingFields: readonly string[]): strin
 
 /** Wording for the refusals and notices of booking and payout, defined once. */
 export const BOOKING_MESSAGES = {
+  /** The field error for a missing or malformed `destinationAccount`. */
+  destinationAccountInvalid: 'Enter a synthetic account number of 10 to 16 digits.',
   /** The detail of SELF_CHECK_NOT_ALLOWED. */
   selfCheck: 'You prepared this booking; a different user must check it.',
   /** The detail of RETRY_NOT_AVAILABLE: names the cause and says to escalate. */
