@@ -11,7 +11,7 @@ import {
 import { IsDefined, IsIn, IsInt, IsOptional, IsString, Matches, Min } from 'class-validator';
 
 /**
- * POST /api/applications/:id/recommendation body. Types and formats are
+ * POST /api/v1/applications/:id/recommendation body. Types and formats are
  * checked here; the override rule, the counter-offer bounds and the
  * approvability need the stored case and product, so RecommendationService
  * checks them. `@IsOptional` lets an absent or null field through, so the

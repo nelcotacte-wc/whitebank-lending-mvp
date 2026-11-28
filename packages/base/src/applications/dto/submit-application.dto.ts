@@ -37,7 +37,7 @@ class MonthlyIncomeInRange implements ValidatorConstraintInterface {
 }
 
 /**
- * POST /api/applications body. Fields are `declare`d: class-transformer fills
+ * POST /api/v1/applications body. Fields are `declare`d: class-transformer fills
  * them from the request, and the validators reject anything missing or of the
  * wrong type. `@IsDefined` runs first, so a missing field reports "required"
  * and a present but malformed one reports the format message. Limits that come

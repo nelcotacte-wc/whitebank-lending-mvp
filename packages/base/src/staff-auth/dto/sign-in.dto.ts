@@ -9,7 +9,7 @@ import {
 import { IsByteLength, IsEmail, IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 /**
- * POST /api/auth/sign-in body. Fields are `declare`d: class-transformer fills
+ * POST /api/v1/auth/sign-in body. Fields are `declare`d: class-transformer fills
  * them from the request, and the validators below reject anything missing.
  */
 export class SignInDto implements SignInRequest {
