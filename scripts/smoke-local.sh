@@ -13,6 +13,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 API_URL="${API_URL:-http://localhost:3000}"
+# Business calls are versioned. Keep in step with API_V1_BASE_PATH in core.
+API_V1="/api/v1"
 BACKOFFICE_URL="${BACKOFFICE_URL:-http://localhost:3001}"
 ADMIN_URL="${ADMIN_URL:-http://localhost:3002}"
 HEALTH_TIMEOUT_SECONDS="${HEALTH_TIMEOUT_SECONDS:-60}"
@@ -74,7 +76,7 @@ for entry in "${USERS[@]}"; do
   # The password goes in the body only; the response body is kept out of the output.
   body="$(printf '{"email":"%s","password":"%s","console":"%s"}' "$email" "$SEED_DEMO_PASSWORD" "$console")"
   response="$(curl --silent --max-time 10 --write-out $'\n%{http_code}' \
-    --header 'Content-Type: application/json' --data "$body" "$API_URL/api/auth/sign-in" 2>/dev/null || true)"
+    --header 'Content-Type: application/json' --data "$body" "$API_URL$API_V1/auth/sign-in" 2>/dev/null || true)"
   code="${response##*$'\n'}"
   payload="${response%$'\n'*}"
 
@@ -85,11 +87,11 @@ for entry in "${USERS[@]}"; do
   fi
   pass "sign-in $email ($console): 200"
 
-  landing="$(status_of --header "Authorization: Bearer $token" "$API_URL/api/$console/home")"
+  landing="$(status_of --header "Authorization: Bearer $token" "$API_URL$API_V1/$console/home")"
   if [[ "$landing" == "200" ]]; then
-    pass "landing $email: GET /api/$console/home returned 200"
+    pass "landing $email: GET $API_V1/$console/home returned 200"
   else
-    fail "landing $email: GET /api/$console/home expected 200, got $landing"
+    fail "landing $email: GET $API_V1/$console/home expected 200, got $landing"
   fi
 
   if [[ "$email" == "paolo.tan@whitebank.test" ]]; then staff_token="$token"; fi
@@ -98,25 +100,25 @@ done
 
 # --- 3. Cross-console checks ------------------------------------------------
 if [[ -n "$staff_token" ]]; then
-  code="$(status_of --header "Authorization: Bearer $staff_token" "$API_URL/api/admin/home")"
+  code="$(status_of --header "Authorization: Bearer $staff_token" "$API_URL$API_V1/admin/home")"
   if [[ "$code" == "403" ]]; then
-    pass "cross-console: staff token on /api/admin/home returned 403"
+    pass "cross-console: staff token on $API_V1/admin/home returned 403"
   else
-    fail "cross-console: staff token on /api/admin/home expected 403, got $code"
+    fail "cross-console: staff token on $API_V1/admin/home expected 403, got $code"
   fi
 else
-  fail "cross-console: no staff token to test /api/admin/home"
+  fail "cross-console: no staff token to test $API_V1/admin/home"
 fi
 
 if [[ -n "$admin_token" ]]; then
-  code="$(status_of --header "Authorization: Bearer $admin_token" "$API_URL/api/backoffice/home")"
+  code="$(status_of --header "Authorization: Bearer $admin_token" "$API_URL$API_V1/backoffice/home")"
   if [[ "$code" == "403" ]]; then
-    pass "cross-console: admin token on /api/backoffice/home returned 403"
+    pass "cross-console: admin token on $API_V1/backoffice/home returned 403"
   else
-    fail "cross-console: admin token on /api/backoffice/home expected 403, got $code"
+    fail "cross-console: admin token on $API_V1/backoffice/home expected 403, got $code"
   fi
 else
-  fail "cross-console: no admin token to test /api/backoffice/home"
+  fail "cross-console: no admin token to test $API_V1/backoffice/home"
 fi
 
 # --- 4. Both consoles serve their sign-in page ------------------------------
