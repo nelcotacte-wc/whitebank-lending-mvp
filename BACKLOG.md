@@ -54,28 +54,28 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Change: openspec/changes/aim-2-3-capture-and-decide (in progress)
 
 ## AIM-4 Loan officer recommends on a referred case
-- Status: backlog
+- Status: in-progress
 - Priority: Must
 - Story: As a loan officer, I want to review a referred case (applicant data, rule results, score, reasons, trigger, recommended terms) and recommend approve, decline or a counter-offer, so that the approver gets a reasoned recommendation.
 - Proves: capability 4 (case view, recommendation, recorded reason when it differs from the automated outcome, A-17); F2 Joel Reyes counter-offer ₱120,000 / 36 months.
 - PRD: LND-AIS-011, LND-WF-005
-- Change:
+- Change: openspec/changes/aim-4-5-6-recommend-approve-accept (in progress)
 
 ## AIM-5 Approver decides within authority
-- Status: backlog
+- Status: in-progress
 - Priority: Must
 - Story: As an approver, I want to approve, decline or return a recommended case within my amount and grade authority, so that credit decisions stay within delegated limits and no one approves their own recommendation.
 - Proves: capability 4 (configured authority limit; above it blocked with AUTHORITY_EXCEEDED, A-16); capability 1 (the user who prepared an override cannot approve it, compared by user id on the server); concurrent decisions: one wins, the other gets a conflict; idempotent approve.
 - PRD: LND-WF-004, LND-WF-005, LND-CMP-011, LND-PLT-001
-- Change:
+- Change: openspec/changes/aim-4-5-6-recommend-approve-accept (in progress)
 
 ## AIM-6 Record simulated offer acceptance and e-signature
-- Status: backlog
+- Status: in-progress
 - Priority: Must
 - Story: As a loan officer, I want to record the borrower's acceptance and simulated e-signature of the approved offer, so that auto-approved and approved cases can move to booking with a labelled, traceable acceptance.
 - Proves: closes F1 and F2 before booking; simulated e-signature behind its own port with an outage trigger, labelled in the UI and history; confirmation before recording (A-15).
 - PRD: LND-INT-005, LND-BKG-001
-- Change:
+- Change: openspec/changes/aim-4-5-6-recommend-approve-accept (in progress)
 
 ## AIM-7 Book an accepted loan into the simulated core with maker-checker
 - Status: backlog

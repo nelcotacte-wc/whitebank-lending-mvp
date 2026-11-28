@@ -138,3 +138,37 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - Carried to 4b (design): pass the application id as `externalReference`, an opaque `borrowerReference`, the tenant from the session, a timeout means "outcome unknown: retry with the same key", the fee rate 2.0000 for personal loan v1, the signal decision, a narrower fault-mode type, the G-16 import rule, and never logging raw database errors.
 - **What I decided myself**: split AIM-7 + AIM-8 into 4a and 4b (decisions.md); the interest-rounding rule (ADR-001 amendment); base 4a on slice 2's branch, then on main; the three architecture-review changes (quote, spec delta, dated ADR amendments). 
 - **Ownership check (me)**: *What it does:* 4a builds the bank's side of booking as a simulation behind two ports. The core quotes a loan, opens an account with a repayment schedule it calculates itself, and reads it back; the disbursement service pays an amount against that account. Money is exact (ADR-001): add-on interest rounded half-up, instalments rounded with the remainder on the last, and every schedule reconciled before it is stored. Each call takes an idempotency key: a repeat returns the first result, the same key with a different request is refused, and the database allows one account per case and one payout per account, even when two calls race. If the core commits and the caller times out (`timeout_after_commit`), a retry with the same key gets the same account, never a second one. The records are append-only and the API login can only read and insert. *Why this way:* the core owns the schedule (P2, ADR-001 R7), so lending will only ever ask for a quote or an account and never calculate one; the quote uses the same calculation as booking, so the offer in slice 3 will equal what 4b books. Splitting the slice let me prove the hard parts (exact money, races, a timeout after commit) without waiting for the approval flow. The core lives in its own `core_sim` schema with no foreign keys to lending, so the boundary shows in the database, even though a real core would be a separate system (G-16, an MVP simplification).
+
+### AIM-4 + AIM-5 + AIM-6 (slice 3) Recommend, approve within authority and accept the offer — 2026-11-28 (draft by Claude; ownership check still open)
+- **Asked Claude to**: propose slice 3 as one OpenSpec change: the loan officer's recommendation on a referred case (AIM-4), the approver's decision within authority with maker-checker (AIM-5), and the offer from the core quote with simulated e-signature acceptance (AIM-6). Then build it group by group. The open offer questions (G-1, G-12, G-21) went into ADR-004, which the product owner accepted on 2026-11-28.
+- **Context given**: BACKLOG.md (AIM-4 to AIM-6 and the definition of done), AGENTS.md, ADR-001 (the schedule is the core's), the architecture in `docs/architecture/`, and slice 4a's change and branch, which was still in flight when the proposal was written.
+- **Claude produced**:
+  - The change `openspec/changes/aim-4-5-6-recommend-approve-accept`: proposal, design D1–D10, six spec folders (application-lifecycle, credit-approval, loan-offer, referral-recommendation, role-access, simulated-e-signature), and tasks in 11 groups.
+  - ADR-004 (offer figures come from the core), drafted for the product owner to accept.
+  - The code, by group: transition rows and guards, the recommendation, the approver decision with its authority check, the offer from the core quote, acceptance through an e-signature port, one migration with database triggers, the API surface, and the staff console panels, including a read-only Review section.
+  - Agent routing: backend-dev, frontend-dev and implementer built each group; qa-tester wrote tests from the spec Scenarios only after each group; reviewer, security-reviewer and design-reviewer checked in fresh context.
+- **How it was verified**:
+  - Last gate results at the time of writing, run on a private test database: workspace build, typecheck and lint 24/24; tests passing for base 983, api 2131, backoffice 712 and ui 264.
+  - Proposal-verifier: ESCALATE, then REJECT twice, then APPROVE on the fourth pass (see below).
+  - Fresh-context reviews for groups 1–8, and again for 9–10.
+  - Still open: the Compose clean-database run (the second half of task 11.1) waits for the migration to be registered. The browser check at 360 px is not done; there are structural Vitest checks only, and the web-e2e pass is pending.
+  - Limit: the tests use a private database because the new migration has to be registered in `packages/base/src/migrations/index.ts` by me; a guard hook reserves that file.
+- **Corrected or rejected**:
+  - The proposal-verifier's first pass returned ESCALATE. The proposal's quote contract did not match slice 4a's in-flight one; the proposal decided G-12 against the architecture's recommendation without saying so; and it relied on ADR-004 before that ADR existed.
+  - Two REJECTs followed. The database did not enforce the authority limit against the authority stored with the approval; the simulated-services delta dropped slice 4a's text; the approval's grade was not tied to the decision record; and the database maker-checker was not checked against the newest recommendation.
+  - APPROVE came on the fourth pass, after the proposal, design and spec deltas changed.
+  - qa-tester defects, all fixed:
+    - an approver's return answered 403 although it had committed; a design D7 exception was added, later narrowed after security review;
+    - the case page lost the recommendation once it was sent; a read-only Review section was added;
+    - the approve confirmation had no monthly rate; a `pricing` field was added to the case.
+  - Review findings, all fixed:
+    - a replayed return could become a lasting read past the approver's case view (narrowed);
+    - concurrent approver decisions could return 500 instead of 409 (the guard now reads its own row);
+    - the OFFER_ACCEPTED placeholder guard failed open (now fail-closed until group 9);
+    - the version was checked before the status, so a stale page got the wrong error (it now gets CONCURRENT_UPDATE);
+    - gitleaks flagged a test literal, a false positive;
+    - accessibility fixes on the panels.
+  - Groups 9–10 hardening: the document fingerprint is stored with each acceptance, the tenant is tied in the acceptance foreign key, and the offer total and instalments are checked for consistency.
+  - Slice 4a merged to main part-way through. The branch was moved onto main and eight overlapping files were three-way merged by hand. The simulated-services delta was dropped, because 4a's final text no longer needed it.
+- **What I decided myself**: <!-- for me to confirm --> the product-owner decisions recorded in ADR-004 and the proposal review: take slice 4a's quote shape; record G-12 as the product owner's decision (ADR-004 R4) rather than the architecture's recommendation; draft and accept ADR-004 on 2026-11-28; confirm S3-1, so a case referred because the bureau or KYC/AML service was unavailable can only be declined; confirm that preparing an offer writes no history. Also one change and one PR for the three items, per the slicing in BACKLOG.md.
+- **Ownership check (me)**: <!-- to be written by me -->.
