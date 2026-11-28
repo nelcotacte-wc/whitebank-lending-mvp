@@ -608,6 +608,18 @@ describe('loan-booking: loan operations finds failed bookings in the booking exc
     expect(response.body).toEqual([]);
   });
 
+  it('A loan officer sees the same rows through the API: Paolo Tan gets the rows Marco gets', async () => {
+    const { maria, joel } = await theSameCases();
+
+    const forMarco = listRows(await listBookingExceptions(testApp, tokens.marco));
+    const response = await listBookingExceptions(testApp, tokens.paolo);
+
+    expect(response.status).toBe(200);
+    const forPaolo = listRows(response);
+    expect(idsOf(forPaolo)).toEqual([maria.id, joel.id].sort());
+    expect(forPaolo).toEqual(forMarco);
+  });
+
   it('Booked cases in the exceptions tab (API part): the three rows carry their own wording, and the BOOKING_FAILED row is not worded as a booked case', async () => {
     const maria = await mariaPending();
     await bookedAfterPayoutOutage(maria);
