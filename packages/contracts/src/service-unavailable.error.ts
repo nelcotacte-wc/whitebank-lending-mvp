@@ -1,5 +1,5 @@
 /** The simulated external services the ports stand for. */
-export type ServiceName = 'credit_bureau' | 'kyc_aml';
+export type ServiceName = 'credit_bureau' | 'kyc_aml' | 'core_banking' | 'disbursement';
 
 /** Why a service gave no answer: it failed at once, or it did not answer in time. */
 export type ServiceUnavailableCause = 'outage' | 'timeout';
