@@ -392,6 +392,15 @@ For a BOOKED or DISBURSED case, `GET /api/v1/applications/:id` and the case page
 - **WHEN** Ella Reyes opens his case page
 - **THEN** the page loads after about 2 seconds with "Loan account details are unavailable right now: core banking (simulated) is unavailable (timeout). The account SIM-LA-xxxxxx is booked." and the rest of the case
 
+### Requirement: A booked account the core holds no record of is shown as unavailable
+When the simulated core holds no record of a case's stored loan account number, `GET /api/v1/applications/:id` SHALL still answer 200 with the rest of the case, its loan account SHALL be unavailable with the cause `not_found`, and the page SHALL say so with the account number. The offer-against-account comparison SHALL read "Not compared".
+
+#### Scenario: Core holds no record of the booked account
+- **GIVEN** Maria Santos's case is DISBURSED with loan account SIM-LA-xxxxxx, and a test double of core banking (simulated) holds no record of that account
+- **WHEN** Marco Bautista opens her case page
+- **THEN** the response is 200 with the booking and disbursement, the loan account is unavailable with the cause `not_found` and the account number
+- **AND** the page shows "Loan account details are unavailable: core banking (simulated) holds no record of account SIM-LA-xxxxxx, which this case records as booked."
+
 ### Requirement: The case page shows the disbursement
 For a DISBURSED case, `GET /api/v1/applications/:id` and the case page SHALL show the disbursement: its reference, the net amount, the processing fee deducted, the destination labelled "Synthetic", and the time it was made, labelled "Simulated" with the provider "Simulated disbursement". For a BOOKED case, the page SHALL show every payout attempt with its time and cause, or say the payout has not started when there is none.
 

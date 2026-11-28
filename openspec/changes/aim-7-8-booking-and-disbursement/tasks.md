@@ -349,7 +349,8 @@ destination in the port and the simulator, and the loan account and disbursement
   for the existing views still passes.
 - [x] 7.3 [qa-tester] Write API e2e tests. Verify these pass:
   - loan-disbursement › "Net amount and fee are shown" (API part), "Core unavailable when the
-    page loads" (API part), "Core times out when the page loads" (API part)
+    page loads" (API part), "Core times out when the page loads" (API part), "Core holds no
+    record of the booked account" (API part)
   - loan-disbursement › "F1 disbursement panel" and "F2 disbursement panel" (API fields), "F1
     records agree", "F2 records agree, every schedule line included", "Payout that differs is
     shown", "Dates are not compared" (API fields)
@@ -407,7 +408,8 @@ destination in the port and the simulator, and the loan account and disbursement
     clearly"
   - loan-disbursement › "F1 records agree", "F2 records agree, every schedule line included",
     "Payout that differs is shown", "Dates are not compared" (page part), "Records not
-    compared while the core cannot be read", "Payout not compared before a payout"
+    compared while the core cannot be read", "Payout not compared before a payout", "Core
+    holds no record of the booked account" (page part)
   - loan-booking › "A viewer who may not check sees who must"
   - loan-disbursement › "Retry confirmation", "No retry action for other roles or causes",
     "Stale page on retry", "Double-click on the payout retry sends one request", "Panels at
