@@ -5,12 +5,16 @@ const cookieStore = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve(cookieStore) }));
 
 import {
+  acceptOffer,
   ApiProblem,
   getApplication,
   getApplicationFormOptions,
   getConsoleHome,
+  decideApplication,
   getDecisionReplay,
   listApplications,
+  prepareOffer,
+  recommendApplication,
   signIn,
   submitApplication,
 } from './api-client';
@@ -293,6 +297,13 @@ const DETAIL = {
     },
   ],
   createdAt: '2026-11-27T02:00:00.000Z',
+  recommendations: [],
+  approverDecisions: [],
+  viewerAuthority: null,
+  pricing: null,
+  offer: null,
+  acceptance: null,
+  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: false },
 };
 
 const SUMMARY = {
@@ -628,5 +639,323 @@ describe('getDecisionReplay', () => {
     const result = await failureOf(getDecisionReplay(CASE_ID));
 
     expect(result).toMatchObject({ status: 403, code: ProblemCode.RoleNotAllowed });
+  });
+});
+
+const REVIEWED = {
+  ...DETAIL,
+  status: 'RECOMMENDED',
+  version: 4,
+  recommendations: [
+    {
+      id: '7e000000-0000-4000-8000-000000003001',
+      sequence: 1,
+      decision: 'counter_offer',
+      amount: '120000.00',
+      tenorMonths: 36,
+      matchesAutomated: false,
+      reasonCode: 'RVW_AFFORDABILITY',
+      reasonText: "Affordability: a lower instalment fits the applicant's income.",
+      note: 'Lower instalment fits his take-home pay.',
+      recommender: { displayName: 'Paolo Tan', roleLabel: 'Loan officer' },
+      createdAt: '2026-11-27T03:00:00.000Z',
+    },
+  ],
+  viewerAuthority: { maxAmount: '250000.00', grades: ['A', 'B', 'C'], covers: true, reason: null },
+  actions: { recommend: false, decide: true, prepareOffer: false, acceptOffer: false },
+};
+
+describe('getApplication with the review fields', () => {
+  it('keeps the recommendations, the viewer authority and the actions', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, REVIEWED));
+
+    const result = await getApplication(CASE_ID);
+
+    expect(result.recommendations?.[0]).toMatchObject({ decision: 'counter_offer', amount: '120000.00', tenorMonths: 36 });
+    expect(result.viewerAuthority).toEqual({ maxAmount: '250000.00', grades: ['A', 'B', 'C'], covers: true, reason: null });
+    expect(result.actions).toEqual({ recommend: false, decide: true, prepareOffer: false, acceptOffer: false });
+  });
+
+  it('rejects a recommendation with an unknown reason code', async () => {
+    const [first] = REVIEWED.recommendations;
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, { ...REVIEWED, recommendations: [{ ...first, reasonCode: 'RVW_GUT_FEEL' }] }),
+    );
+
+    const result = await failureOf(getApplication(CASE_ID));
+
+    expect(result).toMatchObject({ status: 502, code: ProblemCode.InternalError });
+  });
+});
+
+describe('getApplication with the pricing', () => {
+  const PRICING = { monthlyAddOnRatePercent: '1.6000', processingFeeRatePercent: '2.0000' };
+
+  it('keeps the rates of the grade as the decimal strings the API sent', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...REVIEWED, pricing: PRICING }));
+
+    const result = await getApplication(CASE_ID);
+
+    expect(result.pricing).toEqual(PRICING);
+  });
+
+  it('reads a null pricing as null', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...REVIEWED, pricing: null }));
+
+    expect((await getApplication(CASE_ID)).pricing).toBeNull();
+  });
+
+  it('treats an absent pricing as null', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, REVIEWED));
+
+    expect((await getApplication(CASE_ID)).pricing).toBeNull();
+  });
+
+  it('rejects a rate that is not a decimal string', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, { ...REVIEWED, pricing: { monthlyAddOnRatePercent: 1.6, processingFeeRatePercent: '2.0000' } }),
+    );
+
+    const result = await failureOf(getApplication(CASE_ID));
+
+    expect(result).toMatchObject({ status: 502, code: ProblemCode.InternalError });
+  });
+});
+
+describe('recommendApplication', () => {
+  const BODY = { version: 3, decision: 'counter_offer', amount: '120000.00', tenorMonths: 36, reasonCode: 'RVW_AFFORDABILITY', note: 'Lower instalment.' } as const;
+  const KEY = '33333333-3333-4333-8333-333333333333';
+
+  it('posts the body with the bearer token and the idempotency key, and returns the case', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { case: REVIEWED }));
+
+    const result = await recommendApplication(CASE_ID, BODY, KEY);
+
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe(`http://api.test:3000/api/applications/${CASE_ID}/recommendation`);
+    expect(init?.method).toBe('POST');
+    expect(init?.headers).toMatchObject({ Authorization: 'Bearer jwt-token', 'Idempotency-Key': KEY });
+    expect(JSON.parse(init?.body as string)).toEqual(BODY);
+    expect(result.status).toBe('RECOMMENDED');
+  });
+
+  it('maps a 422 with its field errors', async () => {
+    fetchMock.mockResolvedValue(
+      problem(422, 'VALIDATION_FAILED', 'The request has invalid input', {
+        errors: [{ field: 'reasonCode', message: 'Choose a reason.' }],
+      }),
+    );
+
+    const result = await failureOf(recommendApplication(CASE_ID, BODY, KEY));
+
+    expect(result).toMatchObject({ status: 422, code: ProblemCode.ValidationFailed });
+    expect(result.fieldErrors).toEqual([{ field: 'reasonCode', message: 'Choose a reason.' }]);
+  });
+
+  it('maps a 409 NOT_APPROVABLE keeping the detail', async () => {
+    fetchMock.mockResolvedValue(problem(409, 'NOT_APPROVABLE', "This case can't be approved."));
+
+    const result = await failureOf(recommendApplication(CASE_ID, BODY, KEY));
+
+    expect(result).toMatchObject({ status: 409, code: ProblemCode.NotApprovable, detail: "This case can't be approved." });
+  });
+});
+
+describe('decideApplication', () => {
+  const KEY = '44444444-4444-4444-8444-444444444444';
+
+  it('posts the decision to the approval-decision endpoint and returns the case', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { case: { ...REVIEWED, status: 'APPROVED' } }));
+
+    const result = await decideApplication(CASE_ID, { version: 4, decision: 'approve' }, KEY);
+
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe(`http://api.test:3000/api/applications/${CASE_ID}/approval-decision`);
+    expect(init?.headers).toMatchObject({ 'Idempotency-Key': KEY });
+    expect(JSON.parse(init?.body as string)).toEqual({ version: 4, decision: 'approve' });
+    expect(result.status).toBe('APPROVED');
+  });
+
+  it.each([
+    [409, 'CONCURRENT_UPDATE', ProblemCode.ConcurrentUpdate],
+    [403, 'AUTHORITY_EXCEEDED', ProblemCode.AuthorityExceeded],
+    [403, 'SELF_APPROVAL_NOT_ALLOWED', ProblemCode.SelfApprovalNotAllowed],
+  ])('maps a %i %s refusal', async (status, code, expected) => {
+    fetchMock.mockResolvedValue(problem(status, code, 'Refused.'));
+
+    const result = await failureOf(decideApplication(CASE_ID, { version: 4, decision: 'approve' }, KEY));
+
+    expect(result).toMatchObject({ status, code: expected, detail: 'Refused.' });
+  });
+});
+
+const OFFER = {
+  id: '5e000000-0000-4000-8000-000000004002',
+  basis: 'approved_terms',
+  amount: '120000.00',
+  tenorMonths: 36,
+  grade: 'C',
+  monthlyAddOnRatePercent: '1.6000',
+  processingFeeRatePercent: '2.0000',
+  interest: '69120.00',
+  totalOfPayments: '189120.00',
+  processingFee: '2400.00',
+  regularInstalment: '5253.33',
+  finalInstalment: '5253.45',
+  instalmentCount: 36,
+  valueDate: '2026-11-28',
+  maturityDate: '2029-11-28',
+  schedule: [
+    { instalmentNumber: 1, dueDate: '2026-12-28', instalment: '5253.33', principalPart: '3333.33', interestPart: '1920.00' },
+  ],
+  quoteProvider: 'Simulated core banking',
+  quoteReference: 'SIM-QT-fedcba9876543210',
+  simulated: true,
+  preparedBy: { displayName: 'Paolo Tan', roleLabel: 'Loan officer' },
+  preparedAt: '2026-11-28T03:05:00.000Z',
+  differenceFromRequest: null,
+};
+
+const ACCEPTANCE = {
+  id: '5e000000-0000-4000-8000-000000005002',
+  offerId: OFFER.id,
+  acceptedByName: 'Joel Reyes',
+  recordedBy: { displayName: 'Paolo Tan', roleLabel: 'Loan officer' },
+  signatureReference: 'SIM-ES-0123456789AB',
+  signatureProvider: 'Simulated e-signature',
+  simulated: true,
+  signedAt: '2026-11-28T04:00:00.000Z',
+};
+
+const OFFERED = {
+  ...DETAIL,
+  status: 'APPROVED',
+  offer: OFFER,
+  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: true },
+};
+
+describe('getApplication with the offer and acceptance', () => {
+  it('keeps every figure of the offer as the decimal string the API sent', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, OFFERED));
+
+    const { offer, actions } = await getApplication(CASE_ID);
+
+    expect(offer).toMatchObject({
+      amount: '120000.00',
+      interest: '69120.00',
+      totalOfPayments: '189120.00',
+      processingFee: '2400.00',
+      regularInstalment: '5253.33',
+      finalInstalment: '5253.45',
+      monthlyAddOnRatePercent: '1.6000',
+      quoteReference: 'SIM-QT-fedcba9876543210',
+    });
+    expect(actions.acceptOffer).toBe(true);
+  });
+
+  it('keeps the acceptance with its signature reference', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...OFFERED, status: 'OFFER_ACCEPTED', acceptance: ACCEPTANCE }));
+
+    const { acceptance } = await getApplication(CASE_ID);
+
+    expect(acceptance).toMatchObject({ acceptedByName: 'Joel Reyes', signatureReference: 'SIM-ES-0123456789AB', simulated: true });
+  });
+
+  it('reads an absent offer and acceptance as null', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, DETAIL));
+
+    const result = await getApplication(CASE_ID);
+
+    expect(result.offer).toBeNull();
+    expect(result.acceptance).toBeNull();
+  });
+
+  it('rejects an offer whose amount is a number', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...OFFERED, offer: { ...OFFER, totalOfPayments: 189120 } }));
+
+    const result = await failureOf(getApplication(CASE_ID));
+
+    expect(result).toMatchObject({ status: 502, code: ProblemCode.InternalError });
+  });
+});
+
+describe('prepareOffer', () => {
+  it('posts with the bearer token and no body, and reports a new offer on 201', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(201, OFFER));
+
+    const result = await prepareOffer(CASE_ID);
+
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe(`http://api.test:3000/api/applications/${CASE_ID}/offer`);
+    expect(init?.method).toBe('POST');
+    expect(init?.headers).toMatchObject({ Authorization: 'Bearer jwt-token' });
+    expect(init?.body).toBeUndefined();
+    expect(result.existing).toBe(false);
+    expect(result.offer.totalOfPayments).toBe('189120.00');
+  });
+
+  it('reports the stored offer on 200', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, OFFER));
+
+    expect((await prepareOffer(CASE_ID)).existing).toBe(true);
+  });
+
+  it('keeps the detail of a 503 core banking outage', async () => {
+    const detail = 'Core banking (simulated) is unavailable (outage). No offer was prepared. Try again shortly.';
+    fetchMock.mockResolvedValue(problem(503, 'DEPENDENCY_UNAVAILABLE', detail));
+
+    const result = await failureOf(prepareOffer(CASE_ID));
+
+    expect(result).toMatchObject({ status: 503, code: ProblemCode.DependencyUnavailable, detail, requestId: 'req-1' });
+  });
+
+  it('maps a 409 OFFER_NOT_AVAILABLE', async () => {
+    fetchMock.mockResolvedValue(problem(409, 'OFFER_NOT_AVAILABLE', 'An offer can be prepared only for an approved or auto-approved case.'));
+
+    const result = await failureOf(prepareOffer(CASE_ID));
+
+    expect(result).toMatchObject({ status: 409, code: ProblemCode.OfferNotAvailable });
+  });
+});
+
+describe('acceptOffer', () => {
+  const BODY = { version: 5, borrowerAccepted: true } as const;
+  const KEY = '33333333-3333-4333-8333-333333333333';
+
+  it('posts the version and the statement with the key, and returns the case', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, { case: { ...OFFERED, status: 'OFFER_ACCEPTED', acceptance: ACCEPTANCE } }),
+    );
+
+    const result = await acceptOffer(CASE_ID, BODY, KEY);
+
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe(`http://api.test:3000/api/applications/${CASE_ID}/offer-acceptance`);
+    expect(init?.method).toBe('POST');
+    expect(init?.headers).toMatchObject({ Authorization: 'Bearer jwt-token', 'Idempotency-Key': KEY });
+    expect(JSON.parse(init?.body as string)).toEqual(BODY);
+    expect(result.status).toBe('OFFER_ACCEPTED');
+    expect(result.acceptance?.signatureReference).toBe('SIM-ES-0123456789AB');
+  });
+
+  it('keeps the detail of a 503 e-signature outage', async () => {
+    const detail = 'E-signature (simulated) is unavailable (outage). Nothing was recorded. Try again shortly.';
+    fetchMock.mockResolvedValue(problem(503, 'DEPENDENCY_UNAVAILABLE', detail));
+
+    const result = await failureOf(acceptOffer(CASE_ID, BODY, KEY));
+
+    expect(result).toMatchObject({ status: 503, code: ProblemCode.DependencyUnavailable, detail });
+  });
+
+  it('maps a 422 with the field error for the statement', async () => {
+    fetchMock.mockResolvedValue(
+      problem(422, 'VALIDATION_FAILED', 'The request has invalid input', {
+        errors: [{ field: 'borrowerAccepted', message: 'Confirm that the borrower accepted the offer.' }],
+      }),
+    );
+
+    const result = await failureOf(acceptOffer(CASE_ID, BODY, KEY));
+
+    expect(result.fieldErrors).toEqual([{ field: 'borrowerAccepted', message: 'Confirm that the borrower accepted the offer.' }]);
   });
 });

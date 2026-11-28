@@ -1,6 +1,8 @@
 import {
+  type AcceptOfferRequest,
   type ApplicationDetail,
   type ApplicationFormOptions,
+  type ApproverDecisionRequest,
   type ApplicationStatus,
   type ApplicationSummary,
   CONSENT_TYPES,
@@ -16,11 +18,14 @@ import {
   isApplicationStatus,
   isConsole,
   isRole,
+  type OfferView,
   PROBLEM_CODES,
   ProblemCode,
   REASON_CODES,
+  type RecommendRequest,
   type ReplayResult,
   type Role,
+  REVIEW_REASON_CODES,
   RULE_IDS,
   type ServiceUnavailableCause,
   type SignInRequest,
@@ -114,6 +119,7 @@ const consentTypeSchema = oneOf(CONSENT_TYPES);
 const consentChannelSchema = oneOf(Object.values(ConsentChannel));
 const decisionOutcomeSchema = oneOf(Object.values(DecisionOutcome));
 const decisionGradeSchema = z.enum(['A', 'B', 'C', 'D', 'E'] satisfies DecisionGrade[]);
+const reviewReasonCodeSchema = oneOf(REVIEW_REASON_CODES);
 const unavailableCauseSchema = oneOf<ServiceUnavailableCause>(['outage', 'timeout']);
 
 const applicationFormOptionsSchema = z.object({
@@ -201,6 +207,103 @@ const caseEventSchema = z.object({
   changes: z.object({ before: changeValues, after: changeValues }),
 });
 
+const reviewActorSchema = z.object({ displayName: z.string(), roleLabel: z.string() });
+
+const recommendationSchema = z.object({
+  id: uuid,
+  sequence: z.number().int(),
+  decision: z.enum(['approve', 'counter_offer', 'decline']),
+  amount: decimalString.nullable(),
+  tenorMonths: z.number().int().nullable(),
+  matchesAutomated: z.boolean(),
+  reasonCode: reviewReasonCodeSchema.nullable(),
+  reasonText: z.string().nullable(),
+  note: z.string().nullable(),
+  recommender: reviewActorSchema,
+  createdAt: instant,
+});
+
+const approverDecisionSchema = z.object({
+  id: uuid,
+  recommendationId: uuid,
+  decision: z.enum(['approve', 'decline', 'return']),
+  amount: decimalString.nullable(),
+  tenorMonths: z.number().int().nullable(),
+  grade: decisionGradeSchema.nullable(),
+  authority: z.object({ maxAmount: decimalString, grades: z.array(decisionGradeSchema) }).nullable(),
+  reasonCode: reviewReasonCodeSchema.nullable(),
+  reasonText: z.string().nullable(),
+  note: z.string().nullable(),
+  approver: reviewActorSchema,
+  createdAt: instant,
+});
+
+const viewerAuthoritySchema = z.object({
+  maxAmount: decimalString.nullable(),
+  grades: z.array(decisionGradeSchema),
+  covers: z.boolean(),
+  reason: z.string().nullable(),
+});
+
+const offerScheduleLineSchema = z.object({
+  instalmentNumber: z.number().int(),
+  dueDate: isoDate,
+  instalment: decimalString,
+  principalPart: decimalString,
+  interestPart: decimalString,
+});
+
+const offerSchema = z.object({
+  id: uuid,
+  basis: z.enum(['recommended_terms', 'approved_terms']),
+  amount: decimalString,
+  tenorMonths: z.number().int(),
+  grade: decisionGradeSchema,
+  monthlyAddOnRatePercent: decimalString,
+  processingFeeRatePercent: decimalString,
+  interest: decimalString,
+  totalOfPayments: decimalString,
+  processingFee: decimalString,
+  regularInstalment: decimalString,
+  finalInstalment: decimalString,
+  instalmentCount: z.number().int(),
+  valueDate: isoDate,
+  maturityDate: isoDate,
+  schedule: z.array(offerScheduleLineSchema),
+  quoteProvider: z.string(),
+  quoteReference: z.string(),
+  simulated: z.literal(true),
+  preparedBy: reviewActorSchema,
+  preparedAt: instant,
+  differenceFromRequest: z
+    .object({
+      requestedAmount: decimalString,
+      requestedTenorMonths: z.number().int(),
+      amountDiffers: z.boolean(),
+      tenorDiffers: z.boolean(),
+      text: z.string(),
+    })
+    .nullable(),
+});
+
+const acceptanceSchema = z.object({
+  id: uuid,
+  offerId: uuid,
+  acceptedByName: z.string(),
+  recordedBy: reviewActorSchema,
+  signatureReference: z.string(),
+  signatureProvider: z.string(),
+  simulated: z.literal(true),
+  signedAt: instant,
+});
+
+const caseActionsSchema = z.object({
+  recommend: z.boolean(),
+  decide: z.boolean(),
+  prepareOffer: z.boolean(),
+  acceptOffer: z.boolean(),
+});
+
 const applicationDetailSchema = z.object({
   id: uuid,
   reference: z.string(),
@@ -229,7 +332,21 @@ const applicationDetailSchema = z.object({
   decision: decisionSchema,
   history: z.array(caseEventSchema),
   createdAt: instant,
+  recommendations: z.array(recommendationSchema),
+  approverDecisions: z.array(approverDecisionSchema),
+  /** Null until the loan officer prepares the offer. */
+  offer: offerSchema.nullable(),
+  /** Null until the borrower's acceptance is recorded. */
+  acceptance: acceptanceSchema.nullable(),
+  viewerAuthority: viewerAuthoritySchema.nullable(),
+  actions: caseActionsSchema,
+  /** The rates of the case's grade, stored decimal strings such as "1.6000"; null without a grade. */
+  pricing: z
+    .object({ monthlyAddOnRatePercent: decimalString, processingFeeRatePercent: decimalString })
+    .nullable(),
 });
+
+const caseResponseSchema = z.object({ case: applicationDetailSchema });
 
 const applicationSummarySchema = z.object({
   id: uuid,
@@ -410,4 +527,73 @@ export async function getDecisionReplay(id: string): Promise<ReplayResult> {
     { method: 'GET', path: `/api/applications/${encodeURIComponent(id)}/decision-record/replay`, token },
     replayResultSchema,
   );
+}
+
+/**
+ * POST /api/applications/:id/recommendation (loan officer, REFERRED case). The same key always gives the
+ * same result, so a retry after a network error is safe. Answers the case as it is now.
+ */
+export async function recommendApplication(
+  id: string,
+  body: RecommendRequest,
+  idempotencyKey: string,
+): Promise<ApplicationDetail> {
+  const token = await requireToken();
+  const response = await call(
+    { method: 'POST', path: `/api/applications/${encodeURIComponent(id)}/recommendation`, token, body, idempotencyKey },
+    caseResponseSchema,
+  );
+  return response.case;
+}
+
+/** POST /api/applications/:id/approval-decision (approver, RECOMMENDED case). Answers the case as it is now. */
+export async function decideApplication(
+  id: string,
+  body: ApproverDecisionRequest,
+  idempotencyKey: string,
+): Promise<ApplicationDetail> {
+  const token = await requireToken();
+  const response = await call(
+    { method: 'POST', path: `/api/applications/${encodeURIComponent(id)}/approval-decision`, token, body, idempotencyKey },
+    caseResponseSchema,
+  );
+  return response.case;
+}
+
+/** The result of POST /api/applications/:id/offer: the offer, and whether it was already prepared. */
+export interface PrepareOfferResult {
+  readonly offer: OfferView;
+  /** True on a 200 (the stored offer, nothing asked of the core); false on a new 201. */
+  readonly existing: boolean;
+}
+
+/**
+ * POST /api/applications/:id/offer (loan officer, approved or auto-approved case, no body). Asks the simulated
+ * core banking service for the quote. A core outage is a 503 DEPENDENCY_UNAVAILABLE ApiProblem with the API's detail.
+ */
+export async function prepareOffer(id: string): Promise<PrepareOfferResult> {
+  const token = await requireToken();
+  const { data, response } = await callWithResponse(
+    { method: 'POST', path: `/api/applications/${encodeURIComponent(id)}/offer`, token },
+    offerSchema,
+  );
+  return { offer: data, existing: response.status === HTTP_STATUS.Ok };
+}
+
+/**
+ * POST /api/applications/:id/offer-acceptance (loan officer). Records that the borrower accepted the prepared
+ * offer, signed with the simulated e-signature. The same key always gives the same result, so a retry after a
+ * network error is safe. Answers the case as it is now.
+ */
+export async function acceptOffer(
+  id: string,
+  body: AcceptOfferRequest,
+  idempotencyKey: string,
+): Promise<ApplicationDetail> {
+  const token = await requireToken();
+  const response = await call(
+    { method: 'POST', path: `/api/applications/${encodeURIComponent(id)}/offer-acceptance`, token, body, idempotencyKey },
+    caseResponseSchema,
+  );
+  return response.case;
 }

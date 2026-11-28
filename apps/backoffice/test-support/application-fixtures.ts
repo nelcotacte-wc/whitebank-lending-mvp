@@ -1,4 +1,5 @@
 import {
+  type AcceptanceView,
   APPLICATION_STATUS_LABELS,
   type ApplicationDetail,
   type ApplicationFormOptions,
@@ -8,6 +9,7 @@ import {
   type ConsoleHome,
   type DecisionOutcome,
   type DecisionView,
+  type OfferView,
   type ReplayResult,
   type ServiceResultView,
   type VersionsView,
@@ -29,6 +31,20 @@ export const RAMON_CASE_ID = '9f000000-0000-4000-8000-000000001003';
 export const MARIA_DECISION_RECORD_ID = '7e000000-0000-4000-8000-000000002001';
 export const JOEL_DECISION_RECORD_ID = '7e000000-0000-4000-8000-000000002002';
 export const RAMON_DECISION_RECORD_ID = '7e000000-0000-4000-8000-000000002003';
+
+/** The review fields of a case nobody has recommended, decided or priced yet; a test passes overrides for more. */
+const NO_REVIEW_YET = {
+  recommendations: [],
+  approverDecisions: [],
+  viewerAuthority: null,
+  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: false },
+  pricing: null,
+  offer: null,
+  acceptance: null,
+} satisfies Pick<
+  ApplicationDetail,
+  'recommendations' | 'approverDecisions' | 'viewerAuthority' | 'actions' | 'pricing' | 'offer' | 'acceptance'
+>;
 
 /** The reason the API records for the system's decision entry, for example "Automated decision: Auto-approved (decision record <id>)." */
 export function automatedDecisionReason(outcome: DecisionOutcome, decisionRecordId: string): string {
@@ -177,6 +193,7 @@ export function mariaApprovedCase(overrides: Partial<ApplicationDetail> = {}): A
     decision,
     history: history('AUTO_APPROVED', automatedDecisionReason('AUTO_APPROVED', MARIA_DECISION_RECORD_ID)),
     createdAt: '2026-03-02T01:15:29.000Z',
+    ...NO_REVIEW_YET,
     ...overrides,
   };
 }
@@ -259,6 +276,7 @@ export function joelReferredCase(overrides: Partial<ApplicationDetail> = {}): Ap
     decision,
     history: history('REFERRED', automatedDecisionReason('REFERRED', JOEL_DECISION_RECORD_ID)),
     createdAt: '2026-03-02T01:15:29.000Z',
+    ...NO_REVIEW_YET,
     ...overrides,
   };
 }
@@ -338,6 +356,7 @@ export function ramonDeclinedCase(overrides: Partial<ApplicationDetail> = {}): A
     decision,
     history: history('AUTO_DECLINED', automatedDecisionReason('AUTO_DECLINED', RAMON_DECISION_RECORD_ID)),
     createdAt: '2026-03-02T01:15:29.000Z',
+    ...NO_REVIEW_YET,
     ...overrides,
   };
 }
@@ -414,3 +433,79 @@ export function homeFor(
 
 export const CASE_LIST_LINK = { key: 'case-list', label: 'Case list', href: '/cases' };
 export const NEW_APPLICATION_LINK = { key: 'new-application', label: 'New application', href: '/applications/new' };
+
+// ---------------------------------------------------------------------------
+// Offers and acceptances (AIM-6), as the API sends them. The figures are the core's quote.
+// ---------------------------------------------------------------------------
+
+const PAOLO = { displayName: 'Paolo Tan', roleLabel: 'Loan officer' } as const;
+
+/** Maria Santos's F1 offer: 150000.00 over 24 months, grade A, exactly what she requested. */
+export const MARIA_OFFER: OfferView = {
+  id: '5e000000-0000-4000-8000-000000004001',
+  basis: 'recommended_terms',
+  amount: '150000.00',
+  tenorMonths: 24,
+  grade: 'A',
+  monthlyAddOnRatePercent: '1.2000',
+  processingFeeRatePercent: '2.0000',
+  interest: '43200.00',
+  totalOfPayments: '193200.00',
+  processingFee: '3000.00',
+  regularInstalment: '8050.00',
+  finalInstalment: '8050.00',
+  instalmentCount: 24,
+  valueDate: '2026-11-28',
+  maturityDate: '2028-11-28',
+  schedule: [],
+  quoteProvider: 'Simulated core banking',
+  quoteReference: 'SIM-QT-0123456789abcdef',
+  simulated: true,
+  preparedBy: PAOLO,
+  preparedAt: '2026-11-28T03:00:00.000Z',
+  differenceFromRequest: null,
+};
+
+/** Joel Reyes's F2 offer: the approved counter-offer 120000.00 over 36 months, grade C, against 200000.00 over 24 requested. */
+export const JOEL_OFFER: OfferView = {
+  id: '5e000000-0000-4000-8000-000000004002',
+  basis: 'approved_terms',
+  amount: '120000.00',
+  tenorMonths: 36,
+  grade: 'C',
+  monthlyAddOnRatePercent: '1.6000',
+  processingFeeRatePercent: '2.0000',
+  interest: '69120.00',
+  totalOfPayments: '189120.00',
+  processingFee: '2400.00',
+  regularInstalment: '5253.33',
+  finalInstalment: '5253.45',
+  instalmentCount: 36,
+  valueDate: '2026-11-28',
+  maturityDate: '2029-11-28',
+  schedule: [],
+  quoteProvider: 'Simulated core banking',
+  quoteReference: 'SIM-QT-fedcba9876543210',
+  simulated: true,
+  preparedBy: PAOLO,
+  preparedAt: '2026-11-28T03:05:00.000Z',
+  differenceFromRequest: {
+    requestedAmount: '200000.00',
+    requestedTenorMonths: 24,
+    amountDiffers: true,
+    tenorDiffers: true,
+    text: 'Offer differs from the request (₱200,000.00 over 24 months): approved as a counter-offer.',
+  },
+};
+
+/** Maria Santos's acceptance of her offer, recorded by Paolo Tan. */
+export const MARIA_ACCEPTANCE: AcceptanceView = {
+  id: '5e000000-0000-4000-8000-000000005001',
+  offerId: MARIA_OFFER.id,
+  acceptedByName: 'Maria Santos',
+  recordedBy: PAOLO,
+  signatureReference: 'SIM-ES-0123456789AB',
+  signatureProvider: 'Simulated e-signature',
+  simulated: true,
+  signedAt: '2026-11-28T04:00:00.000Z',
+};
