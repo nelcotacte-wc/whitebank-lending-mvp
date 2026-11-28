@@ -251,3 +251,79 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - Leaving the duplicated test constants for a later cleanup.
   - I make every commit myself.
 - **Ownership check (me)**: *What it does:* every business endpoint of the staff API is now served under `/api/v1`, switched on in one place (`bootstrap.ts`) with Nest's built-in URI versioning, while `/api/health` and `/api/docs` keep their paths so the Compose healthcheck doesn't move. An unversioned or unknown-version path answers a 404 problem detail with no fallback to v1, so a missed call site fails loudly instead of working by accident. Both consoles and the API tests build their paths from one constant, `API_V1_BASE_PATH`, so nothing hard-codes the version. Nothing else changed: the route audit still refuses to start the API if any versioned route lacks an access rule, `instance` carries the path the caller used, and roles, bodies and error codes are the same. I walked F1, F2 and an authority breach through both consoles on this branch's own stack, and checked that the API itself, not just the disabled button, refuses Ben's approval above ₱250,000 with `AUTHORITY_EXCEEDED`. *Why this way:* I chose URI versioning over headers because the version then shows in every log line, problem detail and test, and callers need nothing but the path (ADR-005); I versioned now, while there are 13 routes, because the same move gets more expensive with every slice; only a breaking change bumps the version and the old one stays until both consoles have moved, so a v2 can never break a console; I waited for slice 3 to reach main so I wasn't rewriting files it was still editing, and want this merged before slice 4b and the AIM-10 harness so they start from the constant; I kept it to paths only, so case-sensitive routing went to AIM-26 and the shared sign-in throttle for a future v2 is deferred in the ADR amendment; and I had a baseline of every test file's assertions taken before any code, which still needed a review to catch three tests that passed for the wrong reason.
+
+### AIM-10 (part 1) Browser test harness and the journeys main supports — 2026-11-28 (draft by Claude; full rerun after the rebase still open)
+- **Asked Claude to**: build AIM-10 part 1, a Playwright harness against the Docker Compose stack with Chromium only and desktop (1280 px) and phone (360 px) projects, plus the journeys `main` supports: sign-in per role, capture, the three automated outcomes, the decision record and replay, unauthorized actions and duplicate submit. Part 2 (F1, F2, booking, disbursement, failure-and-retry) waited for slices 3 and 4b when asked; slice 3 has since merged, so it now waits for slice 4b.
+- **Context given**: BACKLOG.md (AIM-10), AGENTS.md, the `browser-journeys` and `local-stack` specs, the seed-data and staff-sign-in specs, the automated-decision outcome table, and the lane limits set by me: stay out of slices 3 and 4b's files, ask before every `docker compose` start, stop or down, synthetic data only, and no personal data in kept traces.
+- **Claude produced**:
+  - The change `openspec/changes/aim-10-browser-harness`: proposal, design D1–D10, specs `browser-journeys` (new) and `local-stack` (modified), and tasks.
+  - The package `apps/e2e`: Playwright config, stack checks, the setup chain (preflight, sign-in, fresh-stack check), helpers, six journey files, four self-check files, and `scripts/check-evidence.mjs`.
+  - A Compose override, `apps/e2e/compose.e2e.yaml`, for a separate e2e stack with its own project name, volume and API image tag.
+  - The `apps/e2e` README, the AGENTS.md routing row, and the BACKLOG and decisions records for AIM-10.
+  - Agent routing: explorer, implementer, web-e2e, product-analyst and documenter did their parts; proposal-verifier, reviewer (spec review and code review) and security-reviewer reviewed in fresh context.
+- **How it was verified**:
+  - **Runs before the third code review's fixes** (2026-11-28, on a freshly reset e2e stack). The full rerun after the rebase onto main is task 11.3. The third review's changes to sign-in and setup have so far been typechecked only.
+    - full run: 52 of 52 passed
+    - `check-evidence.mjs e2e`: all checks pass, which means a full run and no password in any kept file, including the decoded HTML report
+    - self-checks: all 19 evidence checks pass, including deliberate failures that prove a trace and a screenshot are kept, and that no password reaches traces or error context
+    - workspace: lint, typecheck and build 27 of 27; tests 13 of 13
+  - **On the current code:**
+    - `pnpm test` for `apps/e2e` (harness checks, no stack and no browser): 28 passed
+    - lint and typecheck pass
+    - `openspec validate --strict` passes
+    - both evidence checks still pass on the earlier reports
+  - **Reviews:** two rounds of spec review and code review, a confirming review, a third code review, and a final spec review, each followed by fixes. None found a blocking issue at the end. gitleaks found no leaks.
+  - Limits: the hydration wait relies on a React internal until a `packages/ui` hook exists (the missing hook is listed in the design). The CI job is written up in design D9 but not yet added to `.github/workflows/ci.yml`; I add it. F1, F2, booking, disbursement and failure-and-retry are in part 2.
+- **Corrected or rejected**:
+  - The proposal-verifier rejected the first proposal because it contradicted the `local-stack` spec (eight workspaces); fixed with a `local-stack` delta and root `build` and `test` scripts, and the Scenarios that had been checked only by hand got kept tests.
+  - The security review found the password in the HTML report's step titles and in `error-context.md`, even with tracing off, though the design had said traces were enough; fixed by setting the password with no titled step, clearing it when sign-in fails, and widening the spec to every kept file.
+  - The code review found the fresh-stack check turned every failure into "reset the stack"; it now tells the cases apart. Key-step screenshots of passing runs broke the spec, so they became opt-in (`E2E_KEY_STEPS=1`).
+  - Running the checks found two bugs: `check-evidence` counted Playwright's `.last-run.json` as output of a passing test, and ESLint parsed the JavaScript that the HTML report bundles after a failing run.
+  - The spec review (blocking) found that nothing proved the suite stops before any journey; suite-level tests were added. The code review found that the evidence check accepted a partial run; fixed.
+  - A form-fill retry could hide lost input. I removed it, and the helper now waits for the form to hydrate before filling it once.
+  - Process slip: Claude first reused another session's locked worktree. It changed nothing there and moved to a fresh worktree; a memory note now prevents a repeat.
+  - What I changed after reading Claude's output (I edited no file by hand):
+    - After the first explore, I stopped Claude from working in another session's worktree and had it use a fresh one.
+    - On the proposal, I approved its five design calls and added my own:
+      - tests that share a case run in order within their group
+      - every role's sign-in still runs at phone width
+      - ask me before every `docker compose` start, stop or down
+      - record the two-part split in BACKLOG.md and decisions.md
+      - keep the `local-stack` conflict check before archive, because AIM-25 also changes that spec
+      - leave `09-delivery-view.md` to the architect
+    - When slice 3 merged, I had the branch rebased onto main before the e2e stack was started.
+    - On the form-fill retry, I didn't pick an option. I sent Claude to the PRD and the challenge mechanics; the mechanics' rule that loan officers capture applications without losing their work settled it.
+    - After each review round, I chose the scope of the fixes: all findings, then all non-blocking items, then all six of the third code review.
+- **What I decided myself**:
+  - Approved `@playwright/test`, with Chromium only, as the one new dependency.
+  - Split AIM-10 into two parts; F1 and F2 through acceptance stay in part 2.
+  - Key-step screenshots are opt-in (`E2E_KEY_STEPS=1`).
+  - Removed the form-fill retry, on the mechanics' rule that applications are captured without losing work.
+  - Fix every review item, then rerun once.
+  - Approved each Docker action (start, stop, reset) before it ran.
+  - Scope and limits of part 1, set in my brief:
+    - the harness plus the journeys `main` supported
+    - stay out of slice 3 and 4b's files, and list any missing test ids instead of adding them
+    - no CI, hook or settings edits; I add the pipeline
+    - a separate `TEST_DB_NAME`
+    - synthetic data only, and no personal data in kept traces
+    - every Scenario gets a test, written and run by the web-e2e agent
+  - Approved the proposal's five calls:
+    - a separate e2e Compose project with its own volume and API image tag
+    - a serial group per width for the scored case
+    - desktop-only wrong-console, sign-out and second-open-application journeys
+    - no new test ids
+    - the CI job is mine to add
+  - Ran `/spec-review` and `/code-review` myself, and chose the scope of each fix round.
+  - Reattached slice 3's Postgres to its network when its stack came back without one, rather than recreating the containers.
+  - I make every commit and the rebase onto main myself.
+- **Ownership check (me)**: *What it does:* `apps/e2e` drives the staff and admin consoles in Chromium at 1280 px and 360 px against a separate Docker Compose stack.
+  - Before any journey runs, setup does three things, and any failure stops the run before a journey starts:
+    - checks that the stack is local and answering
+    - signs in Paolo Tan, Rina Aquino and Marco Bautista once each and saves their sessions, so the journeys reuse them instead of signing in again
+    - checks that the case list is empty, because one open application per applicant means each run needs a fresh stack
+  - The journeys prove each role signs in to the right console, a loan officer captures an application, each automated outcome reads correctly with its decision record and replay, other roles are refused from the UI and by address, and a double submit makes one case.
+  - Evidence is kept only for a failing journey, and the password is kept out of every kept file. `check-evidence.mjs` proves both after each run, and the self-checks prove it with deliberate failures.
+  - `pnpm test` runs only the stack checks, with no stack and no browser, so CI can lint, typecheck and test the package without Docker.
+
+  *Why this way:* I couldn't reset the shared stack without destroying slice 3's data, so the e2e stack got its own project. I split AIM-10 so the browser proof didn't wait for slices 3 and 4b. Wherever a test could pass while the product is wrong (a form retry, partial text matches, a partial run counting as full), I chose the stricter check.
