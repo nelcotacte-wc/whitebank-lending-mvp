@@ -28,6 +28,7 @@ import {
 import {
   Access,
   AMOUNT_PATTERN,
+  API_V1_BASE_PATH,
   type ApplicationDetail,
   type ApplicationFormOptions,
   type ApplicationSummary,
@@ -50,7 +51,6 @@ import {
   Role,
   UuidParamPipe,
 } from '@whitebank-lending-mvp/core';
-import { API_PREFIX } from '../bootstrap';
 
 /** Every staff role may read cases; the service narrows each to its own view. */
 const STAFF_ROLES = [Role.LoanOfficer, Role.Approver, Role.LoanOperations, Role.LoanOperationsSupervisor];
@@ -163,7 +163,7 @@ export class ApplicationsController {
   })
   @ApiCreatedResponse({
     description: 'The application was created and decided.',
-    headers: { Location: { description: 'The new case: /api/applications/<id>.', schema: { type: 'string' } } },
+    headers: { Location: { description: `The new case: ${API_V1_BASE_PATH}/applications/<id>.`, schema: { type: 'string' } } },
   })
   @ApiOkResponse({ description: `The same request was sent before; the existing case is returned. Header ${IDEMPOTENT_REPLAYED_HEADER}: true.` })
   @ApiForbiddenResponse({ description: 'ROLE_NOT_ALLOWED: only the loan officer submits.' })
@@ -185,7 +185,7 @@ export class ApplicationsController {
     if (replayed) {
       response.setHeader(IDEMPOTENT_REPLAYED_HEADER, 'true');
     } else {
-      response.setHeader('Location', `/${API_PREFIX}/applications/${applicationId}`);
+      response.setHeader('Location', `${API_V1_BASE_PATH}/applications/${applicationId}`);
     }
     return detail;
   }

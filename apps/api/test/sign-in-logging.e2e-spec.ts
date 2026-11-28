@@ -1,8 +1,9 @@
 import { SEED_IDS } from '@whitebank-lending-mvp/base';
+import { v1 } from './support/api-paths';
 import { bearer, setUserActive } from './support/tokens';
 import { CapturingLogger, createTestApp, DEMO_PASSWORD, resetAndSeed, STAFF, type TestApp } from './support/test-app';
 
-const SIGN_IN = '/api/auth/sign-in';
+const SIGN_IN = v1('/auth/sign-in');
 const PROBE_PASSWORD = 'Probe-Secret-Pw-4821!';
 
 let logger: CapturingLogger;
@@ -114,8 +115,8 @@ describe('credentials and session tokens are never exposed: logs after success',
   it('a successful sign-in and an authenticated request log neither the password nor the token', async () => {
     const response = await attempt({ email: STAFF.paolo.email, password: DEMO_PASSWORD(), console: 'backoffice' });
     const token = response.body.accessToken as string;
-    await testApp.http().get('/api/backoffice/home').set(bearer(token));
-    await testApp.http().get('/api/admin/home').set(bearer(token));
+    await testApp.http().get(v1('/backoffice/home')).set(bearer(token));
+    await testApp.http().get(v1('/admin/home')).set(bearer(token));
 
     expectNoSecretsLogged();
     expect(logger.text()).not.toContain(token);
@@ -128,7 +129,7 @@ describe('credentials and session tokens are never exposed: logs after success',
     const tampered = `${token.slice(0, -4)}AAAA`;
     logger.lines.length = 0;
 
-    await testApp.http().get('/api/backoffice/home').set(bearer(tampered));
+    await testApp.http().get(v1('/backoffice/home')).set(bearer(tampered));
 
     expect(logger.text()).not.toContain(tampered);
     expect(logger.text()).not.toContain(token);

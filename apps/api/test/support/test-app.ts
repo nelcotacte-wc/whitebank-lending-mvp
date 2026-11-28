@@ -9,6 +9,7 @@ import { type DataSource } from 'typeorm';
 import { AppModule } from '../../src/app.module';
 import { APP_CREATE_OPTIONS, configureApp } from '../../src/bootstrap';
 import { type AppConfig, loadAppConfig } from '../../src/config/app-config';
+import { v1 } from './api-paths';
 
 export class FakeClock implements Clock {
   private current = new Date('2026-11-27T08:00:00Z');
@@ -121,7 +122,7 @@ export async function resetAndSeed(app: INestApplication): Promise<void> {
 }
 
 export async function signIn(testApp: TestApp, email: string, console: Console): Promise<SignInResponse> {
-  const response = await testApp.http().post('/api/auth/sign-in').send({ email, password: DEMO_PASSWORD(), console });
+  const response = await testApp.http().post(v1('/auth/sign-in')).send({ email, password: DEMO_PASSWORD(), console });
   if (response.status !== 200) {
     throw new Error(`Sign-in for ${email} failed with ${response.status}: ${JSON.stringify(response.body)}`);
   }

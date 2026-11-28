@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { SEED_IDS } from '@whitebank-lending-mvp/base';
 import { type ApplicationDetail, ConsentType, type ReplayResult } from '@whitebank-lending-mvp/core';
+import { v1 } from './api-paths';
 import { bearer } from './tokens';
 import { ownerConnection, type TestApp } from './test-app';
 
@@ -28,7 +29,7 @@ export const PERSONAS = {
 export function submitRaw(testApp: TestApp, token: string, applicant: Applicant, key: string = randomUUID()) {
   return testApp
     .http()
-    .post('/api/applications')
+    .post(v1('/applications'))
     .set(bearer(token))
     .set('Idempotency-Key', key)
     .send({ ...applicant, consents: ALL_CONSENTS });
@@ -44,13 +45,13 @@ export async function submit(testApp: TestApp, token: string, applicant: Applica
 }
 
 export async function readCase(testApp: TestApp, token: string, id: string): Promise<ApplicationDetail> {
-  const response = await testApp.http().get(`/api/applications/${id}`).set(bearer(token));
+  const response = await testApp.http().get(v1(`/applications/${id}`)).set(bearer(token));
   expect(response.status).toBe(200);
   return response.body as ApplicationDetail;
 }
 
 export async function replay(testApp: TestApp, token: string, id: string): Promise<ReplayResult> {
-  const response = await testApp.http().get(`/api/applications/${id}/decision-record/replay`).set(bearer(token));
+  const response = await testApp.http().get(v1(`/applications/${id}/decision-record/replay`)).set(bearer(token));
   expect(response.status).toBe(200);
   return response.body as ReplayResult;
 }

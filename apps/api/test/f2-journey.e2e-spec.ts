@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ApplicationDetail, CaseResponse } from '@whitebank-lending-mvp/core';
 import type { Response } from 'supertest';
+import { v1 } from './support/api-paths';
 import { clearApplications, PERSONAS, readCase, submit } from './support/decision-support';
 import { bearer } from './support/tokens';
 import { createTestApp, resetAndSeed, signIn, STAFF, type TestApp } from './support/test-app';
@@ -36,13 +37,13 @@ afterAll(async () => {
 
 function recommend(id: string, body: Record<string, unknown>): Promise<Response> {
   return Promise.resolve(
-    testApp.http().post(`/api/applications/${id}/recommendation`).set(bearer(tokens.paolo)).set('Idempotency-Key', randomUUID()).send(body),
+    testApp.http().post(v1(`/applications/${id}/recommendation`)).set(bearer(tokens.paolo)).set('Idempotency-Key', randomUUID()).send(body),
   );
 }
 
 function decide(id: string, body: Record<string, unknown>, token: string): Promise<Response> {
   return Promise.resolve(
-    testApp.http().post(`/api/applications/${id}/approval-decision`).set(bearer(token)).set('Idempotency-Key', randomUUID()).send(body),
+    testApp.http().post(v1(`/applications/${id}/approval-decision`)).set(bearer(token)).set('Idempotency-Key', randomUUID()).send(body),
   );
 }
 

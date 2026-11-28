@@ -1,6 +1,7 @@
 import { buildDataSourceOptions, SEED_IDS } from '@whitebank-lending-mvp/base';
 import { connectTestDatabase, testAppDatabaseConfig, testAppRoleCredentials } from '@whitebank-lending-mvp/base/testing';
 import { DataSource } from 'typeorm';
+import { v1 } from './support/api-paths';
 import { bearer } from './support/tokens';
 import { createTestApp, DEMO_PASSWORD, resetAndSeed, signIn, STAFF, type TestApp } from './support/test-app';
 
@@ -175,7 +176,7 @@ describe('local-stack: API login reads what it needs', () => {
 
   it('the API signs in a seeded user and serves their console landing data', async () => {
     const session = await signIn(testApp, STAFF.paolo.email, 'backoffice');
-    const home = await testApp.http().get('/api/backoffice/home').set(bearer(session.accessToken));
+    const home = await testApp.http().get(v1('/backoffice/home')).set(bearer(session.accessToken));
 
     expect(session.user.id).toBe(SEED_IDS.staff.paoloTan);
     expect(home.status).toBe(200);
@@ -184,7 +185,7 @@ describe('local-stack: API login reads what it needs', () => {
 
   it('the admin console works for the tenant administrator with the same login', async () => {
     const session = await signIn(testApp, STAFF.leo.email, 'admin');
-    const home = await testApp.http().get('/api/admin/home').set(bearer(session.accessToken));
+    const home = await testApp.http().get(v1('/admin/home')).set(bearer(session.accessToken));
 
     expect(home.status).toBe(200);
     expect(home.body.user.displayName).toBe('Leo Santiago');
@@ -214,7 +215,7 @@ describe('local-stack: API login reads what it needs', () => {
   it('the demo password hash column is readable only as stored: sign-in still verifies the seeded password', async () => {
     const response = await testApp
       .http()
-      .post('/api/auth/sign-in')
+      .post(v1('/auth/sign-in'))
       .send({ email: STAFF.rina.email, password: DEMO_PASSWORD(), console: 'backoffice' });
 
     expect(response.status).toBe(200);

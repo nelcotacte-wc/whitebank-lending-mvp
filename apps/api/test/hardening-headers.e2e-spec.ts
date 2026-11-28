@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { v1 } from './support/api-paths';
 import { bearer, forgeToken, paoloClaims } from './support/tokens';
 import { createTestApp, DEMO_PASSWORD, resetAndSeed, signIn, STAFF, type TestApp } from './support/test-app';
 
@@ -43,29 +44,29 @@ describe('role-access: Responses do not name the server software (API)', () => {
     };
     let r = await http().get('/api/health');
     record('health 200', r.status, r.headers);
-    r = await http().post('/api/auth/sign-in').send(body);
+    r = await http().post(v1('/auth/sign-in')).send(body);
     record('sign-in 200', r.status, r.headers);
-    r = await http().post('/api/auth/sign-in').send({ ...body, password: 'Wrong-Password-1' });
+    r = await http().post(v1('/auth/sign-in')).send({ ...body, password: 'Wrong-Password-1' });
     record('sign-in 401', r.status, r.headers);
-    r = await http().post('/api/auth/sign-in').send({ ...body, console: 'admin' });
+    r = await http().post(v1('/auth/sign-in')).send({ ...body, console: 'admin' });
     record('sign-in 403', r.status, r.headers);
-    r = await http().post('/api/auth/sign-in').send({});
+    r = await http().post(v1('/auth/sign-in')).send({});
     record('sign-in 422', r.status, r.headers);
-    r = await http().post('/api/auth/sign-in').set('Content-Type', 'application/json').send('{"email":');
+    r = await http().post(v1('/auth/sign-in')).set('Content-Type', 'application/json').send('{"email":');
     record('sign-in malformed JSON 422', r.status, r.headers);
-    r = await http().post('/api/auth/sign-in').set('Content-Type', 'application/json').send(JSON.stringify({ ...body, password: 'a'.repeat(150_000) }));
+    r = await http().post(v1('/auth/sign-in')).set('Content-Type', 'application/json').send(JSON.stringify({ ...body, password: 'a'.repeat(150_000) }));
     record('sign-in oversized 422', r.status, r.headers);
-    r = await http().get('/api/backoffice/home').set(bearer(paolo.accessToken));
+    r = await http().get(v1('/backoffice/home')).set(bearer(paolo.accessToken));
     record('backoffice home 200', r.status, r.headers);
-    r = await http().get('/api/admin/home').set(bearer(leo.accessToken));
+    r = await http().get(v1('/admin/home')).set(bearer(leo.accessToken));
     record('admin home 200', r.status, r.headers);
-    r = await http().get('/api/backoffice/home');
+    r = await http().get(v1('/backoffice/home'));
     record('home 401 no session', r.status, r.headers);
-    r = await http().get('/api/backoffice/home').set(bearer('garbage'));
+    r = await http().get(v1('/backoffice/home')).set(bearer('garbage'));
     record('home 401 invalid', r.status, r.headers);
-    r = await http().get('/api/backoffice/home').set(bearer(expired));
+    r = await http().get(v1('/backoffice/home')).set(bearer(expired));
     record('home 401 expired', r.status, r.headers);
-    r = await http().get('/api/admin/home').set(bearer(paolo.accessToken));
+    r = await http().get(v1('/admin/home')).set(bearer(paolo.accessToken));
     record('admin home 403', r.status, r.headers);
     r = await http().get('/api/does-not-exist');
     record('unknown path 404', r.status, r.headers);
@@ -90,12 +91,12 @@ describe('role-access: Responses do not name the server software (API)', () => {
 
   it('Responses do not name the server software: the 429 refusal', async () => {
     for (let i = 0; i < 5; i += 1) {
-      await testApp.http().post('/api/auth/sign-in').send({ email: STAFF.ben.email, password: 'Wrong-Password-1', console: 'backoffice' });
+      await testApp.http().post(v1('/auth/sign-in')).send({ email: STAFF.ben.email, password: 'Wrong-Password-1', console: 'backoffice' });
     }
 
     const response = await testApp
       .http()
-      .post('/api/auth/sign-in')
+      .post(v1('/auth/sign-in'))
       .send({ email: STAFF.ben.email, password: DEMO_PASSWORD(), console: 'backoffice' });
 
     expect(response.status).toBe(429);
@@ -109,7 +110,7 @@ describe('role-access: Responses do not name the server software (API in product
       env: { NODE_ENV: 'production', JWT_SECRET: 'qa-production-test-secret-not-the-placeholder-0123456789' },
     });
     try {
-      for (const path of ['/api/health', '/api/docs', '/api/backoffice/home', '/api/nope']) {
+      for (const path of ['/api/health', '/api/docs', v1('/backoffice/home'), '/api/nope']) {
         const response = await production.http().get(path);
         expectNoServerSoftware(response.headers, `production ${path}`);
       }
@@ -125,7 +126,7 @@ describe('role-access: Responses do not name the server software (API in product
       const session = await signIn(broken, STAFF.paolo.email, 'backoffice');
       await broken.app.get(DataSource).destroy();
 
-      const internal = await broken.http().get('/api/backoffice/home').set(bearer(session.accessToken));
+      const internal = await broken.http().get(v1('/backoffice/home')).set(bearer(session.accessToken));
       const unavailable = await broken.http().get('/api/health');
 
       expect(internal.status).toBe(500);

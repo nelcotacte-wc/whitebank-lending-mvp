@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { SEED_IDS } from '@whitebank-lending-mvp/base';
 import { ConsentType, Role } from '@whitebank-lending-mvp/core';
 import { DataSource } from 'typeorm';
+import { v1 } from './support/api-paths';
 import { expectProblem } from './support/problem';
 import {
   AUDIENCE,
@@ -17,8 +18,8 @@ import {
 } from './support/tokens';
 import { createTestApp, DEMO_PASSWORD, resetAndSeed, signIn, STAFF, type TestApp } from './support/test-app';
 
-const BACKOFFICE_HOME = '/api/backoffice/home';
-const ADMIN_HOME = '/api/admin/home';
+const BACKOFFICE_HOME = v1('/backoffice/home');
+const ADMIN_HOME = v1('/admin/home');
 const NON_PUBLIC = [BACKOFFICE_HOME, ADMIN_HOME];
 
 let testApp: TestApp;
@@ -252,14 +253,14 @@ describe('role-access: public endpoints', () => {
   it('Public endpoints need no session: sign-in', async () => {
     const response = await testApp
       .http()
-      .post('/api/auth/sign-in')
+      .post(v1('/auth/sign-in'))
       .send({ email: STAFF.paolo.email, password: DEMO_PASSWORD(), console: 'backoffice' });
 
     expect(response.status).toBe(200);
   });
 
   it('sign-in with no session and an empty body is a validation error, not an authentication error', async () => {
-    const response = await testApp.http().post('/api/auth/sign-in').send({});
+    const response = await testApp.http().post(v1('/auth/sign-in')).send({});
 
     expectProblem(response, 422, 'VALIDATION_FAILED');
   });
@@ -268,7 +269,7 @@ describe('role-access: public endpoints', () => {
     const health = await testApp.http().get('/api/health').set(bearer('garbage'));
     const signInResponse = await testApp
       .http()
-      .post('/api/auth/sign-in')
+      .post(v1('/auth/sign-in'))
       .set(bearer('garbage'))
       .send({ email: STAFF.paolo.email, password: DEMO_PASSWORD(), console: 'backoffice' });
 
@@ -405,7 +406,7 @@ describe('role-access: roles are checked on the server for every endpoint', () =
       const paolo = await sessionFor(STAFF.paolo);
       const created = await testApp
         .http()
-        .post('/api/applications')
+        .post(v1('/applications'))
         .set(bearer(paolo))
         .set('Idempotency-Key', randomUUID())
         .send({
@@ -424,44 +425,44 @@ describe('role-access: roles are checked on the server for every endpoint', () =
 
     function call(endpoint: string, token: string) {
       switch (endpoint) {
-        case 'GET /api/applications/form-options':
-          return get('/api/applications/form-options', token);
-        case 'POST /api/applications':
-          return testApp.http().post('/api/applications').set(bearer(token)).set('Idempotency-Key', randomUUID()).send(mariaBody());
-        case 'GET /api/applications':
-          return get('/api/applications', token);
-        case 'GET /api/applications/:id':
-          return get(`/api/applications/${caseId}`, token);
-        case 'GET /api/applications/:id/decision-record/replay':
-          return get(`/api/applications/${caseId}/decision-record/replay`, token);
-        case 'POST /api/applications/:id/recommendation':
+        case `GET ${v1('/applications/form-options')}`:
+          return get(v1('/applications/form-options'), token);
+        case `POST ${v1('/applications')}`:
+          return testApp.http().post(v1('/applications')).set(bearer(token)).set('Idempotency-Key', randomUUID()).send(mariaBody());
+        case `GET ${v1('/applications')}`:
+          return get(v1('/applications'), token);
+        case `GET ${v1('/applications/:id')}`:
+          return get(v1(`/applications/${caseId}`), token);
+        case `GET ${v1('/applications/:id/decision-record/replay')}`:
+          return get(v1(`/applications/${caseId}/decision-record/replay`), token);
+        case `POST ${v1('/applications/:id/recommendation')}`:
           // An invalid decision: a loan officer passes the role check and is stopped by validation (422),
           // so the shared REFERRED case is never moved. Every other role is refused before validation.
           return testApp
             .http()
-            .post(`/api/applications/${caseId}/recommendation`)
+            .post(v1(`/applications/${caseId}/recommendation`))
             .set(bearer(token))
             .set('Idempotency-Key', randomUUID())
             .send({ version: 1, decision: 'not-a-decision' });
-        case 'POST /api/applications/:id/approval-decision':
+        case `POST ${v1('/applications/:id/approval-decision')}`:
           // The shared case is REFERRED, outside the approver's view: an approver passes the role check and is
           // stopped by the record-level refusal, so no decision is ever stored. Every other role is refused first.
           return testApp
             .http()
-            .post(`/api/applications/${caseId}/approval-decision`)
+            .post(v1(`/applications/${caseId}/approval-decision`))
             .set(bearer(token))
             .set('Idempotency-Key', randomUUID())
             .send({ version: 1, decision: 'approve' });
-        case 'POST /api/applications/:id/offer':
+        case `POST ${v1('/applications/:id/offer')}`:
           // The shared case is REFERRED, so a loan officer passes the role check and is stopped by the status
           // (409 OFFER_NOT_AVAILABLE) before the core is asked and nothing is stored. Every other role is refused first.
-          return testApp.http().post(`/api/applications/${caseId}/offer`).set(bearer(token));
-        case 'POST /api/applications/:id/offer-acceptance':
+          return testApp.http().post(v1(`/applications/${caseId}/offer`)).set(bearer(token));
+        case `POST ${v1('/applications/:id/offer-acceptance')}`:
           // The borrower's confirmation is left out, so a loan officer passes the role check and is stopped by
           // validation (422) before the e-signature service is asked. Every other role is refused first.
           return testApp
             .http()
-            .post(`/api/applications/${caseId}/offer-acceptance`)
+            .post(v1(`/applications/${caseId}/offer-acceptance`))
             .set(bearer(token))
             .set('Idempotency-Key', randomUUID())
             .send({ version: 1, borrowerAccepted: false });
@@ -475,15 +476,15 @@ describe('role-access: roles are checked on the server for every endpoint', () =
     const ANY_STAFF = ['loan_officer', 'approver', 'loan_operations', 'loan_operations_supervisor'];
     /** `answers` is the record-level answer for an allowed role that is not the loan officer, where the case is outside its view. */
     const APPLICATION_TABLE = [
-      { endpoint: 'GET /api/applications/form-options', allowed: LOAN_OFFICER_ONLY, status: 200, outsideView: false },
-      { endpoint: 'POST /api/applications', allowed: LOAN_OFFICER_ONLY, status: 201, outsideView: false },
-      { endpoint: 'GET /api/applications', allowed: ANY_STAFF, status: 200, outsideView: false },
-      { endpoint: 'GET /api/applications/:id', allowed: ANY_STAFF, status: 200, outsideView: true },
-      { endpoint: 'GET /api/applications/:id/decision-record/replay', allowed: ANY_STAFF, status: 200, outsideView: true },
-      { endpoint: 'POST /api/applications/:id/recommendation', allowed: LOAN_OFFICER_ONLY, status: 422, outsideView: false },
-      { endpoint: 'POST /api/applications/:id/approval-decision', allowed: APPROVER_ONLY, status: 200, outsideView: true },
-      { endpoint: 'POST /api/applications/:id/offer', allowed: LOAN_OFFICER_ONLY, status: 409, outsideView: false },
-      { endpoint: 'POST /api/applications/:id/offer-acceptance', allowed: LOAN_OFFICER_ONLY, status: 422, outsideView: false },
+      { endpoint: `GET ${v1('/applications/form-options')}`, allowed: LOAN_OFFICER_ONLY, status: 200, outsideView: false },
+      { endpoint: `POST ${v1('/applications')}`, allowed: LOAN_OFFICER_ONLY, status: 201, outsideView: false },
+      { endpoint: `GET ${v1('/applications')}`, allowed: ANY_STAFF, status: 200, outsideView: false },
+      { endpoint: `GET ${v1('/applications/:id')}`, allowed: ANY_STAFF, status: 200, outsideView: true },
+      { endpoint: `GET ${v1('/applications/:id/decision-record/replay')}`, allowed: ANY_STAFF, status: 200, outsideView: true },
+      { endpoint: `POST ${v1('/applications/:id/recommendation')}`, allowed: LOAN_OFFICER_ONLY, status: 422, outsideView: false },
+      { endpoint: `POST ${v1('/applications/:id/approval-decision')}`, allowed: APPROVER_ONLY, status: 200, outsideView: true },
+      { endpoint: `POST ${v1('/applications/:id/offer')}`, allowed: LOAN_OFFICER_ONLY, status: 409, outsideView: false },
+      { endpoint: `POST ${v1('/applications/:id/offer-acceptance')}`, allowed: LOAN_OFFICER_ONLY, status: 422, outsideView: false },
     ] as const;
 
     const applicationCases = APPLICATION_TABLE.flatMap((row) =>
@@ -521,7 +522,7 @@ describe('role-access: roles are checked on the server for every endpoint', () =
     it.each(ANY_STAFF.map((role) => ALL_STAFF.find((user) => user.role === role)!))(
       'the list call passes the role check and answers 200 with an array: $name',
       async (user) => {
-        const response = await get('/api/applications', await sessionFor(user));
+        const response = await get(v1('/applications'), await sessionFor(user));
 
         expect(response.status).toBe(200);
         expect(Array.isArray(response.body)).toBe(true);
@@ -529,18 +530,18 @@ describe('role-access: roles are checked on the server for every endpoint', () =
     );
 
     it('the list holds the REFERRED case for the loan officer and nothing for the other staff roles', async () => {
-      const officer = (await get('/api/applications', await sessionFor(STAFF.paolo))).body as { id: string }[];
-      const approver = (await get('/api/applications', await sessionFor(STAFF.rina))).body as { id: string }[];
+      const officer = (await get(v1('/applications'), await sessionFor(STAFF.paolo))).body as { id: string }[];
+      const approver = (await get(v1('/applications'), await sessionFor(STAFF.rina))).body as { id: string }[];
 
       expect(officer.map((row) => row.id)).toContain(caseId);
       expect(approver.map((row) => row.id)).not.toContain(caseId);
     });
 
     it.each([
-      ['form-options', () => '/api/applications/form-options'],
-      ['the list', () => '/api/applications'],
-      ['a case', () => `/api/applications/${caseId}`],
-      ['the replay', () => `/api/applications/${caseId}/decision-record/replay`],
+      ['form-options', () => v1('/applications/form-options')],
+      ['the list', () => v1('/applications')],
+      ['a case', () => v1(`/applications/${caseId}`)],
+      ['the replay', () => v1(`/applications/${caseId}/decision-record/replay`)],
     ])('the tenant administrator is refused %s by the endpoint, not by the record', async (_label, path) => {
       const response = await get(path(), await sessionFor(STAFF.leo));
 
@@ -550,10 +551,10 @@ describe('role-access: roles are checked on the server for every endpoint', () =
 
     it('an approver refused by POST creates no case: the loan officer\'s list is unchanged', async () => {
       const paolo = await sessionFor(STAFF.paolo);
-      const before = (await get('/api/applications', paolo)).body as unknown[];
+      const before = (await get(v1('/applications'), paolo)).body as unknown[];
 
-      const refused = await call('POST /api/applications', await sessionFor(STAFF.rina));
-      const after = (await get('/api/applications', paolo)).body as unknown[];
+      const refused = await call(`POST ${v1('/applications')}`, await sessionFor(STAFF.rina));
+      const after = (await get(v1('/applications'), paolo)).body as unknown[];
 
       expectProblem(refused, 403, 'ROLE_NOT_ALLOWED');
       expect(after).toHaveLength(before.length);

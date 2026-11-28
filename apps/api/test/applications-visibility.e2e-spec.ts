@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ApplicationDetail, ApplicationSummary } from '@whitebank-lending-mvp/core';
+import { v1 } from './support/api-paths';
 import {
   bodyFor,
   PERSONAS,
@@ -60,7 +61,7 @@ function expectNoCaseData(body: unknown, source: ApplicationDetail, applicantNam
 
 describe('loan-applications: each role sees only the cases its role may see', () => {
   it("Loan officer's case list: all three cases, newest first, with reference, applicant, amount, tenor, status, grade and first reason", async () => {
-    const response = await testApp.http().get('/api/applications').set(bearer(tokens.paolo));
+    const response = await testApp.http().get(v1('/applications')).set(bearer(tokens.paolo));
 
     expect(response.status).toBe(200);
     const rows = response.body as ApplicationSummary[];
@@ -101,7 +102,7 @@ describe('loan-applications: each role sees only the cases its role may see', ()
 
   it('the loan officer can open each of the three cases', async () => {
     for (const created of [mariaCase, joelCase, ramonCase]) {
-      const response = await testApp.http().get(`/api/applications/${created.id}`).set(bearer(tokens.paolo));
+      const response = await testApp.http().get(v1(`/applications/${created.id}`)).set(bearer(tokens.paolo));
 
       expect(response.status).toBe(200);
       expect((response.body as ApplicationDetail).reference).toBe(created.reference);
@@ -112,7 +113,7 @@ describe('loan-applications: each role sees only the cases its role may see', ()
     ['Rina Aquino', 'rina'],
     ['Ben Castro', 'ben'],
   ] as const)("Approver's case list has nothing to act on yet: %s gets 200 and an empty list", async (_name, who) => {
-    const response = await testApp.http().get('/api/applications').set(bearer(tokens[who]));
+    const response = await testApp.http().get(v1('/applications')).set(bearer(tokens[who]));
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual([]);
@@ -122,7 +123,7 @@ describe('loan-applications: each role sees only the cases its role may see', ()
     ['Marco Bautista', 'marco'],
     ['Ella Reyes', 'ella'],
   ] as const)('%s, in loan operations, sees no case that has only been decided automatically', async (_name, who) => {
-    const response = await testApp.http().get('/api/applications').set(bearer(tokens[who]));
+    const response = await testApp.http().get(v1('/applications')).set(bearer(tokens[who]));
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual([]);
@@ -135,7 +136,7 @@ describe('loan-applications: each role sees only the cases its role may see', ()
   ] as const)('Approver opens a case outside her view: %s is 403 ROLE_NOT_ALLOWED with none of the case data', async (_name, pick, applicantName) => {
     const source = pick();
 
-    const response = await testApp.http().get(`/api/applications/${source.id}`).set(bearer(tokens.rina));
+    const response = await testApp.http().get(v1(`/applications/${source.id}`)).set(bearer(tokens.rina));
 
     const problem = expectProblem(response, 403, 'ROLE_NOT_ALLOWED');
     expectNoCaseData(problem, source, applicantName);
@@ -146,14 +147,14 @@ describe('loan-applications: each role sees only the cases its role may see', ()
     ['Marco Bautista', 'marco'],
     ['Ella Reyes', 'ella'],
   ] as const)("%s opening Joel Reyes's referred case is 403 ROLE_NOT_ALLOWED with none of the case data", async (_name, who) => {
-    const response = await testApp.http().get(`/api/applications/${joelCase.id}`).set(bearer(tokens[who]));
+    const response = await testApp.http().get(v1(`/applications/${joelCase.id}`)).set(bearer(tokens[who]));
 
     const problem = expectProblem(response, 403, 'ROLE_NOT_ALLOWED');
     expectNoCaseData(problem, joelCase, 'Joel Reyes');
   });
 
   it('Unknown or malformed case id: a well-formed id that does not exist is 404 NOT_FOUND', async () => {
-    const response = await testApp.http().get(`/api/applications/${randomUUID()}`).set(bearer(tokens.paolo));
+    const response = await testApp.http().get(v1(`/applications/${randomUUID()}`)).set(bearer(tokens.paolo));
 
     expectProblem(response, 404, 'NOT_FOUND');
   });
@@ -161,7 +162,7 @@ describe('loan-applications: each role sees only the cases its role may see', ()
   it.each(['not-a-uuid', '1234', 'APP-1001', 'a1000000-0000-4000-8000-00000000030x'])(
     'Unknown or malformed case id: "%s" is 422 VALIDATION_FAILED, not 404 or 500',
     async (id) => {
-      const response = await testApp.http().get(`/api/applications/${encodeURIComponent(id)}`).set(bearer(tokens.paolo));
+      const response = await testApp.http().get(v1(`/applications/${encodeURIComponent(id)}`)).set(bearer(tokens.paolo));
 
       const problem = expectProblem(response, 422, 'VALIDATION_FAILED');
       expect(invalidFields(problem)).toContain('id');
@@ -169,7 +170,7 @@ describe('loan-applications: each role sees only the cases its role may see', ()
   );
 
   it('Tenant administrator cannot list cases: Leo Santiago with an admin session gets 403 ROLE_NOT_ALLOWED and no cases', async () => {
-    const response = await testApp.http().get('/api/applications').set(bearer(tokens.leo));
+    const response = await testApp.http().get(v1('/applications')).set(bearer(tokens.leo));
 
     const problem = expectProblem(response, 403, 'ROLE_NOT_ALLOWED');
     expect(Array.isArray(problem)).toBe(false);
@@ -177,15 +178,15 @@ describe('loan-applications: each role sees only the cases its role may see', ()
   });
 
   it('the tenant administrator cannot open a case either', async () => {
-    const response = await testApp.http().get(`/api/applications/${joelCase.id}`).set(bearer(tokens.leo));
+    const response = await testApp.http().get(v1(`/applications/${joelCase.id}`)).set(bearer(tokens.leo));
 
     const problem = expectProblem(response, 403, 'ROLE_NOT_ALLOWED');
     expectNoCaseData(problem, joelCase, 'Joel Reyes');
   });
 
   it('the case list and a case page without a session are 401', async () => {
-    const list = await testApp.http().get('/api/applications');
-    const detail = await testApp.http().get(`/api/applications/${joelCase.id}`);
+    const list = await testApp.http().get(v1('/applications'));
+    const detail = await testApp.http().get(v1(`/applications/${joelCase.id}`));
 
     expectProblem(list, 401, 'AUTHENTICATION_REQUIRED');
     expectProblem(detail, 401, 'AUTHENTICATION_REQUIRED');

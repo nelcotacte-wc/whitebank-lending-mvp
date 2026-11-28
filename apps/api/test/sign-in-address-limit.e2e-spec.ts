@@ -1,9 +1,10 @@
+import { v1 } from './support/api-paths';
 import { expectProblem } from './support/problem';
 import { CapturingLogger, createTestApp, DEMO_PASSWORD, resetAndSeed, STAFF, type TestApp } from './support/test-app';
 
 jest.setTimeout(120_000);
 
-const SIGN_IN = '/api/auth/sign-in';
+const SIGN_IN = v1('/auth/sign-in');
 const WRONG = 'Not-The-Password-1';
 const LIMIT = 60;
 

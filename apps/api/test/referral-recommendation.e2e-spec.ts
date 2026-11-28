@@ -10,6 +10,7 @@ import {
 } from '@whitebank-lending-mvp/core';
 import type { Response } from 'supertest';
 import { SimulatedServiceFaults } from '../src/adapters/simulated-service-faults';
+import { v1 } from './support/api-paths';
 import { clearApplications, PERSONAS, readCase, submit, type Applicant } from './support/decision-support';
 import { expectProblem, invalidFields, type ProblemBody } from './support/problem';
 import { bearer, setUserRole } from './support/tokens';
@@ -53,7 +54,7 @@ afterAll(async () => {
 function recommend(id: string, body: Record<string, unknown>, options: { token?: string; key?: string | null } = {}): Promise<Response> {
   const token = options.token ?? tokens.paolo;
   const key = options.key === undefined ? randomUUID() : options.key;
-  const call = testApp.http().post(`/api/applications/${id}/recommendation`).set(bearer(token));
+  const call = testApp.http().post(v1(`/applications/${id}/recommendation`)).set(bearer(token));
   return Promise.resolve(key === null ? call.send(body) : call.set('Idempotency-Key', key).send(body));
 }
 
@@ -790,7 +791,7 @@ describe('referral-recommendation: only a loan officer recommends, from REFERRED
 
     const response = await testApp
       .http()
-      .post(`/api/applications/${joelCase.id}/recommendation`)
+      .post(v1(`/applications/${joelCase.id}/recommendation`))
       .set('Idempotency-Key', randomUUID())
       .send(counterOffer(joelCase.version));
 
@@ -1072,7 +1073,7 @@ describe('referral-recommendation: recommendations cannot be changed through the
     await recommend(joelCase.id, counterOffer(joelCase.version));
 
     for (const method of ['put', 'patch', 'delete'] as const) {
-      const response = await testApp.http()[method](`/api/applications/${joelCase.id}/recommendation`).set(bearer(tokens.paolo));
+      const response = await testApp.http()[method](v1(`/applications/${joelCase.id}/recommendation`)).set(bearer(tokens.paolo));
       expect([401, 403, 404, 405]).toContain(response.status);
     }
     expect((await stored(joelCase.id)).recommendations).toBe(1);

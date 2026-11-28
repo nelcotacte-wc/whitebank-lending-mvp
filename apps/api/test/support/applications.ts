@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { SEED_IDS } from '@whitebank-lending-mvp/base';
 import { ConsentType } from '@whitebank-lending-mvp/core';
 import type { Response } from 'supertest';
+import { v1 } from './api-paths';
 import { bearer } from './tokens';
 import { ownerConnection, signIn, STAFF, type TestApp } from './test-app';
 
@@ -76,7 +77,7 @@ export function submit(
   body: Record<string, unknown>,
   key: string | null = randomUUID(),
 ): Promise<Response> {
-  const call = testApp.http().post('/api/applications').set(bearer(token));
+  const call = testApp.http().post(v1('/applications')).set(bearer(token));
   // null means "send no Idempotency-Key header" (undefined would take the default and send a fresh key).
   return Promise.resolve(key === null ? call.send(body) : call.set('Idempotency-Key', key).send(body));
 }

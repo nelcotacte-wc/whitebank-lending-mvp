@@ -8,6 +8,7 @@ import {
   REVIEW_REASON_TEXT,
 } from '@whitebank-lending-mvp/core';
 import type { Response } from 'supertest';
+import { v1 } from './support/api-paths';
 import { clearApplications, PERSONAS, readCase, submit } from './support/decision-support';
 import { expectProblem, invalidFields, type ProblemBody } from './support/problem';
 import { bearer, setUserRole } from './support/tokens';
@@ -45,7 +46,7 @@ afterAll(async () => {
 
 function recommend(id: string, body: Record<string, unknown>, token: string = tokens.paolo): Promise<Response> {
   return Promise.resolve(
-    testApp.http().post(`/api/applications/${id}/recommendation`).set(bearer(token)).set('Idempotency-Key', randomUUID()).send(body),
+    testApp.http().post(v1(`/applications/${id}/recommendation`)).set(bearer(token)).set('Idempotency-Key', randomUUID()).send(body),
   );
 }
 
@@ -56,7 +57,7 @@ function decide(
 ): Promise<Response> {
   const token = options.token ?? tokens.rina;
   const key = options.key === undefined ? randomUUID() : options.key;
-  const call = testApp.http().post(`/api/applications/${id}/approval-decision`).set(bearer(token));
+  const call = testApp.http().post(v1(`/applications/${id}/approval-decision`)).set(bearer(token));
   return Promise.resolve(key === null ? call.send(body) : call.set('Idempotency-Key', key).send(body));
 }
 
@@ -388,7 +389,7 @@ describe('credit-approval: an approver approves a recommended case', () => {
 
     const response = await testApp
       .http()
-      .post(`/api/applications/${joelCase.id}/approval-decision`)
+      .post(v1(`/applications/${joelCase.id}/approval-decision`))
       .set('Idempotency-Key', randomUUID())
       .send(approve(joelCase.version));
 
@@ -1366,7 +1367,7 @@ describe('credit-approval: approver decisions cannot be changed through the API'
     await decide(joelCase.id, approve(joelCase.version));
 
     for (const method of ['put', 'patch', 'delete'] as const) {
-      const response = await testApp.http()[method](`/api/applications/${joelCase.id}/approval-decision`).set(bearer(tokens.rina));
+      const response = await testApp.http()[method](v1(`/applications/${joelCase.id}/approval-decision`)).set(bearer(tokens.rina));
       expect([401, 403, 404, 405]).toContain(response.status);
     }
     expect((await stored(joelCase.id)).decisions).toBe(1);

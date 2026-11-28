@@ -1,6 +1,7 @@
 import { CREDIT_BUREAU_PORT, KYC_AML_PORT, type CreditBureauPort, type KycAmlPort } from '@whitebank-lending-mvp/contracts';
 import type { ApplicationDetail } from '@whitebank-lending-mvp/core';
 import { SimulatedServiceFaults } from '../src/adapters/simulated-service-faults';
+import { v1 } from './support/api-paths';
 import { expectProblem } from './support/problem';
 import { bearer } from './support/tokens';
 import { createTestApp, ownerConnection, resetAndSeed, signIn, STAFF, type TestApp } from './support/test-app';
@@ -346,7 +347,7 @@ describe('automated decision: replay', () => {
   it('replay is refused to a role that cannot see the case: Rina gets 403 ROLE_NOT_ALLOWED on a referred case', async () => {
     const created = await submit(testApp, paolo, PERSONAS.joel);
 
-    const response = await testApp.http().get(`/api/applications/${created.id}/decision-record/replay`).set(bearer(rina));
+    const response = await testApp.http().get(v1(`/applications/${created.id}/decision-record/replay`)).set(bearer(rina));
 
     expectProblem(response, 403, 'ROLE_NOT_ALLOWED');
   });
@@ -354,13 +355,13 @@ describe('automated decision: replay', () => {
   it('replay without a session is 401', async () => {
     const created = await submit(testApp, paolo, PERSONAS.joel);
 
-    const response = await testApp.http().get(`/api/applications/${created.id}/decision-record/replay`);
+    const response = await testApp.http().get(v1(`/applications/${created.id}/decision-record/replay`));
 
     expectProblem(response, 401, 'AUTHENTICATION_REQUIRED');
   });
 
   it('replay of an unknown case id is 404', async () => {
-    const response = await testApp.http().get('/api/applications/00000000-0000-4000-8000-000000000999/decision-record/replay').set(bearer(paolo));
+    const response = await testApp.http().get(v1('/applications/00000000-0000-4000-8000-000000000999/decision-record/replay')).set(bearer(paolo));
 
     expect(response.status).toBe(404);
   });

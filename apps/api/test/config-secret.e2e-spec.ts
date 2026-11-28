@@ -1,6 +1,7 @@
 import { SEED_IDS } from '@whitebank-lending-mvp/base';
 import { loadExampleEnv } from '@whitebank-lending-mvp/base/testing';
 import { ConfigError, loadAppConfig, RETIRED_EXAMPLE_JWT_SECRET } from '../src/config/app-config';
+import { v1 } from './support/api-paths';
 import { expectProblem } from './support/problem';
 import { AUDIENCE, bearer, forgeToken, ISSUER, paoloClaims } from './support/tokens';
 import { createTestApp, resetAndSeed, signIn, STAFF } from './support/test-app';
@@ -74,7 +75,7 @@ describe('local-stack: No JWT secret outside production (running app)', () => {
       expect(testApp.config.jwtSecretGenerated).toBe(true);
       const forged = forgeToken(testApp, paoloClaims(testApp), { secret: RETIRED });
 
-      const response = await testApp.http().get('/api/backoffice/home').set(bearer(forged));
+      const response = await testApp.http().get(v1('/backoffice/home')).set(bearer(forged));
 
       expectProblem(response, 401, 'SESSION_INVALID');
       expect(response.body.user).toBeUndefined();
@@ -100,7 +101,7 @@ describe('local-stack: No JWT secret outside production (running app)', () => {
       for (const secret of published) {
         const response = await testApp
           .http()
-          .get('/api/backoffice/home')
+          .get(v1('/backoffice/home'))
           .set(bearer(forgeToken(testApp, paoloClaims(testApp), { secret })));
         expectProblem(response, 401, 'SESSION_INVALID');
       }
@@ -115,7 +116,7 @@ describe('local-stack: No JWT secret outside production (running app)', () => {
       await resetAndSeed(testApp.app);
 
       const session = await signIn(testApp, STAFF.paolo.email, 'backoffice');
-      const response = await testApp.http().get('/api/backoffice/home').set(bearer(session.accessToken));
+      const response = await testApp.http().get(v1('/backoffice/home')).set(bearer(session.accessToken));
 
       expect(response.status).toBe(200);
     } finally {
@@ -130,8 +131,8 @@ describe('local-stack: No JWT secret outside production (running app)', () => {
       await resetAndSeed(first.app);
       const session = await signIn(first, STAFF.paolo.email, 'backoffice');
 
-      expect((await first.http().get('/api/backoffice/home').set(bearer(session.accessToken))).status).toBe(200);
-      expectProblem(await second.http().get('/api/backoffice/home').set(bearer(session.accessToken)), 401, 'SESSION_INVALID');
+      expect((await first.http().get(v1('/backoffice/home')).set(bearer(session.accessToken))).status).toBe(200);
+      expectProblem(await second.http().get(v1('/backoffice/home')).set(bearer(session.accessToken)), 401, 'SESSION_INVALID');
     } finally {
       await first.app.close();
       await second.app.close();
@@ -154,7 +155,7 @@ describe('local-stack: No JWT secret outside production (running app)', () => {
 
       const response = await testApp
         .http()
-        .get('/api/admin/home')
+        .get(v1('/admin/home'))
         .set(bearer(forgeToken(testApp, claims, { secret: RETIRED })));
 
       expectProblem(response, 401, 'SESSION_INVALID');
@@ -358,7 +359,7 @@ describe('local-stack: start-up behaviour of the real API process', () => {
         { secret: RETIRED },
       );
 
-      const response = await fetch(`http://127.0.0.1:${PORT}/api/backoffice/home`, { headers: { Authorization: `Bearer ${token}` } });
+      const response = await fetch(`http://127.0.0.1:${PORT}${v1('/backoffice/home')}`, { headers: { Authorization: `Bearer ${token}` } });
 
       expect(response.status).toBe(401);
       expect(((await response.json()) as { code: string }).code).toBe('SESSION_INVALID');

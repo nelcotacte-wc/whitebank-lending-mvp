@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { v1 } from './support/api-paths';
 import { expectProblem, INTERNALS_PATTERN, type ProblemBody, UUID_PATTERN } from './support/problem';
 import { bearer } from './support/tokens';
 import { CapturingLogger, createTestApp, DEMO_PASSWORD, resetAndSeed, signIn, STAFF, type TestApp } from './support/test-app';
@@ -41,7 +42,7 @@ describe('api-errors: Unexpected failures do not leak internals (database unavai
   });
 
   it('Database unavailable during a request', async () => {
-    const response = await testApp.http().get('/api/backoffice/home').set(bearer(token));
+    const response = await testApp.http().get(v1('/backoffice/home')).set(bearer(token));
 
     const body = expectProblem(response, 500, 'INTERNAL_ERROR');
     expect(body.detail).toMatch(/try again/i);
@@ -50,7 +51,7 @@ describe('api-errors: Unexpected failures do not leak internals (database unavai
   });
 
   it('the detail tells the user to quote the request id, and the id is in the response', async () => {
-    const response = await testApp.http().get('/api/backoffice/home').set(bearer(token));
+    const response = await testApp.http().get(v1('/backoffice/home')).set(bearer(token));
 
     const body = response.body as ProblemBody;
     const id = response.headers['x-request-id'] as string;
@@ -60,7 +61,7 @@ describe('api-errors: Unexpected failures do not leak internals (database unavai
   });
 
   it("the response's request id header matches the logged error entry", async () => {
-    const response = await testApp.http().get('/api/backoffice/home').set(bearer(token));
+    const response = await testApp.http().get(v1('/backoffice/home')).set(bearer(token));
 
     const id = response.headers['x-request-id'] as string;
     expect(id).toMatch(UUID_PATTERN);
@@ -69,7 +70,7 @@ describe('api-errors: Unexpected failures do not leak internals (database unavai
   });
 
   it('a request id sent by the caller is the one in the header and in the logged error entry', async () => {
-    const response = await testApp.http().get('/api/backoffice/home').set(bearer(token)).set('x-request-id', REQUEST_ID);
+    const response = await testApp.http().get(v1('/backoffice/home')).set(bearer(token)).set('x-request-id', REQUEST_ID);
 
     expect(response.status).toBe(500);
     expect(response.headers['x-request-id']).toBe(REQUEST_ID);
@@ -77,9 +78,9 @@ describe('api-errors: Unexpected failures do not leak internals (database unavai
   });
 
   it('a different request is logged under its own id, not an earlier one', async () => {
-    const first = await testApp.http().get('/api/backoffice/home').set(bearer(token));
+    const first = await testApp.http().get(v1('/backoffice/home')).set(bearer(token));
     logger.errorLines.length = 0;
-    const second = await testApp.http().get('/api/backoffice/home').set(bearer(token));
+    const second = await testApp.http().get(v1('/backoffice/home')).set(bearer(token));
 
     const firstId = first.headers['x-request-id'] as string;
     const secondId = second.headers['x-request-id'] as string;
@@ -89,14 +90,14 @@ describe('api-errors: Unexpected failures do not leak internals (database unavai
   });
 
   it('the admin console endpoint fails the same way', async () => {
-    const response = await testApp.http().get('/api/admin/home').set(bearer(adminToken));
+    const response = await testApp.http().get(v1('/admin/home')).set(bearer(adminToken));
 
     expectProblem(response, 500, 'INTERNAL_ERROR');
     expect(response.text).not.toMatch(INTERNALS_PATTERN);
   });
 
   it('the 500 body has only problem-details fields', async () => {
-    const response = await testApp.http().get('/api/backoffice/home').set(bearer(token));
+    const response = await testApp.http().get(v1('/backoffice/home')).set(bearer(token));
 
     expect(Object.keys(response.body as object).sort()).toEqual(
       expect.arrayContaining(['code', 'detail', 'instance', 'status', 'title', 'type']),
@@ -107,7 +108,7 @@ describe('api-errors: Unexpected failures do not leak internals (database unavai
   });
 
   it('the 500 log entry contains no query parameters', async () => {
-    await testApp.http().get(`/api/backoffice/home?probe=${PROBE_QUERY}`).set(bearer(token));
+    await testApp.http().get(v1(`/backoffice/home?probe=${PROBE_QUERY}`)).set(bearer(token));
 
     expect(logger.errorLines.length).toBeGreaterThan(0);
     expect(logger.text()).not.toContain(PROBE_QUERY);
@@ -116,7 +117,7 @@ describe('api-errors: Unexpected failures do not leak internals (database unavai
   it('a sign-in that fails on the database answers 500, without the email, password or SQL in the body or logs', async () => {
     const response = await testApp
       .http()
-      .post('/api/auth/sign-in')
+      .post(v1('/auth/sign-in'))
       .send({ email: STAFF.paolo.email, password: DEMO_PASSWORD(), console: 'backoffice' });
 
     expectProblem(response, 500, 'INTERNAL_ERROR');
@@ -127,13 +128,13 @@ describe('api-errors: Unexpected failures do not leak internals (database unavai
   });
 
   it('the logged failure is not silent: an error-level entry exists for the request', async () => {
-    await testApp.http().get('/api/backoffice/home').set(bearer(token));
+    await testApp.http().get(v1('/backoffice/home')).set(bearer(token));
 
     expect(logger.errorLines.length).toBeGreaterThanOrEqual(1);
   });
 
   it('requests that do not need the database still answer as problems, not hangs', async () => {
-    expectProblem(await testApp.http().get('/api/backoffice/home'), 401, 'AUTHENTICATION_REQUIRED');
+    expectProblem(await testApp.http().get(v1('/backoffice/home')), 401, 'AUTHENTICATION_REQUIRED');
     expectProblem(await testApp.http().get('/api/does-not-exist'), 404, 'NOT_FOUND');
   });
 });
