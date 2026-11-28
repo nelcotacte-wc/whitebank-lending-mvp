@@ -163,6 +163,7 @@ sign in on the staff console (3001) and reach the case list from the landing pag
 | `POST /api/v1/applications/:id/approval-decision` (approve, decline or return a RECOMMENDED case; needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | approver |
 | `POST /api/v1/applications/:id/offer` (prepares the offer of an AUTO_APPROVED or APPROVED case from the simulated core's quote; no body and no `Idempotency-Key`; 201 with the offer, or 200 with the stored offer when the case already has one) | loan officer |
 | `POST /api/v1/applications/:id/offer-acceptance` (records that the borrower accepted the offer, signed with the simulated e-signature, and moves the case to OFFER_ACCEPTED; body `{ "version", "borrowerAccepted": true }`; needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | loan officer |
+| `POST /api/v1/applications/:id/booking` (submits the booking of an OFFER_ACCEPTED case and moves it to BOOKING_PENDING_CHECK; body `{ "version", "destinationAccount" }`, where `destinationAccount` is a synthetic settlement account of 10 to 16 digits; needs an `Idempotency-Key` header (a UUID); 200 with `{ "applicationId", "status", "version", "outcome" }`, also for a repeat with the same key, action, body and user, which adds `Idempotent-Replayed: true`) | loan operations |
 
 A case outside the caller's role view answers 403 `ROLE_NOT_ALLOWED`; an unknown id
 answers 404. In this release the loan officer sees every case, the approver sees
@@ -290,6 +291,21 @@ What is simulated: the credit bureau and KYC/AML results (each labelled "Simulat
 in the API, the decision record and the case page), and every applicant. The
 scorecard points are this project's own (assumption A-25), not a real lender's.
 
+### Booking an accepted offer
+
+`POST /api/v1/applications/:id/booking` lets loan operations submit the booking of an
+OFFER_ACCEPTED case with a synthetic payout destination. The submit stores the booking
+with its maker, creates its booking and disbursement keys on the server, and moves the
+case to BOOKING_PENDING_CHECK with one history entry. It calls no simulated service. The
+check by a second user, the booking retry and the payout are not documented here yet.
+
+Errors, as RFC 9457 problem details, for the two codes this release adds to booking:
+
+| Status and code | When |
+|---|---|
+| 403 `SELF_CHECK_NOT_ALLOWED` | the user who submitted a booking tries to check it; the title is "You can't check your own booking" |
+| 409 `RETRY_NOT_AVAILABLE` | a booking retry after a `rejected` or `mismatch` cause; the title is "This can't be retried" and the detail says to escalate the case |
+
 ## Develop on your host
 
 Start only the database, then run the apps from your machine:
@@ -344,7 +360,8 @@ before running it again.
 
 - All data is synthetic: staff, applicants, the personal loan product and rule set v1.
 - Built: application capture, the automated decision, the case list and case page,
-  and the replay check, referral review, approvals, and the offer and acceptance API.
+  and the replay check, referral review, approvals, the offer and acceptance API, and
+  the booking submit API.
   Not built yet: the console's offer and acceptance screens, booking and disbursement
   screens. Each console's landing page lists what is planned and which backlog item
   delivers it.
