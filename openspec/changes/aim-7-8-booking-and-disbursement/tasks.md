@@ -12,7 +12,7 @@ loan-booking › "Two checks at the same time".
 
 **Agents:** the tag in brackets names the agent that owns each group. The last task of each
 group belongs to the qa-tester: tests written from the listed Scenarios only, before the next
-group starts. API tests are Jest e2e in `apps/api/test/` or DB specs in `packages/base`.
+group starts. API tests are Jest e2e in `apps/api/v1/test/` or DB specs in `packages/base`.
 Console tests are Vitest `*.scenarios.test.tsx`.
 
 **Concurrency tests** ("… at the same time" and the race Scenarios) hold both requests past
@@ -59,7 +59,7 @@ destination in the port and the simulator, and the loan account and disbursement
   - Add the problem codes `SELF_CHECK_NOT_ALLOWED` (403, "You can't check your own booking")
     and `RETRY_NOT_AVAILABLE` (409, "This can't be retried"), with their `DomainError`
     subclasses.
-  - Add `packages/core/src/api/booking.ts` with `SubmitBookingRequest`,
+  - Add `packages/core/src/api/v1/booking.ts` with `SubmitBookingRequest`,
     `BookingActionRequest`, `BookingView`, `BookingAttemptView`, `LoanAccountView`
     (available or unavailable), `DisbursementView` and `RecordsAgreeView`.
   - Extend `ApplicationDetail` and `CaseActions` (`submitBooking`, `checkBooking`,
@@ -69,7 +69,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
   Verify: the problem-codes test passes, core typecheck passes, and the subpath test finds no
   Nest, TypeORM or Next imports.
-- [x] 1.5 Add test-only fixtures in `apps/api/test/support/` (design assumption 4b-5). Through
+- [x] 1.5 Add test-only fixtures in `apps/api/v1/test/support/` (design assumption 4b-5). Through
   the owner login, they create a second loan operations user (Nina Cruz) and a second
   supervisor (Lito Ramos), and change a user's role. None is seeded. Verify: a support test
   signs in as each fixture user and gets their role from the staff console landing data.
@@ -79,7 +79,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
 ## 2. Simulated disbursement destination (AIM-8) [backend-dev]
 
-- [x] 2.1 Make these changes in `apps/api/src/adapters/disbursement/` and `core-sim/` (design
+- [x] 2.1 Make these changes in `apps/api/v1/src/adapters/disbursement/` and `core-sim/` (design
   D10):
   - validate `destinationAccount` against `^[0-9]{10,16}$` in `invalid-disburse-fields.ts`;
   - include it in `fingerprintDisburse`;
@@ -135,7 +135,7 @@ destination in the port and the simulator, and the loan account and disbursement
   their guards. Every row is made by staff roles, and BOOKED → DISBURSED names two. The
   lifecycle mechanics don't change. Update the lifecycle README's table to match. Verify: the
   lifecycle unit tests pass, and the route audit still passes at start-up.
-- [x] 4.2 Implement `SubmitBookingService` and `POST /api/applications/:id/booking` per design
+- [x] 4.2 Implement `SubmitBookingService` and `POST /api/v1/applications/:id/booking` per design
   D3:
   - the idempotency lookup across all three key columns, comparing the user and the
     fingerprint `{ action, applicationId, body }`, and the key's advisory lock at insert
@@ -149,7 +149,7 @@ destination in the port and the simulator, and the loan account and disbursement
     key answered 409 `CONCURRENT_UPDATE` (D3);
   - the response and its replay as the original result (D8, D12).
 
-  `GET /api/applications/:id` returns `booking` and `actions.submitBooking`. Verify: the route
+  `GET /api/v1/applications/:id` returns `booking` and `actions.submitBooking`. Verify: the route
   audit passes at start-up, and the README lists the endpoint (documenter).
 - [x] 4.3 [qa-tester] Write API e2e tests. Verify these pass:
   - loan-booking › "F1, Marco submits Maria Santos's booking", "F2, Marco submits Joel Reyes's
@@ -184,7 +184,7 @@ destination in the port and the simulator, and the loan account and disbursement
 - [ ] 5.1 Implement the pure functions `compareBookedAccount` and `comparePayout` (design D6),
   and the net-proceeds figure (D5), through the money helper. Verify: unit tests cover every
   compared field, by-value comparison, and dates that are ignored.
-- [ ] 5.2 Implement `BookingCheckService` and `POST /api/applications/:id/booking/check` per
+- [ ] 5.2 Implement `BookingCheckService` and `POST /api/v1/applications/:id/booking/check` per
   design D4:
   - the cross-table idempotency lookup with the action in the fingerprint, and at insert the
     key's advisory lock and the lookup again (D8), then version, status and 403
@@ -198,7 +198,7 @@ destination in the port and the simulator, and the loan account and disbursement
   - the original-result response and its replay (D8).
 
   Verify: the route audit passes. A unit test with a recording fake port asserts that every
-  `createLoanAccount` call carries `options.signal` (G-14).
+  `createLoanAccount` call carries `options.signal` (G-14). Add the route's row to `ROLE_ACCESS_TABLE` in `apps/api/test/api-versioning.e2e-spec.ts` (AIM-25's guard that the OpenAPI document lists exactly the role-access table).
 - [ ] 5.3 Implement the payout step per design D7:
   - `disburse` with D, the stored net amount and the destination, through `callWithDeadline`;
   - `comparePayout`;
@@ -256,7 +256,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
 ## 6. Retries (AIM-7 booking retry, AIM-8 payout retry) [backend-dev]
 
-- [ ] 6.1 Implement `POST /api/applications/:id/booking/retry` per design D7:
+- [ ] 6.1 Implement `POST /api/v1/applications/:id/booking/retry` per design D7:
   - the cross-table idempotency lookup with the action in the fingerprint (D8), then role
     and view, then pre-checks in D7's order: `CONCURRENT_UPDATE`, then
     `INVALID_STATUS_TRANSITION` (a DISBURSED case is refused here, before any call, recording
@@ -271,8 +271,8 @@ destination in the port and the simulator, and the loan account and disbursement
     attempt transaction, else 409 `CONCURRENT_UPDATE` with nothing recorded;
   - the attempt-sequence conflict handling and client-key replay.
 
-  Verify: the route audit passes.
-- [ ] 6.2 Implement `POST /api/applications/:id/disbursement/retry` per design D7:
+  Verify: the route audit passes. Add the route's row to `ROLE_ACCESS_TABLE` in `apps/api/test/api-versioning.e2e-spec.ts` (AIM-25's guard that the OpenAPI document lists exactly the role-access table).
+- [ ] 6.2 Implement `POST /api/v1/applications/:id/disbursement/retry` per design D7:
   - allowed when the latest payout attempt is `unavailable`, or there is none ("Booked,
     payout not started");
   - the cross-table idempotency lookup with the action in the fingerprint (D8), then role and
@@ -286,7 +286,7 @@ destination in the port and the simulator, and the loan account and disbursement
   - a retry that loses the version race to the check's payout answers 409
     `CONCURRENT_UPDATE` and records nothing (D7).
 
-  Verify: the route audit passes, and the README lists both retry endpoints (documenter).
+  Verify: the route audit passes, and the README lists both retry endpoints (documenter). Add the route's row to `ROLE_ACCESS_TABLE` in `apps/api/test/api-versioning.e2e-spec.ts` (AIM-25's guard that the OpenAPI document lists exactly the role-access table).
 - [ ] 6.3 [qa-tester] Write API e2e tests. Verify these pass:
   - loan-booking › "Marco retries after an outage", "Timeout after commit, then a safe
     retry", "Retry during a continuing outage", "Retry that times out"
@@ -326,7 +326,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
 ## 7. Read side: loan account, records agree, exceptions (AIM-7, AIM-8) [backend-dev]
 
-- [ ] 7.1 Extend `GET /api/applications/:id` per design D9:
+- [ ] 7.1 Extend `GET /api/v1/applications/:id` per design D9:
   - `loanAccount` through `findLoanAccount` with `callWithDeadline`, giving available, or
     unavailable with the cause and the account number;
   - `disbursement`, and `recordsAgree` built from D6's functions;
@@ -334,7 +334,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
   Verify: the recording fake asserts that `findLoanAccount` carries `options.signal`, and no
   lending module imports a `core_sim` entity.
-- [ ] 7.2 Add `?view=booking-exceptions` to `GET /api/applications` (design D12): BOOKING_FAILED,
+- [ ] 7.2 Add `?view=booking-exceptions` to `GET /api/v1/applications` (design D12): BOOKING_FAILED,
   plus BOOKED with no successful payout (a failed payout, or a payout not started), within the
   caller's case view. Verify: the list e2e
   for the existing views still passes.
@@ -401,11 +401,11 @@ destination in the port and the simulator, and the loan account and disbursement
 ## 9. Boundary lint (G-16) [implementer]
 
 - [x] 9.1 Add the `no-restricted-imports` block to `eslint.config.mjs` (design D11). Lending
-  code in `apps/api/src/**` outside `adapters/**` may not import the core-sim, core-banking or
+  code in `apps/api/v1/src/**` outside `adapters/**` may not import the core-sim, core-banking or
   disbursement adapter internals; module files are allowed. Add the permanent regression
-  test `apps/api/src/lint-boundary.spec.ts`. It uses ESLint's Node API and `lintText` on an
-  in-memory probe: the import is an error under `apps/api/src/applications/` and allowed under
-  `apps/api/src/adapters/`. No CI file changes. Verify:
+  test `apps/api/v1/src/lint-boundary.spec.ts`. It uses ESLint's Node API and `lintText` on an
+  in-memory probe: the import is an error under `apps/api/v1/src/applications/` and allowed under
+  `apps/api/v1/src/adapters/`. No CI file changes. Verify:
   - `pnpm turbo run lint` passes;
   - the regression test passes in the API test suite, and fails if the rule block is removed;
   - the rule is described in the README's architecture notes (documenter).

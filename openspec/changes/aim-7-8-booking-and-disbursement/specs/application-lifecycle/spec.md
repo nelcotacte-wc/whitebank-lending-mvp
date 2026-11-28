@@ -1,6 +1,6 @@
 # Spec Delta
 
-<!-- Base: slice 3 (aim-4-5-6-recommend-approve-accept) as archived. Re-check against openspec/specs after the slice 3 merge (task 1.1). -->
+<!-- Base: openspec/specs on main after slice 3 and AIM-25 (/api/v1). -->
 
 ## MODIFIED Requirements
 

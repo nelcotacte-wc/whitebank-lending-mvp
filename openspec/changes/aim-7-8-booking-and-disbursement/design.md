@@ -24,7 +24,7 @@ they reach this branch only at the gate (task 1.1).
   - `timeout_after_commit` commits and then never answers.
   - `DisbursementPort.disburse` with one payout per account and a key ledger, and the modes
     `normal`, `outage` and `timeout`.
-  - Adapters in `apps/api/src/adapters/{core-banking,disbursement,core-sim}/`. The payout
+  - Adapters in `apps/api/v1/src/adapters/{core-banking,disbursement,core-sim}/`. The payout
     request fingerprint is `fingerprintDisburse` (`core-sim/request-fingerprint.ts`).
   - `PortCallOptions.signal` is optional.
 - **Deadline:**
@@ -45,7 +45,7 @@ they reach this branch only at the gate (task 1.1).
 - **Console:** `ConfirmDialog`, `OfferFigures` and `SimulatedBadge`, and the case page's
   `actions.ts`. **(slice 3)**
 - **Test harness:**
-  - `apps/api/test/support/test-app.ts` (`STAFF.marco`, `STAFF.ella`, `signIn`,
+  - `apps/api/v1/test/support/test-app.ts` (`STAFF.marco`, `STAFF.ella`, `signIn`,
     `resetAndSeed`).
   - `core-sim.ts` (`truncateCoreSim`, `deadline`, `passedDeadline`, `refusalOf`,
     `waitUntilBlockedOnLock`).
@@ -336,7 +336,7 @@ INSERT and SELECT only. Amounts are `numeric(15,2)` (ADR-001 R1).
   - The port's `signal` stays optional (ADR-003 R5).
 
 ### D9. Reading the account for the case page
-- `GET /api/applications/:id` calls `findLoanAccount` through `callWithDeadline` only when an
+- `GET /api/v1/applications/:id` calls `findLoanAccount` through `callWithDeadline` only when an
   account number is stored: BOOKED, DISBURSED, or BOOKING_FAILED with `rejected` or
   `mismatch`.
 - `loanAccount` is one of:
@@ -365,16 +365,16 @@ INSERT and SELECT only. Amounts are `numeric(15,2)` (ADR-001 R1).
   - Not `NOT NULL DEFAULT …`, because that would invent a destination for old rows.
 
 ### D11. Boundary rule and its permanent test (G-16)
-- In `eslint.config.mjs`, a `no-restricted-imports` block for `apps/api/src/**` outside
-  `apps/api/src/adapters/**` forbids `**/adapters/core-sim/**`, `**/adapters/core-banking/**`
+- In `eslint.config.mjs`, a `no-restricted-imports` block for `apps/api/v1/src/**` outside
+  `apps/api/v1/src/adapters/**` forbids `**/adapters/core-sim/**`, `**/adapters/core-banking/**`
   and `**/adapters/disbursement/**` except their module files. `packages/base` cannot reach
   `apps/api` at all.
-- **A permanent regression test,** `apps/api/src/lint-boundary.spec.ts`:
+- **A permanent regression test,** `apps/api/v1/src/lint-boundary.spec.ts`:
   - It runs ESLint's Node API, already a dev dependency, against the repo config.
   - It lints an in-memory source string with `lintText(…, { filePath:
-    'apps/api/src/applications/boundary-probe.ts' })` that imports a core-sim entity, and
+    'apps/api/v1/src/applications/boundary-probe.ts' })` that imports a core-sim entity, and
     expects the `no-restricted-imports` error.
-  - A second case lints the same import under `apps/api/src/adapters/` and expects none.
+  - A second case lints the same import under `apps/api/v1/src/adapters/` and expects none.
 - The test runs in the normal API test suite, so no CI file changes.
   - Why not a temporary fixture: a removed fixture proves the rule only once, and a later edit
     to the config could silently drop it.
@@ -384,7 +384,7 @@ INSERT and SELECT only. Amounts are `numeric(15,2)` (ADR-001 R1).
   `@IdempotencyKey()` and `ParseUUIDPipe`. Each answers 200 with
   `BookingActionResult { applicationId, status, version, outcome, payout? }`; the replay adds
   `Idempotent-Replayed: true`.
-- **Core types** (`packages/core/src/api/booking.ts`):
+- **Core types** (`packages/core/src/api/v1/booking.ts`):
   - requests: `SubmitBookingRequest { version, destinationAccount }` and
     `BookingActionRequest { version }`;
   - views: `BookingActionResult`, `BookingView` (maker and checker as staff references,
@@ -397,7 +397,7 @@ INSERT and SELECT only. Amounts are `numeric(15,2)` (ADR-001 R1).
   - `RETRY_NOT_AVAILABLE`: 409, "This can't be retried".
 
   Each gets a `DomainError` subclass.
-- **`GET /api/applications?view=booking-exceptions`:** within the caller's case view,
+- **`GET /api/v1/applications?view=booking-exceptions`:** within the caller's case view,
   BOOKING_FAILED cases (with the cause), and BOOKED cases with no successful payout, labelled
   "Booked, not yet disbursed" (a failed payout) or "Booked, payout not started" (no payout
   attempt).

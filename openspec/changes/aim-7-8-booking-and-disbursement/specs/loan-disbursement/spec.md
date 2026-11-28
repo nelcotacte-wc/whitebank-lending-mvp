@@ -62,7 +62,7 @@ The system SHALL compute the amount it disburses as the booked account's princip
 
 #### Scenario: Amounts are decimal strings
 - **GIVEN** Joel Reyes's case is DISBURSED
-- **WHEN** `GET /api/applications/:id` is read for it
+- **WHEN** `GET /api/v1/applications/:id` is read for it
 - **THEN** the disbursement's amount is the string "117600.00" and its processing fee deducted is the string "2400.00", not numbers
 
 ### Requirement: The payout is compared with the booked account before the case is disbursed
@@ -93,7 +93,7 @@ The system SHALL compare, by value, the payout's amount, account number and dest
 
 #### Scenario: A payout mismatch cannot be retried
 - **GIVEN** Maria Santos's case is BOOKED at version 6 and its latest payout attempt has the cause `mismatch`
-- **WHEN** Marco Bautista sends `POST /api/applications/:id/disbursement/retry` for it, sending the current version 6
+- **WHEN** Marco Bautista sends `POST /api/v1/applications/:id/disbursement/retry` for it, sending the current version 6
 - **THEN** the response is 409 with code `RETRY_NOT_AVAILABLE`, the title "This can't be retried" and a detail that names the cause `mismatch` and says "Retrying will not help. Escalate this case."
 - **AND** nothing is sent to the simulated disbursement service, no attempt is recorded and the case is still BOOKED
 
@@ -128,21 +128,21 @@ When the payout is unavailable (outage or timeout) during a check or booking ret
 - **THEN** the response is 200 with status BOOKED, and a payout attempt is recorded with the cause `unavailable` (outage)
 
 ### Requirement: Booked cases without a payout are booking exceptions, worded the same everywhere
-`GET /api/applications?view=booking-exceptions` SHALL list, besides BOOKING_FAILED cases (loan-booking), every BOOKED case with no successful payout. A BOOKED case whose latest payout attempt failed, for any cause, SHALL read "Booked, not yet disbursed", and a BOOKED case with no payout attempt SHALL read "Booked, payout not started", with the same wording on the case page and in the booking exceptions list. A case SHALL leave the list once it is DISBURSED.
+`GET /api/v1/applications?view=booking-exceptions` SHALL list, besides BOOKING_FAILED cases (loan-booking), every BOOKED case with no successful payout. A BOOKED case whose latest payout attempt failed, for any cause, SHALL read "Booked, not yet disbursed", and a BOOKED case with no payout attempt SHALL read "Booked, payout not started", with the same wording on the case page and in the booking exceptions list. A case SHALL leave the list once it is DISBURSED.
 
 #### Scenario: Failed payout in the booking exceptions view
 - **GIVEN** Maria Santos's case is BOOKED and its latest payout attempt failed with the cause `unavailable`
-- **WHEN** Marco Bautista, or Ella Reyes, lists `GET /api/applications?view=booking-exceptions`
+- **WHEN** Marco Bautista, or Ella Reyes, lists `GET /api/v1/applications?view=booking-exceptions`
 - **THEN** Maria Santos's case is in the list
 - **AND** the booking exceptions list in the staff console shows her case as "Booked, not yet disbursed" with the cause, the same wording as her case page
 
 #### Scenario: Disbursed case leaves the exceptions view
 - **GIVEN** Maria Santos's case was in the booking exceptions view after a failed payout
 - **WHEN** a payout retry disburses it
-- **THEN** `GET /api/applications?view=booking-exceptions` no longer lists it
+- **THEN** `GET /api/v1/applications?view=booking-exceptions` no longer lists it
 
 ### Requirement: Loan operations retries a failed payout with the same key
-Loan operations, the maker included, SHALL be able to retry the payout of a BOOKED case whose latest payout attempt failed as `unavailable`, or that has none, via `POST /api/applications/:id/disbursement/retry` with `{ version }`, reusing the same key, destination and amount. On success the system SHALL move the case to DISBURSED with the retrier as history actor and a reason naming the net amount, fee and reference but no person, and answer 200.
+Loan operations, the maker included, SHALL be able to retry the payout of a BOOKED case whose latest payout attempt failed as `unavailable`, or that has none, via `POST /api/v1/applications/:id/disbursement/retry` with `{ version }`, reusing the same key, destination and amount. On success the system SHALL move the case to DISBURSED with the retrier as history actor and a reason naming the net amount, fee and reference but no person, and answer 200.
 
 #### Scenario: Marco retries the payout
 - **GIVEN** Maria Santos's case is BOOKED after a payout outage during Ella Reyes's check
@@ -163,7 +163,7 @@ Loan operations, the maker included, SHALL be able to retry the payout of a BOOK
 - **GIVEN** a test fixture stopped Ella Reyes's check of Maria Santos's booking after the booking committed, so her case is BOOKED with no payout attempt
 - **AND** disbursement (simulated) answers normally
 - **WHEN** Marco Bautista opens the case page and the booking exceptions view, then retries the disbursement and confirms
-- **THEN** before the retry, the case page reads "Booked, payout not started. Retry the disbursement; the same key cannot pay twice." with a "Retry disbursement" action, `GET /api/applications?view=booking-exceptions` lists her case, and the booking exceptions list in the staff console shows it as "Booked, payout not started"
+- **THEN** before the retry, the case page reads "Booked, payout not started. Retry the disbursement; the same key cannot pay twice." with a "Retry disbursement" action, `GET /api/v1/applications?view=booking-exceptions` lists her case, and the booking exceptions list in the staff console shows it as "Booked, payout not started"
 - **AND** the retry answers 200 with status DISBURSED, and the newest history entry is "Booked → Disbursed" by Marco Bautista, Loan operations, with the reason "Disbursed ₱147,000.00 net of the ₱3,000.00 processing fee. Reference SIM-DB-xxxxxx (Simulated disbursement)."
 - **AND** the simulated disbursement service holds exactly one disbursement for her account
 
@@ -191,7 +191,7 @@ When a payout retry fails, the system SHALL record its attempt with the cause, k
 - **THEN** the response is 200 with status BOOKED
 - **AND** a second payout attempt is recorded whose cause is `rejected` with the code `ALREADY_DISBURSED`, and no history entry is added
 - **AND** a further disbursement retry by him with a new key, sending the current version 6, answers 409 with code `RETRY_NOT_AVAILABLE` and sends nothing to the simulated disbursement service
-- **AND** `GET /api/applications?view=booking-exceptions` still lists her case, shown as "Booked, not yet disbursed"
+- **AND** `GET /api/v1/applications?view=booking-exceptions` still lists her case, shown as "Booked, not yet disbursed"
 
 #### Scenario: Payout retry ends mismatch
 - **GIVEN** Maria Santos's case is BOOKED at version 6 after a payout outage during Ella Reyes's check
@@ -200,7 +200,7 @@ When a payout retry fails, the system SHALL record its attempt with the cause, k
 - **THEN** the response is 200 with status BOOKED
 - **AND** a second payout attempt is recorded with the cause `mismatch`, the differing field "amount" and the account number, and no history entry is added
 - **AND** a further disbursement retry by him with a new key, sending the current version 6, answers 409 with code `RETRY_NOT_AVAILABLE` and sends nothing to the simulated disbursement service
-- **AND** `GET /api/applications?view=booking-exceptions` still lists her case, shown as "Booked, not yet disbursed"
+- **AND** `GET /api/v1/applications?view=booking-exceptions` still lists her case, shown as "Booked, not yet disbursed"
 
 #### Scenario: Failed payout retry after the case was disbursed meanwhile
 - **GIVEN** Ella Reyes's check of Maria Santos's booking has committed BOOKED at version 6 and its payout is in flight
@@ -261,7 +261,7 @@ Every payout retry SHALL carry a UUID `Idempotency-Key` header, or get 422. The 
 
 #### Scenario: Booking-retry key reused for a payout retry
 - **GIVEN** Maria Santos's case was BOOKING_FAILED at version 6 with the cause `unavailable`, and Marco Bautista's booking retry with key R and body `{ version: 6 }` booked it, and the payout that followed in that request failed as unavailable (outage), so the case is BOOKED at version 7
-- **WHEN** he sends `POST /api/applications/:id/disbursement/retry` for her case with key R and the same body `{ version: 6 }`
+- **WHEN** he sends `POST /api/v1/applications/:id/disbursement/retry` for her case with key R and the same body `{ version: 6 }`
 - **THEN** the response is 409 with code `IDEMPOTENCY_KEY_REUSED`, because key R belongs to a booking retry, and it is not a replay of that booking retry
 - **AND** nothing changes: nothing is sent to the simulated disbursement service, no attempt is recorded, and the case is still BOOKED at version 7 with no new history entry
 
@@ -285,14 +285,14 @@ When a payout retry races the payout inside a check or booking retry, both SHALL
 - **AND** Ella Reyes's check answers 200 with status BOOKED, version 6 (the version its booking left the case in), an outcome holding the book attempt with the loan account "SIM-LA-" followed by six digits, and `payout: "completed by another request"`
 - **AND** no payout attempt is recorded for the check; its outcome, `payout: "completed by another request"`, is kept with the check's own result
 - **AND** the case has exactly one payout attempt, Marco Bautista's retry's, and the simulated disbursement service holds exactly one disbursement for her account, made with the booking's disbursement key
-- **AND** the case is DISBURSED at version 7 with one "Booked → Disbursed" history entry, by Marco Bautista, Loan operations, and `GET /api/applications?view=booking-exceptions` does not list it
+- **AND** the case is DISBURSED at version 7 with one "Booked → Disbursed" history entry, by Marco Bautista, Loan operations, and `GET /api/v1/applications?view=booking-exceptions` does not list it
 
 #### Scenario: Replaying a check whose payout lost the race
 - **GIVEN** Ella Reyes's check of Maria Santos's booking, sent with key C and body `{ version: 5 }`, lost its payout race to Marco Bautista's payout retry, as in the scenario above
 - **WHEN** Ella Reyes sends the same check request again with key C and the same body
 - **THEN** the response is 200 with exactly the original response: status BOOKED, version 6 (the version its booking left the case in), the book attempt, and `payout: "completed by another request"`, with the header `Idempotent-Replayed: true`
 - **AND** nothing changes and no service is called: the core and the simulated disbursement service receive no request, and the case is still DISBURSED at version 7 with one "Booked → Disbursed" history entry
-- **AND** the case still has exactly one payout attempt, Marco Bautista's retry's, and `GET /api/applications?view=booking-exceptions` does not list it
+- **AND** the case still has exactly one payout attempt, Marco Bautista's retry's, and `GET /api/v1/applications?view=booking-exceptions` does not list it
 
 #### Scenario: The check's payout wins the race with a payout retry
 - **GIVEN** Ella Reyes's check of Maria Santos's booking has committed BOOKED at version 6 and its payout is in flight
@@ -315,7 +315,7 @@ When a payout retry races the payout inside a check or booking retry, both SHALL
 - **GIVEN** Ella Reyes's check of Maria Santos's booking has committed BOOKED at version 6, and a test double holds the check's payout call
 - **WHEN** Marco Bautista's payout retry, sending version 6, disburses the case at version 7, and the check's held call is then released and fails as unavailable (timeout)
 - **THEN** the check answers 200 with status BOOKED, version 6, the book attempt and `payout: "completed by another request"`
-- **AND** no payout attempt is recorded for the check, the case is DISBURSED at version 7 with one payout attempt (Marco Bautista's), and `GET /api/applications?view=booking-exceptions` does not list it
+- **AND** no payout attempt is recorded for the check, the case is DISBURSED at version 7 with one payout attempt (Marco Bautista's), and `GET /api/v1/applications?view=booking-exceptions` does not list it
 
 ### Requirement: A disbursed case cannot be disbursed again
 DISBURSED SHALL be a final status in this release. Every move out of DISBURSED sent with the case's current version, including a payout retry, a booking retry, a booking check or a booking submission, SHALL be refused with 409 `INVALID_STATUS_TRANSITION` before any service call, and SHALL send nothing to the simulated core or disbursement service, record no attempt, store nothing and write no history.
@@ -360,7 +360,7 @@ Payout attempts and stored payout outcomes SHALL be append-only. The database SH
 - **THEN** the database refuses it and the booking still has one successful payout
 
 ### Requirement: The case page shows the loan account and schedule read from the simulated core
-For a BOOKED or DISBURSED case, `GET /api/applications/:id` and the case page SHALL show the loan account read from the simulated core with a deadline: account number, value and maturity dates, and every schedule line's due date, instalment, principal part and interest part, labelled "Simulated". If the core is unavailable, the response SHALL still be 200 with the rest of the case, and the page SHALL name the cause and the booked account number.
+For a BOOKED or DISBURSED case, `GET /api/v1/applications/:id` and the case page SHALL show the loan account read from the simulated core with a deadline: account number, value and maturity dates, and every schedule line's due date, instalment, principal part and interest part, labelled "Simulated". If the core is unavailable, the response SHALL still be 200 with the rest of the case, and the page SHALL name the cause and the booked account number.
 
 #### Scenario: F1 loan account and schedule
 - **GIVEN** Maria Santos's case is DISBURSED
@@ -384,7 +384,7 @@ For a BOOKED or DISBURSED case, `GET /api/applications/:id` and the case page SH
 - **GIVEN** Maria Santos's case is DISBURSED with account SIM-LA-xxxxxx
 - **AND** core banking (simulated) is in mode `outage`
 - **WHEN** Marco Bautista opens the case page
-- **THEN** `GET /api/applications/:id` answers 200 with the case, its booking and its disbursement, and no account figures
+- **THEN** `GET /api/v1/applications/:id` answers 200 with the case, its booking and its disbursement, and no account figures
 - **AND** the page shows the case with "Loan account details are unavailable right now: core banking (simulated) is unavailable (outage). The account SIM-LA-xxxxxx is booked."
 
 #### Scenario: Core times out when the page loads
@@ -393,7 +393,7 @@ For a BOOKED or DISBURSED case, `GET /api/applications/:id` and the case page SH
 - **THEN** the page loads after about 2 seconds with "Loan account details are unavailable right now: core banking (simulated) is unavailable (timeout). The account SIM-LA-xxxxxx is booked." and the rest of the case
 
 ### Requirement: The case page shows the disbursement
-For a DISBURSED case, `GET /api/applications/:id` and the case page SHALL show the disbursement: its reference, the net amount, the processing fee deducted, the destination labelled "Synthetic", and the time it was made, labelled "Simulated" with the provider "Simulated disbursement". For a BOOKED case, the page SHALL show every payout attempt with its time and cause, or say the payout has not started when there is none.
+For a DISBURSED case, `GET /api/v1/applications/:id` and the case page SHALL show the disbursement: its reference, the net amount, the processing fee deducted, the destination labelled "Synthetic", and the time it was made, labelled "Simulated" with the provider "Simulated disbursement". For a BOOKED case, the page SHALL show every payout attempt with its time and cause, or say the payout has not started when there is none.
 
 #### Scenario: F1 disbursement panel
 - **GIVEN** Maria Santos's case is DISBURSED
@@ -420,7 +420,7 @@ For a BOOKED or DISBURSED case, `recordsAgree` and the case page SHALL show thre
 
 #### Scenario: F2 records agree, every schedule line included
 - **GIVEN** Joel Reyes's case, APPROVED as a counter-offer of "120000.00" over 36 months, is DISBURSED
-- **WHEN** `GET /api/applications/:id` is read for it
+- **WHEN** `GET /api/v1/applications/:id` is read for it
 - **THEN** `recordsAgree` shows each of the three comparisons as agreeing, and the offer and loan account comparison covers all 36 lines
 
 #### Scenario: Payout that differs is shown

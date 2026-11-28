@@ -185,15 +185,15 @@ leaves them. Task 1.1 checks them against `main` after the merge.
 | `packages/ui` | Reuses slice 3's `ConfirmDialog`, `OfferFigures` and `SimulatedBadge`. Adds a schedule table component |
 
 **API:**
-- `POST /api/applications/:id/booking`: loan operations, with `Idempotency-Key`. The body has
+- `POST /api/v1/applications/:id/booking`: loan operations, with `Idempotency-Key`. The body has
   the destination account and the version the page showed.
-- `POST /api/applications/:id/booking/check`: loan operations supervisor, with
+- `POST /api/v1/applications/:id/booking/check`: loan operations supervisor, with
   `Idempotency-Key`.
-- `POST /api/applications/:id/booking/retry`: loan operations, with `Idempotency-Key`.
-- `POST /api/applications/:id/disbursement/retry`: loan operations, with `Idempotency-Key`.
-- `GET /api/applications/:id` adds `booking` (maker, checker, destination, attempts),
+- `POST /api/v1/applications/:id/booking/retry`: loan operations, with `Idempotency-Key`.
+- `POST /api/v1/applications/:id/disbursement/retry`: loan operations, with `Idempotency-Key`.
+- `GET /api/v1/applications/:id` adds `booking` (maker, checker, destination, attempts),
   `loanAccount` (read from the core with a deadline), `disbursement` and `recordsAgree`.
-- `GET /api/applications` takes `?view=booking-exceptions`.
+- `GET /api/v1/applications` takes `?view=booking-exceptions`.
 
 **Database:**
 - One lending migration adds `bookings`, `booking_checks`, `booking_request_outcomes` and

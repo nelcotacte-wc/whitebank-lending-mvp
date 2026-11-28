@@ -11,7 +11,7 @@ A loan operations user SHALL be able to submit the booking of an OFFER_ACCEPTED 
 
 #### Scenario: F1, Marco submits Maria Santos's booking
 - **GIVEN** Maria Santos's case is OFFER_ACCEPTED with the offer "150000.00" over 24 months, grade A, 24 instalments of "8050.00", processing fee "3000.00"
-- **WHEN** Marco Bautista sends `POST /api/applications/:id/booking` with the case's current version and `destinationAccount` "100200300401"
+- **WHEN** Marco Bautista sends `POST /api/v1/applications/:id/booking` with the case's current version and `destinationAccount` "100200300401"
 - **THEN** the response is 200 with Maria Santos's `applicationId`, the status BOOKING_PENDING_CHECK, the case's new version, and an outcome holding the booking with the maker "Marco Bautista", the destination "100200300401", no checker and no attempts
 - **AND** a following read of the case shows the same booking and the newest history entry "Offer accepted → Booking pending check" by Marco Bautista, Loan operations, with the reason "Booking submitted for check. Payout to synthetic account ending 0401."
 - **AND** the simulated core banking service and the simulated disbursement service received no request
@@ -127,7 +127,7 @@ A loan operations supervisor other than the booking's maker SHALL be able to che
 #### Scenario: F1, Ella checks and books Maria Santos's loan
 - **GIVEN** Maria Santos's case is BOOKING_PENDING_CHECK with the booking Marco Bautista submitted
 - **AND** the simulated core banking service is set to normal
-- **WHEN** Ella Reyes sends `POST /api/applications/:id/booking/check` with the case's current version
+- **WHEN** Ella Reyes sends `POST /api/v1/applications/:id/booking/check` with the case's current version
 - **THEN** the response is 200 and its outcome holds the successful booking attempt with a loan account number matching "SIM-LA-" followed by 6 digits
 - **AND** a following read of the case shows the booking's maker "Marco Bautista", checker "Ella Reyes" and that loan account number, labelled "Simulated core banking"
 - **AND** the case's history has the entry "Booking pending check → Booked" by Ella Reyes, Loan operations supervisor, with the reason "Checked and booked. Loan account SIM-LA-xxxxxx (Simulated core banking)." naming that account number
@@ -265,7 +265,7 @@ Loan operations, the maker included, SHALL be able to retry a BOOKING_FAILED cas
 #### Scenario: Marco retries after an outage
 - **GIVEN** Ella Reyes checked Maria Santos's booking while core banking was in outage, and the case is BOOKING_FAILED with the cause `unavailable` with "outage"
 - **AND** the simulated core banking service is now set to normal
-- **WHEN** Marco Bautista sends `POST /api/applications/:id/booking/retry` with the case's current version
+- **WHEN** Marco Bautista sends `POST /api/v1/applications/:id/booking/retry` with the case's current version
 - **THEN** the response is 200
 - **AND** the simulated core received the same booking key and the same request as at the check, and holds exactly one account for the application
 - **AND** the case's history has the entry "Booking failed → Booked" by Marco Bautista, Loan operations, with the reason "Booking retried with the same key; the earlier check stands. Loan account SIM-LA-xxxxxx (Simulated core banking)." naming that account number
@@ -612,13 +612,13 @@ For a BOOKING_FAILED case, the case page SHALL show the latest cause's message (
 - **THEN** the message, the attempts and "Retry booking" are readable and usable without horizontal scrolling, and the same holds at 1280 px
 
 ### Requirement: Loan operations finds failed bookings in the booking exceptions list
-`GET /api/applications?view=booking-exceptions` SHALL list, within the caller's case view, every BOOKING_FAILED case and every BOOKED case with no successful payout, and no case in another status. The console's "Booking exceptions" filter, for loan operations and the supervisor, SHALL word each row as its case page does: "Booking failed" with the latest cause; "Booked, not yet disbursed" when the latest payout attempt failed; "Booked, payout not started" when there is no payout attempt.
+`GET /api/v1/applications?view=booking-exceptions` SHALL list, within the caller's case view, every BOOKING_FAILED case and every BOOKED case with no successful payout, and no case in another status. The console's "Booking exceptions" filter, for loan operations and the supervisor, SHALL word each row as its case page does: "Booking failed" with the latest cause; "Booked, not yet disbursed" when the latest payout attempt failed; "Booked, payout not started" when there is no payout attempt.
 
 #### Scenario: Marco's booking exceptions
 - **GIVEN** Maria Santos's case is BOOKING_FAILED with the cause `unavailable` with "timeout"
 - **AND** Joel Reyes's case is BOOKING_FAILED with the cause `rejected` (`ALREADY_BOOKED`)
 - **AND** another case is BOOKING_PENDING_CHECK and another is DISBURSED
-- **WHEN** Marco Bautista requests `GET /api/applications?view=booking-exceptions`
+- **WHEN** Marco Bautista requests `GET /api/v1/applications?view=booking-exceptions`
 - **THEN** the response is 200 listing exactly Maria Santos's and Joel Reyes's cases, each with the status BOOKING_FAILED and its cause
 
 #### Scenario: The supervisor sees the same list
@@ -628,7 +628,7 @@ For a BOOKING_FAILED case, the case page SHALL show the latest cause's message (
 
 #### Scenario: An approver sees none
 - **GIVEN** the same cases
-- **WHEN** Rina Aquino requests `GET /api/applications?view=booking-exceptions`
+- **WHEN** Rina Aquino requests `GET /api/v1/applications?view=booking-exceptions`
 - **THEN** the response is 200 with an empty list
 
 #### Scenario: Booking exceptions filter in the console
