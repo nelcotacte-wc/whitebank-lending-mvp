@@ -8,7 +8,7 @@ import {
 import { ApplicationStatus, type Principal, Role, toDecimal } from '@whitebank-lending-mvp/core';
 import type { BookingAttempt } from './booking-attempt.entity';
 import type { Booking } from './booking.entity';
-import { disburseRequestFor, PayoutStep } from './payout-step';
+import { disburseRequestFor, PayoutStep, type PayoutRequest } from './payout-step';
 
 const ella: Principal = { userId: 'u-5', tenantId: 't-1', displayName: 'Ella Reyes', role: Role.LoanOperationsSupervisor, console: 'backoffice' };
 const booking = {
@@ -54,8 +54,8 @@ function setup(
   const attempts = { record, nextSequence: jest.fn().mockResolvedValue(2) };
   const move = jest.fn().mockResolvedValue({ version: START_VERSION + 1, sequence: 9 });
   const step = new PayoutStep(dataSource as never, port, 50, { move } as never, attempts as never);
-  const run = () =>
-    step.run({ principal: ella, booking, bookAttempt, requestKind: 'check', requestKey: 'key-c', requestFingerprint: 'fp', startVersion: START_VERSION });
+  const run = (extra: Partial<PayoutRequest> = {}) =>
+    step.run({ principal: ella, booking, bookAttempt, requestKind: 'check', requestKey: 'key-c', requestFingerprint: 'fp', startVersion: START_VERSION, ...extra });
   return { calls, manager, record, move, run };
 }
 
@@ -161,5 +161,23 @@ describe('PayoutStep', () => {
     const { record, run } = setup(() => Promise.reject(new TypeError('a bug')));
     await expect(run()).rejects.toThrow('a bug');
     expect(record).not.toHaveBeenCalled();
+  });
+
+  it('runs beforeRecord first in the transaction, before the application row is locked', async () => {
+    const { manager, record, run } = setup(() => Promise.resolve(disbursement()));
+    const beforeRecord = jest.fn().mockResolvedValue(undefined);
+    await run({ beforeRecord });
+
+    expect(beforeRecord).toHaveBeenCalledWith(manager);
+    expect(beforeRecord.mock.invocationCallOrder[0]).toBeLessThan(manager.findOne.mock.invocationCallOrder[0] as number);
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+
+  it('stores nothing and moves nothing when beforeRecord throws', async () => {
+    const { record, move, run } = setup(() => Promise.resolve(disbursement()));
+    await expect(run({ beforeRecord: () => Promise.reject(new Error('key used')) })).rejects.toThrow('key used');
+
+    expect(record).not.toHaveBeenCalled();
+    expect(move).not.toHaveBeenCalled();
   });
 });

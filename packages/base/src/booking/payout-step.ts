@@ -18,7 +18,7 @@ import {
   type ServiceUnavailableCause,
   toDecimal,
 } from '@whitebank-lending-mvp/core';
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 import { ApplicationLifecycle } from '../application-lifecycle/application-lifecycle';
 import { callWithDeadline } from '../decisioning/port-deadline';
 import { SERVICE_TIMEOUT_MS } from '../decisioning/service-caller';
@@ -43,6 +43,12 @@ export interface PayoutRequest {
   readonly requestFingerprint: string;
   /** The case version the payout starts from: the one this request's booking left, or the one a payout retry stated. */
   readonly startVersion: number;
+  /**
+   * Runs first inside the payout's short transaction, before the application row is locked. A request that has
+   * not stored its client key yet (a payout retry) takes the key's advisory lock here and looks the key up
+   * again (design D8); it throws to abandon the payout, and the transaction rolls back with nothing stored.
+   */
+  readonly beforeRecord?: (manager: EntityManager) => Promise<void>;
 }
 
 export type PayoutStepResult =
@@ -102,6 +108,7 @@ export class PayoutStep {
     const answer = await this.callService(request);
 
     return this.dataSource.transaction(async (manager) => {
+      await payout.beforeRecord?.(manager);
       const application = await lockApplication(manager, booking.applicationId, principal.tenantId);
       if (!application || application.status !== ApplicationStatus.Booked || application.version !== payout.startVersion) {
         return { kind: 'case_moved' } as const;

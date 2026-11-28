@@ -22,6 +22,14 @@ export function bookingCheckedReason(accountNumber: string, provider: string): s
   return `Checked and booked. Loan account ${accountNumber} (${provider}).`;
 }
 
+/**
+ * BOOKING_FAILED to BOOKED by a retry: "Booking retried with the same key; the earlier check stands. Loan account
+ * SIM-LA-000001 (Simulated core banking)." It names no person: the entry's structured actor is the retrier.
+ */
+export function bookingRetriedReason(accountNumber: string, provider: string): string {
+  return `Booking retried with the same key; the earlier check stands. Loan account ${accountNumber} (${provider}).`;
+}
+
 /** A failed book attempt that the core gave no answer to: its cause, and whether anything was created. */
 export function bookingUnavailableReason(cause: ServiceUnavailableCause): string {
   return cause === 'outage'

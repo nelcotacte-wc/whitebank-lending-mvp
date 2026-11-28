@@ -29,14 +29,12 @@ import type { BookingAttempt } from './booking-attempt.entity';
 import { BookingAttemptsRepository } from './booking-attempts.repository';
 import { BOOKING_CHECK_BOOKING_CONSTRAINT, BOOKING_CHECK_KEY_CONSTRAINT, BookingChecksRepository } from './booking-checks.repository';
 import { type BookingKeyUse, BookingRequestKeys } from './booking-request-keys';
-import {
-  BOOKING_REQUEST_OUTCOME_KEY_CONSTRAINT,
-  BookingRequestOutcomesRepository,
-} from './booking-request-outcomes.repository';
-import { BookingRequestOutcomeKind, BookingRequestPayoutOutcome, type BookingRequestOutcome } from './booking-request-outcome.entity';
+import { BookingRequestOutcomesRepository } from './booking-request-outcomes.repository';
+import { BookingRequestOutcomeKind, type BookingRequestOutcome } from './booking-request-outcome.entity';
 import type { StaffDirectory } from './booking-view';
 import type { Booking } from './booking.entity';
 import { BookingsRepository } from './bookings.repository';
+import { recordCompletedByAnother } from './completed-by-another';
 import { bookAttemptColumns, checkReasonFor, CoreBookingCall, loanAccountRequestFor } from './core-booking-call';
 import { PayoutStep } from './payout-step';
 
@@ -207,33 +205,12 @@ export class CheckBookingService {
     if (payout.kind === 'recorded') {
       return this.resultOf(principal, booking.applicationId, [bookAttempt, payout.attempt], null);
     }
-    const outcome = await this.recordCompletedByAnother(principal, booking, idempotencyKey, bookedVersion);
+    const outcome = await recordCompletedByAnother(this.dataSource, this.outcomes, principal, booking, {
+      key: idempotencyKey,
+      kind: BookingRequestOutcomeKind.Check,
+      bookedVersion,
+    });
     return this.resultOf(principal, booking.applicationId, [bookAttempt], outcome);
-  }
-
-  /** A short transaction that stores the request's outcome row; a row already stored under this key is returned instead. */
-  private async recordCompletedByAnother(principal: Principal, booking: Booking, requestKey: string, bookedVersion: number): Promise<BookingRequestOutcome> {
-    try {
-      return await this.dataSource.transaction((manager) =>
-        this.outcomes.record(manager, {
-          tenantId: principal.tenantId,
-          requestKey,
-          requestKind: BookingRequestOutcomeKind.Check,
-          bookingId: booking.id,
-          applicationId: booking.applicationId,
-          payoutOutcome: BookingRequestPayoutOutcome.CompletedByAnotherRequest,
-          resultingVersion: bookedVersion,
-        }),
-      );
-    } catch (error) {
-      if (isUniqueViolationOn(error, [BOOKING_REQUEST_OUTCOME_KEY_CONSTRAINT])) {
-        const stored = await this.outcomes.findByRequestKey(requestKey);
-        if (stored) {
-          return stored;
-        }
-      }
-      throw error;
-    }
   }
 
   /**
