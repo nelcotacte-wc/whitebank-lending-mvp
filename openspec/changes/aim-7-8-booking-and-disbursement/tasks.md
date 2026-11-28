@@ -131,11 +131,11 @@ destination in the port and the simulator, and the loan account and disbursement
 
 ## 4. Booking API: transitions and submit (AIM-7) [backend-dev]
 
-- [ ] 4.1 Add the five transition rows from design D1 to `APPLICATION_TRANSITIONS`, with
+- [x] 4.1 Add the five transition rows from design D1 to `APPLICATION_TRANSITIONS`, with
   their guards. Every row is made by staff roles, and BOOKED → DISBURSED names two. The
   lifecycle mechanics don't change. Update the lifecycle README's table to match. Verify: the
   lifecycle unit tests pass, and the route audit still passes at start-up.
-- [ ] 4.2 Implement `SubmitBookingService` and `POST /api/applications/:id/booking` per design
+- [x] 4.2 Implement `SubmitBookingService` and `POST /api/applications/:id/booking` per design
   D3:
   - the idempotency lookup across all three key columns, comparing the user and the
     fingerprint `{ action, applicationId, body }`, and the key's advisory lock at insert
@@ -151,7 +151,7 @@ destination in the port and the simulator, and the loan account and disbursement
 
   `GET /api/applications/:id` returns `booking` and `actions.submitBooking`. Verify: the route
   audit passes at start-up, and the README lists the endpoint (documenter).
-- [ ] 4.3 [qa-tester] Write API e2e tests. Verify these pass:
+- [x] 4.3 [qa-tester] Write API e2e tests. Verify these pass:
   - loan-booking › "F1, Marco submits Maria Santos's booking", "F2, Marco submits Joel Reyes's
     booking", "The server creates the booking's keys"
   - loan-booking › "Destination of 9 digits", "Destination of 17 digits, with letters or with
