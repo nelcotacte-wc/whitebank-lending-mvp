@@ -5,7 +5,7 @@ Every requirement ID in the WhiteBank Lending PRD (Draft v0.1, 139 IDs), mapped 
 Columns:
 - **Coverage** (design scope for this release): **MVP** the design covers it within the mechanics' scope; **Partial** some of it, the rest deferred; **Deferred** not in this release, with the reason.
 - **Design element**: the architecture section (§n) that answers it; the [README](README.md) maps each section to its file.
-- **Delivery or reason**: the AIM item and its state, or why it is deferred. States: Built (`main`), In progress (2-3) = `feat/AIM-2-3-application-and-decision`, In progress (7-8 core) = `feat/AIM-7-8-independent-core`, Planned. "No item" means the design covers it but no ticket does yet (a gap in §14).
+- **Delivery or reason**: the AIM item and its state, or why it is deferred. States: Built (`main`), Built (7-8 core, not merged) = `feat/AIM-7-8-independent-core`, done and archived on the branch but not yet merged, Planned. "No item" means the design covers it but no ticket does yet (a gap in §14).
 
 Deferral reasons:
 - *Mechanics scope*: one personal loan from application to booking, staff only, web only; no borrower-facing app, rest of the platform, production ML model, production infrastructure, real providers, real money or regulatory reports.
@@ -44,8 +44,8 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 | LND-PC-002 | Amount, tenor, pricing grid, fees | Partial | §1 P1, §5 | Limits, grade rates, 2% fee seeded: AIM-1, Built. No segment, channel or promo pricing. |
 | LND-PC-003 | Configurable form fields | Deferred | — | Won't: configuration editors (mechanics scope). |
 | LND-PC-004 | Document checklists per product | Deferred | — | No documents in scope (mechanics scope). |
-| LND-PC-005 | Versioned config with publish workflow and maker-checker | Partial | §1 P1, §9 immutable versions | Immutable versions: AIM-1 Built, scorecard AIM-3 In progress (2-3). Publish workflow Won't (F8). |
-| LND-PC-006 | In-flight applications keep their version | MVP | §5 pinned versions | AIM-2, In progress (2-3). |
+| LND-PC-005 | Versioned config with publish workflow and maker-checker | Partial | §1 P1, §9 immutable versions | Immutable versions: AIM-1 Built, scorecard AIM-3 Built (main). Publish workflow Won't (F8). |
+| LND-PC-006 | In-flight applications keep their version | MVP | §5 pinned versions | AIM-2, Built (main). |
 | LND-PC-007 | Export and import config | Deferred | — | One local environment; seed data only. |
 | LND-PC-008 | Eligibility pre-check API | Deferred | — | Mechanics scope: no borrower or marketing channel. |
 | LND-PC-009 | Secured-loan settings | Deferred | — | Personal loan only; collateral Won't. |
@@ -55,12 +55,12 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 | ID | Topic | Coverage | Design element | Delivery or reason |
 |---|---|---|---|---|
 | LND-INT-001 | Embeddable journey for the bank's apps | Deferred | §2b | Mechanics scope: no borrower-facing app. `apps/web` placeholder Built (AIM-1). |
-| LND-INT-002 | Pre-fill from core and KYC | Partial | §5 Party | Seeded applicant chosen by the officer: AIM-2, In progress (2-3). No core customer read. |
+| LND-INT-002 | Pre-fill from core and KYC | Partial | §5 Party | Seeded applicant chosen by the officer: AIM-2, Built (main). No core customer read. |
 | LND-INT-003 | Save and resume | Deferred | §6 (one-request submit) | Not required by the mechanics; drafts AIM-16 (Should), Planned. |
-| LND-INT-004 | Calculator and offer from core calculation | Partial | §4 core quote, §8 | Quote for the offer is in the design; no item (G-1). Borrower calculator Deferred (no borrower channel). |
-| LND-INT-005 | Staff-assisted intake | MVP | §6 capture, §8a | AIM-2, In progress (2-3). |
-| LND-INT-006 | Consent capture with version, time, channel | MVP | §5 ConsentRecord, §6 | AIM-2, In progress (2-3). |
-| LND-INT-007 | Duplicate detection | MVP | §6 guard, §9 | AIM-2, In progress (2-3). |
+| LND-INT-004 | Calculator and offer from core calculation | Partial | §4 core quote, §8 | Core quote: AIM-7, Built (7-8 core, not merged) (G-1 closed). Offer from the quote: AIM-6, Planned. Borrower calculator Deferred (no borrower channel). |
+| LND-INT-005 | Staff-assisted intake | MVP | §6 capture, §8a | AIM-2, Built (main). |
+| LND-INT-006 | Consent capture with version, time, channel | MVP | §5 ConsentRecord, §6 | AIM-2, Built (main). |
+| LND-INT-007 | Duplicate detection | MVP | §6 guard, §9 | AIM-2, Built (main). |
 | LND-INT-010 | Email and file intake with OCR | Deferred | — | Won't: F4 (mechanics scope). |
 | LND-INT-011 | Lead capture, pre-approved offers | Deferred | — | Mechanics scope: no borrower or marketing channel. |
 
@@ -68,17 +68,17 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 
 | ID | Topic | Coverage | Design element | Delivery or reason |
 |---|---|---|---|---|
-| LND-WF-001 | Configurable workflow stages | Partial | §6 status machine | One fixed machine: AIM-2, In progress (2-3). Per-product configuration Deferred. |
-| LND-WF-002 | Queues and assignment | Partial | §9 case visibility | Case list by role and status: AIM-2, In progress (2-3). Queues AIM-17 (Should), Planned. |
+| LND-WF-001 | Configurable workflow stages | Partial | §6 status machine | One fixed machine: AIM-2, Built (main). Per-product configuration Deferred. |
+| LND-WF-002 | Queues and assignment | Partial | §9 case visibility | Case list by role and status: AIM-2, Built (main). Queues AIM-17 (Should), Planned. |
 | LND-WF-003 | SLA timers and escalation | Partial | — | SLA chips AIM-17 (Should), Planned. Escalation and calendars Won't. |
 | LND-WF-004 | Approval matrix with delegated authority | Partial | §6 approve guard | Amount and grade: AIM-5, Planned; authority rows AIM-1, Built. Product and exception dimensions Deferred. |
 | LND-WF-005 | Maker-checker on approval, override, booking, disbursement | MVP | §6, §9 | Override and approval AIM-4/AIM-5, Planned; booking and payout under one check AIM-7/AIM-8 (slice 4b), Planned (G-5). |
-| LND-WF-006 | Unified case view | Partial | §7, §9 | Case page: AIM-2/AIM-3, In progress (2-3). No documents, relationship data or notes. |
+| LND-WF-006 | Unified case view | Partial | §7, §9 | Case page: AIM-2/AIM-3, Built (main). No documents, relationship data or notes. |
 | LND-WF-007 | Information requests to the borrower | Partial | §6 INFO_REQUESTED (Deferred) | AIM-14 (Should), Planned; status missing from delivery (G-22). |
 | LND-WF-008 | Credit memo | Deferred | — | Not needed for the mechanics' review. |
 | LND-WF-009 | Counter-offer accepted or rejected | Partial | §6, §8b | Counter-offer AIM-4, acceptance AIM-6, Planned. Rejection Deferred (no borrower channel). |
 | LND-WF-010 | Credit committee | Deferred | — | Won't: unreachable for this product (A-16). |
-| LND-WF-011 | Full history with before and after values | MVP | §5 CaseEvent, §6 | AIM-2, In progress (2-3). |
+| LND-WF-011 | Full history with before and after values | MVP | §5 CaseEvent, §6 | AIM-2, Built (main). |
 | LND-WF-012 | Withdrawal, expiry, cancellation | Partial | §6 WITHDRAWN (Deferred) | Withdraw AIM-15 (Should), Planned; status missing (G-22). Expiry Won't. |
 
 ## 6.4 Documents and e-signature (DOC)
@@ -109,9 +109,9 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 | ID | Topic | Coverage | Design element | Delivery or reason |
 |---|---|---|---|---|
 | LND-BKG-001 | Pre-booking checklist | Partial | §6 booking guards | Approved, accepted, signed: slice 4b, Planned. Disclosure (G-2) and re-screen (G-3) Deferred. |
-| LND-BKG-002 | Core account created, reference kept | MVP | §4, §5, §8 | Core side AIM-7, In progress (7-8 core); lending side slice 4b, Planned. |
-| LND-BKG-003 | Disbursement, incl. third party and split | Partial | §4 DisbursementPort, §6 | One payout per account: AIM-8, In progress (7-8 core) and slice 4b, Planned. Destination missing (G-24); split Deferred. |
-| LND-BKG-004 | Idempotent booking | MVP | §6, §8c, §9 | Core key ledger AIM-7/AIM-8, In progress (7-8 core); maker key slice 4b, Planned. |
+| LND-BKG-002 | Core account created, reference kept | MVP | §4, §5, §8 | Core side AIM-7, Built (7-8 core, not merged); lending side slice 4b, Planned. |
+| LND-BKG-003 | Disbursement, incl. third party and split | Partial | §4 DisbursementPort, §6 | One payout per account: AIM-8, Built (7-8 core, not merged) and slice 4b, Planned. Destination missing (G-24); split Deferred. |
+| LND-BKG-004 | Idempotent booking | MVP | §6, §8c, §9 | Core key ledger AIM-7/AIM-8, Built (7-8 core, not merged); maker key slice 4b, Planned. |
 | LND-BKG-005 | Failure handling and exception queue | Partial | §6 BOOKING_FAILED, §8c | AIM-9, Planned (G-11). No reconciliation report. |
 | LND-BKG-006 | Staged disbursement | Deferred | — | Phase 2. |
 
@@ -121,7 +121,7 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 |---|---|---|---|---|
 | LND-SS-001 | Borrower status tracker | Deferred | — | Mechanics scope: no borrower-facing app. |
 | LND-SS-002 | Offer review with disclosure | Partial | §6 offer acceptance | Staff record acceptance: AIM-6, Planned (A-15). Disclosure AIM-11 (Should). |
-| LND-SS-003 | Loan view read from core | Partial | §4 find account, §5 | Staff view through the core port: port AIM-7, In progress (7-8 core); screen slice 4b, Planned. No borrower dashboard. |
+| LND-SS-003 | Loan view read from core | Partial | §4 find account, §5 | Staff view through the core port: port AIM-7, Built (7-8 core, not merged); screen slice 4b, Planned. No borrower dashboard. |
 | LND-SS-004 | Repayment and auto-debit | Deferred | — | Mechanics scope: ends at booking. |
 | LND-SS-005 | Statements and certificates | Deferred | — | As above. |
 | LND-SS-006 | Payoff quotes | Deferred | — | As above. |
@@ -168,7 +168,7 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 | LND-PLT-001 | Reuse backoffice identity, SSO, MFA | Partial | §2 (MVP-only identity), §9 | Seeded staff sign-in: AIM-1, Built (ADR-002). SSO and MFA Won't. |
 | LND-PLT-002 | Multi-tenant isolation | Deferred | §5 tenant id | Phase 2. |
 | LND-PLT-003 | Branding and localisation | Deferred | — | One bank, PHP and en-PH. |
-| LND-PLT-004 | Immutable, searchable audit log | Partial | §5 CaseEvent, §9 | Case history AIM-2, In progress (2-3). Audit view AIM-12 (Should); sign-ins and reads not audited (G-27). |
+| LND-PLT-004 | Immutable, searchable audit log | Partial | §5 CaseEvent, §9 | Case history AIM-2, Built (main). Audit view AIM-12 (Should); sign-ins and reads not audited (G-27). |
 | LND-PLT-005 | Holiday calendars | Deferred | — | Won't. |
 | LND-PLT-006 | Feature flags | Deferred | — | One fixed module set. |
 
@@ -177,12 +177,12 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 | ID | Topic | Coverage | Design element | Delivery or reason |
 |---|---|---|---|---|
 | LND-DEC-001 | No-code rules editor | Deferred | — | Won't: F8 (mechanics scope). |
-| LND-DEC-002 | Rule types | Partial | §7 | Knockouts, triggers, derived DTI and income variance: rule set AIM-1 Built, engine AIM-3 In progress (2-3). No warnings or pricing adjustments. |
+| LND-DEC-002 | Rule types | Partial | §7 | Knockouts, triggers, derived DTI and income variance: rule set AIM-1 Built, engine AIM-3 Built (main). No warnings or pricing adjustments. |
 | LND-DEC-003 | Versioned rule sets, publish, effective dates | Partial | §1 P1, §7 | Immutable versions: AIM-1, AIM-3. No publish workflow or dates. |
 | LND-DEC-004 | Test harness | Deferred | §7 replay | Won't: F8. Replay re-runs one stored decision (AIM-3). |
-| LND-DEC-005 | Bands and auto-approval limit | MVP | §7 | AIM-3, In progress (2-3). |
-| LND-DEC-006 | Referral triggers | Partial | §7 | Seven triggers: AIM-3, In progress (2-3). No policy-exception, related-party or confidence trigger. |
-| LND-DEC-007 | Decline reason codes for borrowers | Partial | §7 reason codes | Staff wording: AIM-3, In progress (2-3). Borrower wording Deferred (no borrower channel). |
+| LND-DEC-005 | Bands and auto-approval limit | MVP | §7 | AIM-3, Built (main). |
+| LND-DEC-006 | Referral triggers | Partial | §7 | Seven triggers: AIM-3, Built (main). No policy-exception, related-party or confidence trigger. |
+| LND-DEC-007 | Decline reason codes for borrowers | Partial | §7 reason codes | Staff wording: AIM-3, Built (main). Borrower wording Deferred (no borrower channel). |
 | LND-DEC-008 | External decision engine | Deferred | — | One built-in engine is enough for the mechanics. |
 | LND-DEC-009 | Champion/challenger | Deferred | — | Phase 2. |
 
@@ -190,10 +190,10 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 
 | ID | Topic | Coverage | Design element | Delivery or reason |
 |---|---|---|---|---|
-| LND-AIS-001 | Score, grade, PD, terms, reasons in 2 s | Partial | §7, §11 | AIM-3, In progress (2-3). No PD; not timed. |
+| LND-AIS-001 | Score, grade, PD, terms, reasons in 2 s | Partial | §7, §11 | AIM-3, Built (main). No PD; not timed. |
 | LND-AIS-002 | Bureau, application and core features | Partial | §7 | Bureau and application only: AIM-3. No core behavioural data. |
 | LND-AIS-003 | Explainable reasons | Partial | §7 | Score breakdown and staff reasons: AIM-3. No borrower mapping. |
-| LND-AIS-004 | Cold-start scorecard | MVP | §7 | AIM-3, In progress (2-3) (A-25). |
+| LND-AIS-004 | Cold-start scorecard | MVP | §7 | AIM-3, Built (main) (A-25). |
 | LND-AIS-005 | Tenant-trained models | Deferred | — | Mechanics scope: no production ML model. |
 | LND-AIS-006 | Pooled models | Deferred | — | Phase 2. |
 | LND-AIS-007 | Shadow mode | Deferred | — | Won't (mechanics scope). |
@@ -207,13 +207,13 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 
 | ID | Topic | Coverage | Design element | Delivery or reason |
 |---|---|---|---|---|
-| LND-IH-001 | Standard contract per category | MVP | §4, §12 | Bureau, KYC/AML AIM-3 In progress (2-3); core, disbursement AIM-7/AIM-8 In progress (7-8 core); e-sign AIM-6 Planned. |
+| LND-IH-001 | Standard contract per category | MVP | §4, §12 | Bureau, KYC/AML AIM-3 Built (main); core, disbursement AIM-7/AIM-8 Built (7-8 core, not merged); e-sign AIM-6 Planned. |
 | LND-IH-002 | Per-tenant providers, vaulted credentials | Deferred | §12 | Mechanics scope: no real providers. |
 | LND-IH-003 | Timeouts, retries, breakers, fallback | Partial | §8c, §8d, §12 | Deadline and referral AIM-3; core retry AIM-7 core side and AIM-9, Planned. No automatic retry. |
 | LND-IH-004 | Raw call log | Partial | §7 decision record, §12 | Results in the record: AIM-3. No raw log. |
 | LND-IH-005 | Result caching | Deferred | §12 | Deterministic simulations. |
 | LND-IH-006 | Cost tracking | Deferred | §12 | No paid provider. |
-| LND-IH-007 | Simulated provider per adapter | Partial | §4, §12 | AIM-3 In progress (2-3); AIM-7/AIM-8 In progress (7-8 core). No malformed replies or delays. |
+| LND-IH-007 | Simulated provider per adapter | Partial | §4, §12 | AIM-3 Built (main); AIM-7/AIM-8 Built (7-8 core, not merged). No malformed replies or delays. |
 | LND-IH-008 | Provider mode and labels | Partial | §4, §12 | Labels: AIM-3, AIM-7/AIM-8. Simulated is the only mode. |
 | LND-IH-009 | Conformance suite | Partial | §12 | Port and adapter tests in AIM-3, AIM-7/AIM-8; not reusable. |
 
@@ -225,7 +225,7 @@ Detail in [§11](08-deployment-and-nfr.md#11-non-functional-targets).
 |---|---|---|---|---|
 | LND-NFR-001 | Availability | Deferred | §10 | Mechanics scope: no production infrastructure. |
 | LND-NFR-002 | API latency | Deferred | §11 | Not measured. |
-| LND-NFR-003 | Decision time | Partial | §7, §8d, §11 | Deadlines: AIM-3, In progress (2-3). Not load-tested (G-10). |
+| LND-NFR-003 | Decision time | Partial | §7, §8d, §11 | Deadlines: AIM-3, Built (main). Not load-tested (G-10). |
 | LND-NFR-004 | Volume and concurrency | Deferred | §10 | One instance. |
 | LND-NFR-005 | No lost applications; outage → referral | Partial | §6, §8c, §8d | AIM-3; AIM-7 core side; AIM-9, Planned. No HA. |
 | LND-NFR-006 | RPO and RTO | Deferred | §10 | No backups. |
@@ -233,7 +233,7 @@ Detail in [§11](08-deployment-and-nfr.md#11-non-functional-targets).
 | LND-NFR-008 | Encryption and vault | Deferred | §10 | Loopback only; synthetic data. |
 | LND-NFR-009 | RBAC, ABAC, MFA | Partial | §9 | RBAC AIM-1 Built; case views AIM-2; authority AIM-5 Planned. No MFA. |
 | LND-NFR-010 | Pen test, ASVS | Partial | §9, §11 | Security review per sensitive change; secrets scan in CI (AIM-1). |
-| LND-NFR-011 | Reproducible decisions | MVP | §7 | AIM-3, In progress (2-3). |
+| LND-NFR-011 | Reproducible decisions | MVP | §7 | AIM-3, Built (main). |
 | LND-NFR-012 | Observability | Partial | §11 | Request ids: AIM-1, Built. No metrics or tracing. |
 | LND-NFR-013 | Accessibility, 10-minute application | Partial | §11 | Responsive staff screens (every UI item); no borrower journey. |
 | LND-NFR-014 | Localisation | Deferred | — | PHP and en-PH only. |
@@ -244,15 +244,15 @@ Detail in [§11](08-deployment-and-nfr.md#11-non-functional-targets).
 
 | ID | Topic | Coverage | Design element | Delivery or reason |
 |---|---|---|---|---|
-| LND-CMP-001 | Granular, revocable consents | Partial | §5 ConsentRecord | Three consents: AIM-2, In progress (2-3). No revocation. |
-| LND-CMP-002 | Disclosure before signing | Deferred | §6 offer acceptance (Deferred) | Mechanics don't require it; AIM-11 (Should); needs the core quote (G-1, G-2). |
+| LND-CMP-001 | Granular, revocable consents | Partial | §5 ConsentRecord | Three consents: AIM-2, Built (main). No revocation. |
+| LND-CMP-002 | Disclosure before signing | Deferred | §6 offer acceptance (Deferred) | Mechanics don't require it; AIM-11 (Should); needs the core quote, built in AIM-7 (G-2). |
 | LND-CMP-003 | Bureau data submission | Deferred | — | Mechanics scope: no regulatory reports. |
 | LND-CMP-004 | Data privacy controls | Deferred | — | Synthetic data only; masked ID AIM-13 (Should). |
-| LND-CMP-005 | AML at onboarding and before disbursement | Partial | §6, §7, §9 | Onboarding: AIM-3, In progress (2-3). Re-screen AIM-18 (Could), Planned (G-3). |
+| LND-CMP-005 | AML at onboarding and before disbursement | Partial | §6, §7, §9 | Onboarding: AIM-3, Built (main). Re-screen AIM-18 (Could), Planned (G-3). |
 | LND-CMP-006 | Related-party controls | Deferred | — | No insider data; not needed for the slice. |
 | LND-CMP-007 | Fair lending | Partial | §7 reason codes | Reason codes: AIM-3. Prohibited features and fairness Deferred. |
 | LND-CMP-008 | Model risk governance | Deferred | — | Mechanics scope: no production model. |
 | LND-CMP-009 | Fair collection | Deferred | — | Collections Won't. |
-| LND-CMP-010 | Tamper-evident audit trail | Partial | §5, §9 | Append-only records: AIM-2/AIM-3, In progress (2-3). Hash chain AIM-19 (Could); data access not logged (G-27). |
+| LND-CMP-010 | Tamper-evident audit trail | Partial | §5, §9 | Append-only records: AIM-2/AIM-3, Built (main). Hash chain AIM-19 (Could); data access not logged (G-27). |
 | LND-CMP-011 | Segregation of duties | MVP | §6, §9 | Roles AIM-1 Built; maker-checker AIM-5, AIM-7, Planned. |
 | LND-CMP-012 | Data residency | Deferred | §10 | Local run only. |
