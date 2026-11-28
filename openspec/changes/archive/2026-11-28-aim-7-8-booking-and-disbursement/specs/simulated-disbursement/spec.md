@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: A disbursement pays the given amount against a simulated loan account
-A disbursement request gives a tenant, an idempotency key (UUID), a loan account number, an amount and a destination account (a synthetic account number of 10 to 16 digits). The simulated disbursement service SHALL store one disbursement with its destination account, and return its reference, the account number, the amount, the destination account and the time it was made. The service SHALL pay exactly the amount given and SHALL NOT decide between net and gross proceeds. It SHALL check only the destination account's format and SHALL treat it as synthetic, never as a real account.
+A disbursement request gives a tenant, an idempotency key (UUID), a loan account number, an amount and a synthetic destination account of 10 to 16 digits. The service SHALL store one disbursement with its destination and return its reference, account number, amount, destination and time. It SHALL pay exactly the amount given, SHALL NOT decide between net and gross proceeds, and SHALL check only the destination's format, never treating it as a real account.
 
 #### Scenario: Disbursing net proceeds
 - **GIVEN** a simulated loan account with principal 120000.00

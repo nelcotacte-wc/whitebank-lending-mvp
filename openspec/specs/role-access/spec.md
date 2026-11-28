@@ -83,6 +83,22 @@ The system SHALL let a user call an endpoint only when the user's role is one th
 | `POST /api/v1/applications/:id/approval-decision` | no | staff console | approver |
 | `POST /api/v1/applications/:id/offer` | no | staff console | loan officer |
 | `POST /api/v1/applications/:id/offer-acceptance` | no | staff console | loan officer |
+| `POST /api/v1/applications/:id/booking` | no | staff console | loan operations |
+| `POST /api/v1/applications/:id/booking/check` | no | staff console | loan operations supervisor |
+| `POST /api/v1/applications/:id/booking/retry` | no | staff console | loan operations |
+| `POST /api/v1/applications/:id/disbursement/retry` | no | staff console | loan operations |
+
+#### Scenario: Other staff roles cannot submit a booking
+- **GIVEN** Maria Santos's case is OFFER_ACCEPTED
+- **WHEN** Paolo Tan (loan officer), Rina Aquino (approver) and Ella Reyes (loan operations supervisor) each call `POST /api/v1/applications/:id/booking` for it with a valid body and a new `Idempotency-Key`
+- **THEN** each response is 403 with code `ROLE_NOT_ALLOWED`
+- **AND** the case is still OFFER_ACCEPTED with the same version, no booking and no new history entry
+
+#### Scenario: Loan operations cannot check a booking
+- **GIVEN** Maria Santos's case is BOOKING_PENDING_CHECK, submitted by Marco Bautista
+- **WHEN** Marco Bautista, loan operations, calls `POST /api/v1/applications/:id/booking/check` for it with a valid body and a new `Idempotency-Key`
+- **THEN** the response is 403 with code `ROLE_NOT_ALLOWED`
+- **AND** nothing is sent to the simulated core banking service, and the case is still BOOKING_PENDING_CHECK with the same version and no new history entry
 
 ### Requirement: The current role and status are checked on every request
 The system SHALL check, on every request, that the session's user still exists, is still active and still has the role the session was issued for. If any of these no longer holds, the request SHALL be refused with 401 and code `SESSION_INVALID`, even before the session's expiry time.
