@@ -3,6 +3,7 @@ import { buildDataSourceOptions } from '../database/database-config';
 import { runSeed } from '../seed/run-seed';
 import { SEED_IDS } from '../seed/seed-ids';
 import { connectTestDatabase, testAppDatabaseConfig, truncateAll } from '../testing/test-database';
+import { ScopeBookingRequestKeysByTenant1796428800000 } from './1796428800000-ScopeBookingRequestKeysByTenant';
 
 const DEMO_PASSWORD = 'WhiteBank-Demo-2026';
 const PERMISSION = /permission denied|must be owner|insufficient privilege/i;
@@ -686,6 +687,57 @@ describe('bookings, checks, request outcomes and booking attempts (loan-booking 
       ).rejects.toThrow(/unique constraint "booking_attempts_one_succeeded_disburse"/);
 
       expect(await count('booking_attempts', `booking_id = $1 AND kind = 'disburse' AND outcome = 'succeeded'`, [bookingId])).toBe(1);
+    });
+  });
+
+  describe('request keys are scoped to the tenant (follow-up migration ScopeBookingRequestKeysByTenant)', () => {
+    const constraintNames = async (table: string): Promise<string[]> => {
+      const rows: { conname: string }[] = await owner.query(
+        `SELECT conname FROM pg_constraint WHERE conrelid = $1::regclass AND contype = 'u' ORDER BY conname`,
+        [table],
+      );
+      return rows.map((row) => row.conname);
+    };
+    const uniqueColumns = async (table: string, name: string): Promise<string> => {
+      const rows: { definition: string }[] = await owner.query(
+        `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid = $1::regclass AND conname = $2`,
+        [table, name],
+      );
+      return firstRow(rows).definition;
+    };
+
+    it('stores each request key per tenant, and indexes the attempts by tenant and application', async () => {
+      expect(await uniqueColumns('booking_attempts', 'booking_attempts_tenant_id_request_key_kind_key')).toBe('UNIQUE (tenant_id, request_key, kind)');
+      expect(await uniqueColumns('booking_request_outcomes', 'booking_request_outcomes_tenant_id_request_key_key')).toBe(
+        'UNIQUE (tenant_id, request_key)',
+      );
+      expect(await constraintNames('booking_attempts')).not.toContain('booking_attempts_request_key_kind_key');
+      expect(await constraintNames('booking_request_outcomes')).not.toContain('booking_request_outcomes_request_key_key');
+      const indexes: { indexdef: string }[] = await owner.query(
+        `SELECT indexdef FROM pg_indexes WHERE tablename = 'booking_attempts' AND indexname = 'booking_attempts_tenant_application_idx'`,
+      );
+      expect(firstRow(indexes).indexdef).toContain('(tenant_id, application_id)');
+    });
+
+    it('goes down to the global uniques and up again without losing either, inside one rolled-back transaction', async () => {
+      const migration = new ScopeBookingRequestKeysByTenant1796428800000();
+      const runner = owner.createQueryRunner();
+      await runner.connect();
+      try {
+        await runner.startTransaction();
+        await migration.down(runner);
+        const down: { conname: string }[] = await runner.query(
+          `SELECT conname FROM pg_constraint WHERE conrelid IN ('booking_attempts'::regclass, 'booking_request_outcomes'::regclass) AND contype = 'u'`,
+        );
+        expect(down.map((row) => row.conname)).toEqual(
+          expect.arrayContaining(['booking_attempts_request_key_kind_key', 'booking_request_outcomes_request_key_key']),
+        );
+        await migration.up(runner);
+      } finally {
+        await runner.rollbackTransaction();
+        await runner.release();
+      }
+      expect(await constraintNames('booking_attempts')).toContain('booking_attempts_tenant_id_request_key_kind_key');
     });
   });
 });
