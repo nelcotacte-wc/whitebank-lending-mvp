@@ -252,7 +252,7 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - I make every commit myself.
 - **Ownership check (me)**: *What it does:* every business endpoint of the staff API is now served under `/api/v1`, switched on in one place (`bootstrap.ts`) with Nest's built-in URI versioning, while `/api/health` and `/api/docs` keep their paths so the Compose healthcheck doesn't move. An unversioned or unknown-version path answers a 404 problem detail with no fallback to v1, so a missed call site fails loudly instead of working by accident. Both consoles and the API tests build their paths from one constant, `API_V1_BASE_PATH`, so nothing hard-codes the version. Nothing else changed: the route audit still refuses to start the API if any versioned route lacks an access rule, `instance` carries the path the caller used, and roles, bodies and error codes are the same. I walked F1, F2 and an authority breach through both consoles on this branch's own stack, and checked that the API itself, not just the disabled button, refuses Ben's approval above ₱250,000 with `AUTHORITY_EXCEEDED`. *Why this way:* I chose URI versioning over headers because the version then shows in every log line, problem detail and test, and callers need nothing but the path (ADR-005); I versioned now, while there are 13 routes, because the same move gets more expensive with every slice; only a breaking change bumps the version and the old one stays until both consoles have moved, so a v2 can never break a console; I waited for slice 3 to reach main so I wasn't rewriting files it was still editing, and want this merged before slice 4b and the AIM-10 harness so they start from the constant; I kept it to paths only, so case-sensitive routing went to AIM-26 and the shared sign-in throttle for a future v2 is deferred in the ADR amendment; and I had a baseline of every test file's assertions taken before any code, which still needed a review to catch three tests that passed for the wrong reason.
 
-### AIM-10 (part 1) Browser test harness and the journeys main supports — 2026-11-28 (draft by Claude; full rerun after the rebase still open)
+### AIM-10 (part 1) Browser test harness and the journeys main supports — 2026-11-28
 - **Asked Claude to**: build AIM-10 part 1, a Playwright harness against the Docker Compose stack with Chromium only and desktop (1280 px) and phone (360 px) projects, plus the journeys `main` supports: sign-in per role, capture, the three automated outcomes, the decision record and replay, unauthorized actions and duplicate submit. Part 2 (F1, F2, booking, disbursement, failure-and-retry) waited for slices 3 and 4b when asked; slice 3 has since merged, so it now waits for slice 4b.
 - **Context given**: BACKLOG.md (AIM-10), AGENTS.md, the `browser-journeys` and `local-stack` specs, the seed-data and staff-sign-in specs, the automated-decision outcome table, and the lane limits set by me: stay out of slices 3 and 4b's files, ask before every `docker compose` start, stop or down, synthetic data only, and no personal data in kept traces.
 - **Claude produced**:
@@ -262,16 +262,20 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - The `apps/e2e` README, the AGENTS.md routing row, and the BACKLOG and decisions records for AIM-10.
   - Agent routing: explorer, implementer, web-e2e, product-analyst and documenter did their parts; proposal-verifier, reviewer (spec review and code review) and security-reviewer reviewed in fresh context.
 - **How it was verified**:
-  - **Runs before the third code review's fixes** (2026-11-28, on a freshly reset e2e stack). The full rerun after the rebase onto main is task 11.3. The third review's changes to sign-in and setup have so far been typechecked only.
-    - full run: 52 of 52 passed
-    - `check-evidence.mjs e2e`: all checks pass, which means a full run and no password in any kept file, including the decoded HTML report
+  - **Final run on the rebased tree** (2026-11-28, `main` at `2e82a62` plus the five AIM-10 commits, on a freshly reset and rebuilt e2e stack whose consoles call `/api/v1`):
+    - full run: 52 of 52 passed at both widths
+    - `check-evidence.mjs e2e`: all checks pass, which means every journey file ran, and no password is in any kept file, including the decoded HTML report
     - self-checks: all 19 evidence checks pass, including deliberate failures that prove a trace and a screenshot are kept, and that no password reaches traces or error context
-    - workspace: lint, typecheck and build 27 of 27; tests 13 of 13
-  - **On the current code:**
     - `pnpm test` for `apps/e2e` (harness checks, no stack and no browser): 28 passed
-    - lint and typecheck pass
-    - `openspec validate --strict` passes
-    - both evidence checks still pass on the earlier reports
+    - workspace: lint, typecheck and build 27 of 27
+    - tests:
+      - the turbo run gave 12 of 13; the failure is explained below
+      - `apps/api` and `packages/base` were rerun on their own databases: 2,180 of 2,180 and 1,002 of 1,002
+    - `openspec validate --strict` passes, for this change and for all 18 specs and changes
+  - **The turbo test run was contaminated, and I found out why:**
+    - 40 `apps/api` tests failed on a constraint this branch doesn't have. The shared `whitebank_test` database on port 5433 had been migrated by slice 4b's lane with its own migrations (`AddDisbursementDestination`, `AddBookings`).
+    - Turbo 2's strict env mode had dropped `TEST_DB_NAME`, so the earlier "own test database" runs had never been isolated either. That is now corrected in design D10.
+    - Rerun outside turbo on private databases, both packages passed in full.
   - **Reviews:** two rounds of spec review and code review, a confirming review, a third code review, and a final spec review, each followed by fixes. None found a blocking issue at the end. gitleaks found no leaks.
   - Limits: the hydration wait relies on a React internal until a `packages/ui` hook exists (the missing hook is listed in the design). The CI job is written up in design D9 but not yet added to `.github/workflows/ci.yml`; I add it. F1, F2, booking, disbursement and failure-and-retry are in part 2.
 - **Corrected or rejected**:
