@@ -406,7 +406,9 @@ destination in the port and the simulator, and the loan account and disbursement
   - loan-disbursement › "F1 disbursement panel", "F2 disbursement panel", "Status reads
     clearly"
   - loan-disbursement › "F1 records agree", "F2 records agree, every schedule line included",
-    "Payout that differs is shown", "Dates are not compared" (page part)
+    "Payout that differs is shown", "Dates are not compared" (page part), "Records not
+    compared while the core cannot be read", "Payout not compared before a payout"
+  - loan-booking › "A viewer who may not check sees who must"
   - loan-disbursement › "Retry confirmation", "No retry action for other roles or causes",
     "Stale page on retry", "Double-click on the payout retry sends one request", "Panels at
     phone width", "Panels at desktop width"

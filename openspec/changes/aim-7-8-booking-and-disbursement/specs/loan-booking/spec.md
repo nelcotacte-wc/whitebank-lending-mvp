@@ -122,7 +122,7 @@ Every submit SHALL carry a UUID `Idempotency-Key` header, or get 422. An accepte
 - **AND** the simulated core banking service received no request
 
 ### Requirement: The supervisor's check books the loan in the simulated core
-A loan operations supervisor other than the booking's maker SHALL be able to check a BOOKING_PENDING_CHECK case. The system SHALL store the check, then ask the simulated core, with a deadline and outside any transaction, to create the loan account under the booking's key. When the account matches the offer, it SHALL in one transaction store the account number, move the case to BOOKED and append one history entry by the checker. The payout that follows is specified in `loan-disbursement`.
+A loan operations supervisor other than the booking's maker SHALL be able to check a BOOKING_PENDING_CHECK case. The system SHALL first ask the simulated core, with a deadline and outside any transaction, to create the loan account under the booking's key. When the account matches the offer, it SHALL then, in one transaction, store the check and the account number, move the case to BOOKED and append one history entry by the checker. The payout that follows is specified in `loan-disbursement`.
 
 #### Scenario: F1, Ella checks and books Maria Santos's loan
 - **GIVEN** Maria Santos's case is BOOKING_PENDING_CHECK with the booking Marco Bautista submitted
@@ -573,6 +573,14 @@ For a BOOKING_PENDING_CHECK case, the case page SHALL show a loan operations sup
 - **GIVEN** a 360 px wide screen
 - **WHEN** Ella Reyes opens Maria Santos's BOOKING_PENDING_CHECK case
 - **THEN** the maker, figures, net proceeds, destination and the check action are readable and usable without horizontal scrolling, and the same holds at 1280 px
+
+### Requirement: A viewer who may not check sees who must check
+On a BOOKING_PENDING_CHECK case, a viewer who is neither the maker nor allowed to check SHALL see no check action and the line "A loan operations supervisor other than the maker must check this booking."
+
+#### Scenario: A viewer who may not check sees who must
+- **GIVEN** Maria Santos's case is BOOKING_PENDING_CHECK with the booking Marco Bautista submitted
+- **WHEN** Paolo Tan, a loan officer, opens it
+- **THEN** he sees no check action and the line "A loan operations supervisor other than the maker must check this booking."
 
 ### Requirement: The case page explains a failed booking and offers a retry only when it can help
 For a BOOKING_FAILED case, the case page SHALL show the latest cause's message (see the scenarios) and every attempt with its cause and time. Only for the cause `unavailable`, and only to loan operations, it SHALL offer "Retry booking" behind a confirmation that says the same key is reused and cannot create a second account, sending nothing until confirmed and disabled while its request is pending. `rejected` and `mismatch` SHALL show no action. The panel SHALL work at 360 px and 1280 px wide.

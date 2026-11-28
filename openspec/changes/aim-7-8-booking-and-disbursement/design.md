@@ -460,6 +460,12 @@ INSERT and SELECT only. Amounts are `numeric(15,2)` (ADR-001 R1).
   the booking exceptions list; there is no automatic retry or circuit breaker. A retry is
   always safe (same key), so the deferral costs speed, not integrity. *If wrong:* add a
   backoff job that calls the same retry services.
+- **4b-9 The staff landing list.** With referral review, approvals and booking built, the staff
+  console's "Not built yet" list is empty, so the landing page shows its existing fallback,
+  "Nothing is planned for this console yet." The Should items (AIM-11 to AIM-17) are not
+  committed for this release, so they are not listed. The product owner chose this on
+  2026-11-28 (mechanics: "Be transparent… identify incomplete functionality"). *If wrong:*
+  list the Should items that are staff-console features.
 - **4b-8 The API states who is viewing.** The booking view carries `viewerIsMaker`, computed on
   the server by user id, and the net proceeds and fee the confirmations show, computed from the
   stored offer with the payout's own function. The console does no identity comparison and no

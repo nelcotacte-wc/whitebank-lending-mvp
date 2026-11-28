@@ -433,6 +433,20 @@ For a BOOKED or DISBURSED case, `recordsAgree` and the case page SHALL show thre
 - **WHEN** his case page is opened
 - **THEN** the offer and loan account comparison reads "Agrees"
 
+
+### Requirement: A comparison that cannot be made reads "Not compared"
+A records-agree comparison that cannot be made SHALL read "Not compared" with the reason and what to do, never "Agrees": offer against account while the core cannot be read, and payout against account until a payout has been made.
+
+#### Scenario: Records not compared while the core cannot be read
+- **GIVEN** Maria Santos's case is DISBURSED and core banking (simulated) is in mode `outage`
+- **WHEN** Marco Bautista opens it
+- **THEN** the offer-against-account row reads "Not compared: the loan account could not be read from core banking (simulated). Reload the page to try again." and the other two rows still read "Agrees"
+
+#### Scenario: Payout not compared before a payout
+- **GIVEN** Maria Santos's case is BOOKED and its payout failed as unavailable (outage)
+- **WHEN** Marco Bautista opens it
+- **THEN** the payout-against-account row reads "Not compared: no payout has been made yet."
+
 ### Requirement: The case page retries a payout only after a confirmation, at phone and desktop width
 The case page SHALL show loan operations "Retry disbursement" only on a BOOKED case whose latest payout attempt failed as `unavailable` or that has none, and SHALL confirm the net amount, the synthetic destination and that the same key is reused before sending anything. The action SHALL be disabled while its request is pending. A payout mismatch or refusal SHALL show no action. Errors SHALL say what happened and what to do. The panels SHALL work at 360 px and 1280 px wide.
 
