@@ -1,13 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { type AvailableFeature, type Console, type ConsoleHome, type Principal, Role, type UpcomingFeature } from '@whitebank-lending-mvp/core';
 
-/** Features each console will gain in later backlog items, shown as "Not built yet". */
+/**
+ * Features each console will gain in later backlog items, shown as "Not built yet". A feature leaves this list when
+ * its item is built: the staff console has no Must item left to build, so its list is empty.
+ */
 export const UPCOMING_FEATURES: Readonly<Record<Console, readonly UpcomingFeature[]>> = {
-  backoffice: [
-    { key: 'referral-review', label: 'Referral review', item: 'AIM-4' },
-    { key: 'approvals', label: 'Approvals', item: 'AIM-5' },
-    { key: 'booking', label: 'Booking', item: 'AIM-7' },
-  ],
+  backoffice: [],
   admin: [{ key: 'simulated-services', label: 'Simulated service controls', item: 'AIM-9' }],
 };
 

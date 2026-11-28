@@ -29,10 +29,22 @@ describe('ConsoleHomeService (loan-applications: Landing page leads to the cases
 
   it('no longer lists the case list as upcoming', () => {
     expect(UPCOMING_FEATURES.backoffice.map((feature) => feature.key)).not.toContain('case-list');
-    expect(service.forPrincipal(principal(Role.LoanOfficer, Console.Backoffice)).upcoming.map((f) => f.key)).toEqual([
-      'referral-review',
-      'approvals',
-      'booking',
+  });
+
+  it.each(['referral-review', 'approvals', 'booking'])('no longer lists "%s" as upcoming, because it is built', (key) => {
+    const keys = service.forPrincipal(principal(Role.LoanOfficer, Console.Backoffice)).upcoming.map((feature) => feature.key);
+
+    expect(keys).not.toContain(key);
+    expect(UPCOMING_FEATURES.backoffice.map((feature) => feature.key)).not.toContain(key);
+  });
+
+  it('lists nothing as upcoming on the staff console, as every planned staff feature is built', () => {
+    expect(service.forPrincipal(principal(Role.LoanOperations, Console.Backoffice)).upcoming).toEqual([]);
+  });
+
+  it('still lists the simulated service controls (AIM-9) as upcoming on the admin console', () => {
+    expect(service.forPrincipal(principal(Role.TenantAdmin, Console.Admin)).upcoming).toEqual([
+      { key: 'simulated-services', label: 'Simulated service controls', item: 'AIM-9' },
     ]);
   });
 });
