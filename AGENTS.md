@@ -6,6 +6,8 @@ changing behavior. Non-trivial changes need openspec/changes/<id>/
 (proposal, tasks, spec deltas) before any code is written.
 Work items live in BACKLOG.md with keys AIM-<n>. Binding decisions are in docs/adr/.
 
+The original challenge materials (PRD, mechanics, kit, reference prototype) are local-only, read-only copies in docs/challenge-materials/. They are not in git, and a worktree under .claude/worktrees/<name>/ reaches them at ../../../docs/challenge-materials/. Check the summaries in docs/product/ first. Open a raw file only for a detail the summaries lack, and search prototype.html; never read it whole. Never edit, commit or quote them: paraphrase and cite the ID.
+
 ## Where to edit
 | Change | Location |
 |---|---|
