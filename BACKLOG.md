@@ -4,7 +4,7 @@ Acceptance lives in each item's OpenSpec change as GIVEN/WHEN/THEN Scenarios, wr
 
 Sources: `docs/product/mvp-definition.md` (scope; "capability n" and "standard n" mean its §1 lists), `prd-analysis.md`, `prototype-analysis.md`, `brief.md`. PRD ids use the PRD's own `LND-` form. Users are seeded staff only; applicants are seeded synthetic data. Web only. The Must order splits the five slices in mvp-definition §8 into ten thinner items (see `decisions.md`, 2026-11-27), so the keys here replace the §8 keys.
 
-**Slices** (one OpenSpec change and one PR each; commits keep one ticket key each, see `decisions.md`): AIM-1 · AIM-2 + AIM-3 · AIM-4 + AIM-5 + AIM-6 · AIM-7 + AIM-8 4a (simulated core and disbursement) · AIM-7 + AIM-8 4b (booking and disbursement on the lending side) · AIM-9 · AIM-10 (part 1 merged, part 2 in progress) · AIM-25 · AIM-28 + AIM-29 (UI and UX hardening, `aim-28-29-ui-ux-hardening`). Each item's "Change:" names its slice's change once proposed.
+**Slices** (one OpenSpec change and one PR each; commits keep one ticket key each, see `decisions.md`): AIM-1 · AIM-2 + AIM-3 · AIM-4 + AIM-5 + AIM-6 · AIM-7 + AIM-8 4a (simulated core and disbursement) · AIM-7 + AIM-8 4b (booking and disbursement on the lending side) · AIM-9 · AIM-10 (part 1 merged, part 2 in progress) · AIM-25 · AIM-28 + AIM-29 (UI and UX hardening, `aim-28-29-ui-ux-hardening`) · AIM-30 (simulation controls, `aim-30-simulation-controls`). Each item's "Change:" names its slice's change once proposed.
 
 ## Definition of done (every item)
 An item is done only when all of these hold, on top of its own Scenarios:
@@ -238,6 +238,14 @@ Start nothing new after about Sun 16:00. The UI/UX lane, already running, carrie
 - Proves: a hardened routing contract (a technical story, not one of the mvp-definition standards); case-sensitive (and, if chosen, strict) routing set on the Express instance before Nest creates its router, through a pre-configured Express adapter passed to `NestFactory.create` in `main.ts` and in the e2e test app; a mixed-case business path such as `/api/V1/backoffice/home` answers 404 as a problem detail; regression tests: mixed-case docs paths are 404 in production, a mixed-case sign-in answers 404 and never reaches the password check or the throttle, and a mixed-case admin home with a backoffice token cannot reach admin data. Binding note: ADR-005 amendment 2026-11-28 (`docs/adr/005-api-versioning.md`, "Amendments"), from the AIM-25 security review; Express's case-insensitive default predates AIM-25 and bypasses nothing in the app today, but fixing it is a behaviour change, so it was kept out of AIM-25. Build if time, finished by Sun 18:00; otherwise G-39 stays a documented limitation.
 - PRD: none (engineering standard)
 - Change:
+
+## AIM-30 Make the simulation controls removable
+- Status: in-progress
+- Priority: Should
+- Story: As the team taking WhiteBank Lending towards real providers, I want every simulation control (the admin console's runtime fault switch from AIM-9, its endpoints and its record) to sit behind one setting and in clearly separate folders, so that it can be switched off in an environment that must not have it, or removed cleanly, without touching lending workflow or decision code.
+- Proves: PRD LND-IH-007 (simulators are for development, demos, tests and training), LND-IH-008 (provider mode set in configuration; simulated results labelled) and LND-PLT-006 (feature flags); the mechanics standard "isolate simulated services" (each simulated service behind its own interface, with a way to trigger failures). It narrows ADR-006 R1's trade-off ("a switch that exists only outside production") into an enforced rule. One setting turns the switch off: its admin endpoints are not served and the admin page says the controls are off; the admin files live in one folder; the docs list exactly what to delete to remove the simulation controls.
+- PRD: LND-IH-007, LND-IH-008, LND-PLT-006
+- Change: openspec/changes/aim-30-simulation-controls (in progress)
 
 ## AIM-12 Read-only compliance user with an audit log view
 - Status: deferred

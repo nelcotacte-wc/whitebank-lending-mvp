@@ -9,7 +9,8 @@ offers it, loan operations books it, a loan operations supervisor checks the boo
 the simulated payout follows. The database has seed data, the API signs staff in and
 enforces roles, and a staff console and an admin console are started with one command.
 The tenant administrator can also switch each simulated service's fault mode from the
-admin console while the API runs (AIM-9; see BACKLOG.md).
+admin console while the API runs (AIM-9; see BACKLOG.md). The controls are off in
+production, and `SIM_CONTROLS_ENABLED=false` switches them off elsewhere too.
 
 ## Prerequisites
 
@@ -118,6 +119,7 @@ Each service has its own fault mode, set with an environment variable:
 | `SIM_DISBURSEMENT_MODE` | `normal`, `outage`, `timeout` | `normal` |
 | `SIM_E_SIGNATURE_MODE` | `normal`, `outage`, `timeout` | `normal` |
 | `SIM_SERVICE_TIMEOUT_MS` | whole milliseconds, 100 to 10000 | `3000` |
+| `SIM_CONTROLS_ENABLED` | `true` or `false` (`true` is refused in production; a production host must set `NODE_ENV=production`, since an unset `NODE_ENV` counts as development and leaves the controls on) | on outside production, off in production |
 
 - `normal`: the service answers with its fixed result.
 - `outage`: every call to the service fails at once as unavailable.
@@ -186,13 +188,35 @@ a mode and press Apply.
 - A restart returns every service to its `SIM_*_MODE` value. The API records that reset
   for each tenant, with "API start-up" as the actor, so the list matches what is running.
 
+The controls are on outside production and off in production. To switch them off, set
+`SIM_CONTROLS_ENABLED=false` and restart the API. Production refuses `true`, and any other
+value stops the API from starting. The error names the setting and never prints its value.
+A production host must set `NODE_ENV=production`, because an unset `NODE_ENV` counts as
+development and leaves the controls on. Setting `SIM_CONTROLS_ENABLED=false` as well is a
+second guard that does not depend on `NODE_ENV`.
+While the controls are off:
+
+- the three admin endpoints answer 404 `NOT_FOUND` for every caller, staff included;
+- the admin console says "Simulation controls are off in this environment." in place of the
+  service cards, and says that each simulated service still runs in the mode it was started
+  with, with no top warning and no recent changes;
+- the simulated services keep running with their `SIM_*_MODE` start-up modes and their
+  "Simulated" labels. A service started in `outage` shows no top warning on the admin page,
+  but its results are still labelled simulated and unavailable on the case page and in the
+  decision record;
+- the mode-change record and its reset at start-up are unchanged.
+
+The steps to remove the controls from the code are in
+[docs/simulated-core.md](docs/simulated-core.md#removing-the-simulation-controls).
+
 Only the tenant administrator can read or change modes. A staff role gets 403.
 
 ### Failure demo
 
 The demo has two parts. The first uses the credit bureau, and the second uses core banking.
 Both switch a mode from the admin console while the API runs, with no restart. Each
-account signs in only to its own console.
+account signs in only to its own console. The demo needs the simulation controls on, which
+they are outside production (see [Switching a mode](#switching-a-mode-while-the-api-runs)).
 
 1. Leo Santiago, on the admin console, chooses Outage for the Simulated Credit Bureau
    card, presses Apply and then Confirm switch.
@@ -282,6 +306,9 @@ sign in on the staff console (3001) and reach the case list from the landing pag
 | `GET /api/v1/admin/simulated-services` (the five simulated services, each with its current mode, its start-up mode, the modes it allows and its latest change; 200 with `{ "services" }`) | tenant administrator; a staff role gets 403 `ROLE_NOT_ALLOWED` |
 | `PUT /api/v1/admin/simulated-services/:service/mode` (sets one service to a mode it allows; body `{ "mode" }`; no `Idempotency-Key`, because setting the same mode again changes nothing; 200 with the service, and no change is recorded when the mode is already set; 404 `NOT_FOUND` for an unknown service; 422 `VALIDATION_FAILED` for a missing, unknown or disallowed mode, or any other field; 429 `TOO_MANY_MODE_CHANGES` after 10 change requests from the same administrator within 60 seconds, with a `Retry-After` header) | tenant administrator; a staff role gets 403 `ROLE_NOT_ALLOWED` |
 | `GET /api/v1/admin/simulated-services/mode-changes` (the tenant's recorded mode changes, newest first, at most 50; 200 with `{ "changes" }`) | tenant administrator; a staff role gets 403 `ROLE_NOT_ALLOWED` |
+
+The three simulated-services rows answer 404 `NOT_FOUND` for every caller while
+`SIM_CONTROLS_ENABLED=false` (see [Switching a mode while the API runs](#switching-a-mode-while-the-api-runs)).
 
 A case outside the caller's role view answers 403 `ROLE_NOT_ALLOWED`; an unknown id
 answers 404. In this release the loan officer sees every case, the approver sees

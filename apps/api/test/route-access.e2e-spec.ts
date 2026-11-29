@@ -77,7 +77,7 @@ class GoodController {
 
 async function appWith(controllers: (new () => object)[]): Promise<{ app: INestApplication; clock: FakeClock }> {
   loadExampleEnv();
-  const config = loadAppConfig({ ...process.env, NODE_ENV: 'test', DB_NAME: process.env.TEST_DB_NAME ?? 'whitebank_test' });
+  const config = loadAppConfig({ ...process.env, NODE_ENV: 'test', DB_NAME: process.env.TEST_DB_NAME ?? 'whitebank_test', SIM_CONTROLS_ENABLED: '' });
   const clock = new FakeClock();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)], controllers })
     .overrideProvider(CLOCK)
@@ -167,7 +167,7 @@ describe('role-access: No endpoint is left without an access rule', () => {
     const { app } = await appWith([UndecoratedController]);
     try {
       await app.init();
-      const config = loadAppConfig({ ...process.env, NODE_ENV: 'test', DB_NAME: process.env.TEST_DB_NAME ?? 'whitebank_test' });
+      const config = loadAppConfig({ ...process.env, NODE_ENV: 'test', DB_NAME: process.env.TEST_DB_NAME ?? 'whitebank_test', SIM_CONTROLS_ENABLED: '' });
 
       expect(() => configureApp(app, config)).toThrow(/UndecoratedController\.list/);
     } finally {
@@ -179,7 +179,7 @@ describe('role-access: No endpoint is left without an access rule', () => {
     const { app } = await appWith([UndecoratedVersionedController]);
     try {
       await app.init();
-      const config = loadAppConfig({ ...process.env, NODE_ENV: 'test', DB_NAME: process.env.TEST_DB_NAME ?? 'whitebank_test' });
+      const config = loadAppConfig({ ...process.env, NODE_ENV: 'test', DB_NAME: process.env.TEST_DB_NAME ?? 'whitebank_test', SIM_CONTROLS_ENABLED: '' });
 
       expect(() => configureApp(app, config)).toThrow(/UndecoratedVersionedController\.list/);
     } finally {

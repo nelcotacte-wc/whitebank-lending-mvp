@@ -55,6 +55,11 @@ export interface SimulatedCoreConfig {
   readonly disbursementMode: FaultMode;
 }
 
+/** Whether the admin console's simulated-service mode controls are served (simulated-service-modes spec, design D1). */
+export interface SimulationControlsConfig {
+  readonly enabled: boolean;
+}
+
 export interface AppConfig {
   readonly environment: Environment;
   readonly port: number;
@@ -63,6 +68,7 @@ export interface AppConfig {
   readonly auth: StaffAuthConfig;
   readonly simulatedServices: SimulatedServicesConfig;
   readonly simulatedCore: SimulatedCoreConfig;
+  readonly simulationControls: SimulationControlsConfig;
   /** True when JWT_SECRET was unset and `auth.jwtSecret` is a random key for this process. */
   readonly jwtSecretGenerated: boolean;
 }
@@ -112,6 +118,7 @@ export function loadAppConfig(env: Env): AppConfig {
       coreBankingMode: reader.enumeration('SIM_CORE_BANKING_MODE', CORE_BANKING_FAULT_MODES, isCoreBankingFaultMode, 'normal'),
       disbursementMode: reader.enumeration('SIM_DISBURSEMENT_MODE', FAULT_MODES, isFaultMode, 'normal'),
     },
+    simulationControls: { enabled: simulationControlsEnabled(reader, environment) },
   };
   reader.throwIfInvalid();
   return config;
@@ -153,6 +160,28 @@ function jwtSecret(reader: EnvReader, environment: Environment): { secret: strin
     reader.problem(`JWT_SECRET must be at least ${MIN_JWT_SECRET_LENGTH} characters`);
   }
   return { secret: value, generated: false };
+}
+
+/**
+ * SIM_CONTROLS_ENABLED is `true` or `false`. Unset or blank means on outside production and off in production,
+ * and production refuses `true`, so the controls cannot run there (design D1). Never prints the value.
+ */
+function simulationControlsEnabled(reader: EnvReader, environment: Environment): boolean {
+  const name = 'SIM_CONTROLS_ENABLED';
+  const isProduction = environment === Environment.Production;
+  const value = reader.optionalString(name)?.trim();
+  if (value === undefined) {
+    return !isProduction;
+  }
+  if (value !== 'true' && value !== 'false') {
+    reader.problem(`${name} must be true or false`);
+    return false;
+  }
+  if (value === 'true' && isProduction) {
+    reader.problem(`${name} cannot be true in production`);
+    return false;
+  }
+  return value === 'true';
 }
 
 function appRoleCredentials(reader: EnvReader): AppRoleCredentials {

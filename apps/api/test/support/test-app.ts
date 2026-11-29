@@ -73,6 +73,8 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     ...process.env,
     NODE_ENV: 'test',
     DB_NAME: process.env.TEST_DB_NAME ?? 'whitebank_test',
+    // Blank means on outside production, so an exported shell value cannot switch the controls off under a suite.
+    SIM_CONTROLS_ENABLED: '',
     ...options.env,
   });
   const clock = new FakeClock();

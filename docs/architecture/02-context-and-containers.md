@@ -130,7 +130,7 @@ flowchart LR
 | `prepare-database` | Creates the API's login, applies migrations, loads the seed; refuses to seed in production | Owner credentials |
 | `api` | Identity authority, roles, workflow, decisions, money, simulated adapters. Serves business endpoints under `/api/v1`, health at `/api/health` | `JWT_SECRET` (random per process when unset), DB credentials |
 | `backoffice` | Staff pages: case list, case page, capture, recommend, approve, accept, book | The session cookie only |
-| `admin` | Tenant administrator pages: each simulated service's fault mode, switched at runtime behind a confirmation, and the recent mode changes. The API decides who may switch (tenant administrator only) and records every change (ADR-006) | The session cookie only |
+| `admin` | Tenant administrator pages: each simulated service's fault mode, switched at runtime behind a confirmation, and the recent mode changes. The API decides who may switch (tenant administrator only) and records every change (ADR-006). The controls appear only while the API's `SIM_CONTROLS_ENABLED` setting is on, which it cannot be in production; while off, the page says so (ADR-006, second 2026-11-29 amendment) | The session cookie only |
 
 API paths (ADR-005):
 

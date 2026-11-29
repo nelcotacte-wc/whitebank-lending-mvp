@@ -49,7 +49,7 @@ import {
 } from '@/lib/api-client';
 import { setSimulatedServiceModeAction } from './actions';
 import { SimulatedServiceCard } from './simulated-service-card';
-import LandingPage from './page';
+import LandingPage from '../page';
 
 const homeMock = vi.mocked(getConsoleHome);
 const servicesMock = vi.mocked(getSimulatedServices);
@@ -339,6 +339,103 @@ describe('simulated-service-modes: the admin console shows each simulated servic
   });
 });
 
+describe('simulated-service-modes: one setting switches the simulation controls off', () => {
+  const OFF_NOTE = 'Simulation controls are off in this environment.';
+  const OFF_DETAIL =
+    'Each simulated service still runs in the mode it was started with, so a fault set at start-up is not shown here.';
+  const NOT_FOUND = new ApiProblem(404, ProblemCode.NotFound, 'Not found.');
+
+  describe('Scenario: Controls off, the admin console says so', () => {
+    beforeEach(() => {
+      servicesMock.mockRejectedValue(NOT_FOUND);
+      changesMock.mockResolvedValue([change({ id: 'c-1' })]);
+    });
+
+    it('says the controls are off, in the one status note, where the simulated services would be', async () => {
+      await renderPage();
+
+      const note = screen.getByRole('status');
+      expect(note).toHaveTextContent(OFF_NOTE);
+      expect(note).toHaveTextContent(OFF_DETAIL);
+      expect(screen.getAllByRole('status')).toHaveLength(1);
+      expect(within(screen.getByRole('region', { name: 'Simulated services' })).getByRole('status')).toBe(note);
+    });
+
+    it('shows no service cards and no mode controls', async () => {
+      await renderPage();
+
+      expect(screen.queryByRole('group')).not.toBeInTheDocument();
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Apply/ })).not.toBeInTheDocument();
+    });
+
+    it('shows no warning at the top', async () => {
+      await renderPage();
+
+      expect(screen.queryByText('Simulated services are not working normally.')).not.toBeInTheDocument();
+    });
+
+    it('shows no recent changes and does not ask the API for them', async () => {
+      await renderPage();
+
+      expect(screen.queryByRole('heading', { name: 'Recent mode changes' })).not.toBeInTheDocument();
+      expect(screen.queryByText('No mode changes yet.')).not.toBeInTheDocument();
+      expect(changesMock).not.toHaveBeenCalled();
+    });
+
+    it('keeps the landing view and shows no error', async () => {
+      await renderPage();
+
+      expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(nav.redirect).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Scenario: Controls on, nothing changes', () => {
+    it('asks for the changes as well as the modes and shows the cards without the off note', async () => {
+      apiState({});
+
+      await renderPage();
+
+      expect(servicesMock).toHaveBeenCalledTimes(1);
+      expect(changesMock).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(OFF_NOTE)).not.toBeInTheDocument();
+      expect(screen.getAllByRole('group')).toHaveLength(5);
+    });
+  });
+
+  describe('a problem that is not "controls off" keeps its usual handling', () => {
+    it('shows the API\'s message in the section alert for a 404 that does not carry NOT_FOUND', async () => {
+      servicesMock.mockRejectedValue(new ApiProblem(404, ProblemCode.InternalError, 'The API answered with something unexpected.'));
+      changesMock.mockResolvedValue([]);
+
+      await renderPage();
+
+      expect(screen.getByRole('alert')).toHaveTextContent('The API answered with something unexpected.');
+      expect(screen.queryByText(OFF_NOTE)).not.toBeInTheDocument();
+    });
+
+    it('shows the API\'s message in the section alert for a 503', async () => {
+      const failure = new ApiProblem(503, ProblemCode.DependencyUnavailable, 'The service is not reachable. Try again shortly.');
+      servicesMock.mockRejectedValue(failure);
+      changesMock.mockRejectedValue(failure);
+
+      await renderPage();
+
+      expect(screen.getByRole('alert')).toHaveTextContent('The service is not reachable. Try again shortly.');
+      expect(screen.queryByText(OFF_NOTE)).not.toBeInTheDocument();
+    });
+
+    it('still sends a 401 on the modes list to /session/end', async () => {
+      servicesMock.mockRejectedValue(new ApiProblem(401, ProblemCode.SessionInvalid, 'No session.'));
+      changesMock.mockResolvedValue([]);
+
+      await expect(LandingPage()).rejects.toMatchObject({ url: '/session/end?reason=ended' });
+    });
+  });
+});
+
 describe('simulated-service-modes: the admin console switches a mode after confirmation', () => {
   describe('Scenario: Only allowed modes are offered', () => {
     it('offers Normal, Outage and Timeout for the credit bureau, and also Timeout after commit for core banking', async () => {
@@ -595,7 +692,9 @@ describe('simulated-service-modes: the admin console switches a mode after confi
       await confirmSwitchToOutage();
 
       await within(cardOf(BUREAU)).findByRole('alert');
-      expect(within(cardOf(BUREAU)).getByRole('status')).toBeEmptyDOMElement();
+      // The refusal is set inside the transition, so the alert can appear a moment before the transition ends and
+      // "Applying…" clears; wait for the settled state rather than the first frame.
+      await waitFor(() => expect(within(cardOf(BUREAU)).getByRole('status')).toBeEmptyDOMElement());
       expect(document.activeElement).toBe(within(cardOf(BUREAU)).getByRole('heading', { level: 3, name: BUREAU }));
     });
 
@@ -1102,7 +1201,8 @@ describe('simulated-service-modes: where the warning and the section sit, and ho
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm switch' }));
 
       expect(await within(cardOf(BUREAU)).findByRole('alert')).toHaveTextContent('The change was not made. Your role (Loan officer) cannot use this.');
-      expect(within(cardOf(BUREAU)).getByRole('status')).toBeEmptyDOMElement();
+      // The refusal is set inside the transition, so the alert can appear a moment before "Applying…" clears.
+      await waitFor(() => expect(within(cardOf(BUREAU)).getByRole('status')).toBeEmptyDOMElement());
       expect(document.activeElement).toBe(within(cardOf(BUREAU)).getByRole('heading', { level: 3, name: BUREAU }));
     });
   });

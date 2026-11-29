@@ -80,3 +80,6 @@ export const MODE_CHANGES_NOT_LOADED = 'The recent changes could not be loaded. 
 export const START_UP_ACTOR = 'API start-up';
 export const NO_MODE_CHANGES = 'No mode changes yet.';
 export const NO_SIMULATED_SERVICES = 'No simulated services are available.';
+export const SIMULATION_CONTROLS_OFF = 'Simulation controls are off in this environment.';
+export const SIMULATION_CONTROLS_OFF_DETAIL =
+  'Each simulated service still runs in the mode it was started with, so a fault set at start-up is not shown here.';

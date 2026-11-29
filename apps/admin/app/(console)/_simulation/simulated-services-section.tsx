@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   type SimulatedServiceModeChangeView,
   type SimulatedServiceModesView,
@@ -7,7 +8,14 @@ import {
 import { Alert, Badge, formatInstant } from '@whitebank-lending-mvp/ui';
 import { ModePill } from './mode-pill';
 import { SimulatedServiceCard } from './simulated-service-card';
-import { NO_MODE_CHANGES, NO_SIMULATED_SERVICES, START_UP_ACTOR, servicePhrase } from './simulated-service-text';
+import {
+  NO_MODE_CHANGES,
+  NO_SIMULATED_SERVICES,
+  SIMULATION_CONTROLS_OFF,
+  SIMULATION_CONTROLS_OFF_DETAIL,
+  START_UP_ACTOR,
+  servicePhrase,
+} from './simulated-service-text';
 
 /** Why a part of the section could not be loaded: the API's own sentence, and its request id when it sent one. */
 export interface SectionProblem {
@@ -27,6 +35,18 @@ const CHANGES_HEADING_ID = 'simulated-service-changes-heading';
 /** Tells a section's problem from its data. */
 export function isProblem(value: unknown): value is SectionProblem {
   return typeof value === 'object' && value !== null && 'detail' in value;
+}
+
+/** The section's region and its heading, shared by the on-state and the off-state. */
+function SectionFrame({ children }: { readonly children: ReactNode }) {
+  return (
+    <section aria-labelledby={HEADING_ID} className="flex w-full flex-col gap-4">
+      <h2 id={HEADING_ID} className="text-xl font-semibold leading-tight">
+        Simulated services
+      </h2>
+      {children}
+    </section>
+  );
 }
 
 function ProblemAlert({ problem }: { readonly problem: SectionProblem }) {
@@ -86,10 +106,7 @@ export function SimulatedServicesSection({ modes, changes }: SimulatedServicesSe
   const services: readonly SimulatedServiceModeView[] = isProblem(modes) ? [] : modes.services;
   const names = Object.fromEntries(services.map((service) => [service.service, service.name]));
   return (
-    <section aria-labelledby={HEADING_ID} className="flex w-full flex-col gap-4">
-      <h2 id={HEADING_ID} className="text-xl font-semibold leading-tight">
-        Simulated services
-      </h2>
+    <SectionFrame>
       {isProblem(modes) ? (
         <ProblemAlert problem={modes} />
       ) : (
@@ -111,6 +128,21 @@ export function SimulatedServicesSection({ modes, changes }: SimulatedServicesSe
           </section>
         </>
       )}
-    </section>
+    </SectionFrame>
+  );
+}
+
+/**
+ * The section while the API serves no simulation controls: the same heading, where the services would be, and one
+ * polite status note. No service cards, no recent changes (and `NonNormalWarning` is simply not rendered).
+ */
+export function SimulatedServicesOff() {
+  return (
+    <SectionFrame>
+      <Alert>
+        {SIMULATION_CONTROLS_OFF}
+        <span className="mt-1 block">{SIMULATION_CONTROLS_OFF_DETAIL}</span>
+      </Alert>
+    </SectionFrame>
   );
 }

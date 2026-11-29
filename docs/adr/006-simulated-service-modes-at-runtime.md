@@ -1,6 +1,6 @@
 # ADR-006: Simulated service modes at runtime
 
-Status: Accepted (2026-11-28, product owner); amended 2026-11-29
+Status: Accepted (2026-11-28, product owner); amended 2026-11-29 (twice)
 
 ## Context
 Every simulated service has a fault mode: `normal`, `outage` or `timeout`. Core banking also
@@ -170,3 +170,10 @@ The product owner decided after the security review:
 - **No production yet (R1):** this release has only the dev environment, so the switch needs no production guard. If a production environment is added, revisit R1's trade-off before it ships.
 - **R5 basis:** add PRD §13, which lists multi-tenancy among the phase-1 non-goals, beside LND-NFR-007, IH-002 and PLT-002. Global modes stay correct while one deployment serves one bank.
 
+
+### 2026-11-29 (AIM-30): the switch is off in production, by one setting (R1)
+Accepted by the product owner on 2026-11-29. AIM-30 (change `aim-30-simulation-controls`) makes R1's premise, that the switch "exists only outside production", an enforced rule instead of an assumption:
+- **One setting, `SIM_CONTROLS_ENABLED` (`true` or `false`).** Left blank, the controls are on outside production and off in production. `true` in production stops the API from starting; so does any other value. The error names the setting and never prints its value.
+- **Off means absent.** The API does not register the mode-switch controller, so its three endpoints answer 404 `NOT_FOUND` like any unknown path, for every role. The admin console says the simulation controls are off in this environment. The simulated services keep running with their start-up modes (`SIM_*_MODE`) and labels, and the record and its start-up reset are unchanged.
+- **Basis:** PRD LND-IH-007 (simulators are for development, demos, tests and training), LND-IH-008 (provider mode set in configuration, and live mode is not enabled outside production; by analogy, simulator controls are not enabled in production), LND-PLT-006 (modules switched on or off by configuration). This supersedes the "No production yet" point of the earlier amendment: whether or not a production environment exists, the switch cannot be on there.
+- **Removal:** `docs/simulated-core.md` lists what to delete to remove the controls entirely.
