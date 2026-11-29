@@ -8,7 +8,8 @@ A personal loan goes from application to disbursement here: a loan officer captu
 offers it, loan operations books it, a loan operations supervisor checks the booking, and
 the simulated payout follows. The database has seed data, the API signs staff in and
 enforces roles, and a staff console and an admin console are started with one command.
-The admin console's simulated-service controls are not built yet (AIM-9; see BACKLOG.md).
+The tenant administrator can also switch each simulated service's fault mode from the
+admin console while the API runs (AIM-9; see BACKLOG.md).
 
 ## Prerequisites
 
@@ -143,9 +144,10 @@ To start the stack with the credit bureau down:
 SIM_CREDIT_BUREAU_MODE=outage docker compose up
 ```
 
-Or put the variable in `.env` (values there win over `.env.example`). The modes
-are fixed when the API starts, so change them and restart the API. The admin
-console control to switch a mode without a restart arrives with AIM-9.
+Or put the variable in `.env` (values there win over `.env.example`). The variables
+set each service's start-up mode. A restart returns every service to it. To change a
+mode while the API runs, use the admin console (see
+[Switching a mode while the API runs](#switching-a-mode-while-the-api-runs)).
 
 To see a failed booking, prepare and accept an offer with the stack in `normal` mode, then
 restart only the API with `SIM_CORE_BANKING_MODE=outage`. Submit and check the booking: the
@@ -153,6 +155,105 @@ case moves to BOOKING_FAILED with the cause `unavailable`. Set the mode back to 
 restart the API, and loan operations can retry the booking. For a failed payout, use
 `SIM_DISBURSEMENT_MODE=outage` instead: the case stays BOOKED, and loan operations retries the
 payout. The case page and the booking exceptions list say which of the two it is.
+
+### Switching a mode while the API runs
+
+The tenant administrator, Leo Santiago, signs in to the admin console (3002). The
+landing page has a "Simulated services" section with one card per simulated service:
+the credit bureau, KYC/AML, e-signature, core banking and disbursement. Each card is
+labelled "Simulated", shows its mode in words (Normal, Outage, Timeout or Timeout after
+commit) and the mode it starts with, and offers only the modes that service has. Choose
+a mode and press Apply.
+
+- A mode other than Normal asks for confirmation first. The dialog says what calls to
+  that service will do. Switching to Normal needs no confirmation.
+- While any service is not in Normal, the top of the page warns "Simulated services are
+  not working normally." and names each such service, with a next step ("Switch it back
+  to Normal below.").
+- The change applies to calls that start after it is answered. It lasts until the next
+  change or a restart. No second person approves it: a fault mode is a simulator
+  control, not tenant configuration (ADR-006, R1).
+- Every change is recorded with the service, the mode before and after, when it was made,
+  who made it and their role, and the tenant. The records are never edited or deleted.
+  "Recent mode changes" on the page lists the newest first.
+- Each administrator can make at most 10 mode changes within 60 seconds. Every change
+  request from the tenant administrator counts, including one refused as invalid (404 or 422)
+  and one that sets the mode already set. A request without a session or from another role
+  is refused first (401 or 403) and does not count.
+  A request over the limit gets 429 `TOO_MANY_MODE_CHANGES` with a `Retry-After` header,
+  changes nothing and records nothing. The admin card shows the API's sentence, which
+  says what happened and to wait. Reading the modes and the recent changes is not limited.
+- A restart returns every service to its `SIM_*_MODE` value. The API records that reset
+  for each tenant, with "API start-up" as the actor, so the list matches what is running.
+
+Only the tenant administrator can read or change modes. A staff role gets 403.
+
+### Failure demo
+
+The demo has two parts. The first uses the credit bureau, and the second uses core banking.
+Both switch a mode from the admin console while the API runs, with no restart. Each
+account signs in only to its own console.
+
+1. Leo Santiago, on the admin console, chooses Outage for the Simulated Credit Bureau
+   card, presses Apply and then Confirm switch.
+2. Paolo Tan, on the staff console (3001), captures a new personal loan application for a
+   seeded applicant who has no open application. The API refuses a second open
+   application for the same applicant.
+3. The case reads "Referred for review". On the case page, under "Service results", the
+   credit bureau reads "Unavailable (simulated outage)". The result is labelled simulated.
+4. The case can only be declined. A recommendation to approve or counter-offer is refused
+   with 409 `NOT_APPROVABLE`, because the case has no risk grade (gap G-30 in
+   `docs/architecture/10-gaps-and-decisions.md`).
+5. Leo Santiago chooses Normal for the Simulated Credit Bureau and presses Apply. No
+   confirmation is needed. The top-of-page warning goes away.
+
+#### Booking part: a timeout after commit, then a safe retry
+
+Before step 6, with core banking still in normal mode, get a case in Offer accepted.
+Paolo Tan captures a personal loan application for Maria Santos (150000.00 over 24
+months), which is AUTO_APPROVED when the services are normal. On her case page, Paolo
+presses "Prepare offer" (the figures come from the simulated core), then ticks "The
+borrower accepted this offer.", presses "Record acceptance and e-signature" and
+"Confirm acceptance". The case reads "Offer accepted". If Maria already has an open
+application from the first part, the API refuses a second one: run
+`docker compose down -v` and then `docker compose up --build` to start from a fresh seed.
+
+6. Leo Santiago, on the admin console, chooses Timeout after commit for the Simulated
+   core banking card, presses Apply and then Confirm switch. The dialog says the core
+   will store each booking but give no answer, and that a retry with the same key is safe.
+7. Marco Bautista, on the staff console, opens Maria's case, enters a synthetic
+   destination account (10 to 16 digits, for example 100200300401), presses "Submit
+   booking for check" and then "Confirm submit". The case reads "Booking pending check".
+8. Ella Reyes, on the staff console, opens the same case and presses "Check, book and
+   disburse", then "Confirm and book". Marco cannot check his own booking; Ella can, as a
+   loan operations supervisor. The core stores the loan account under the booking's key
+   and then gives no answer. The check waits for `SIM_SERVICE_TIMEOUT_MS` (3000 ms by
+   default) and the case moves to "Booking failed". The "Booking failed" panel says the
+   core "did not answer in time. The outcome is unknown. Retrying with the same key is
+   safe and cannot create a second account." The attempt's cause is `timeout`, and the
+   case page shows no account number yet. Marco's "Booking exceptions" tab lists the case
+   as "Booking failed" with the cause "timeout".
+9. Leo Santiago chooses Normal for the Simulated core banking card and presses Apply.
+   No confirmation is needed. "Recent mode changes" lists both switches.
+10. Marco opens the case from "Booking exceptions", presses "Retry booking" and then
+    "Confirm retry". The retry sends the same key and request, so the core returns the
+    account it stored in step 8 and does not open a second one. The case moves to Booked,
+    and the payout follows in the same request. With the simulated disbursement in
+    normal mode the case reads "Disbursed", net of the processing fee (₱147,000.00 after
+    a ₱3,000.00 fee, to the destination account), and the "Loan account" panel shows the
+    one account number.
+
+This follows ADR-003: the payout follows the booking in the same request (R2); loan
+operations retries an `unavailable` booking with the same key, and the case moves from
+BOOKING_FAILED to BOOKED (R4); and a failed payout would leave the case BOOKED, reading
+"Booked, not yet disbursed", with a retry of the disbursement (R8). Step 10 does not
+exercise R8, because the disbursement is normal here.
+
+The restart-based variant under [Simulated services and fault modes](#simulated-services-and-fault-modes)
+still works: with `SIM_CORE_BANKING_MODE=outage` the check fails at once with the cause
+`unavailable` (outage), no account is created, and the retry succeeds after a restart with
+the mode back to normal. `SIM_SERVICE_TIMEOUT_MS` is read at start-up, so change it in `.env`
+and restart the API to make the check wait longer or shorter.
 
 ## Applications and automated decisions
 
@@ -178,6 +279,9 @@ sign in on the staff console (3001) and reach the case list from the landing pag
 | `POST /api/v1/applications/:id/booking/check` (checks the booking of a BOOKING_PENDING_CHECK case: books the loan in the simulated core banking service under the booking's key, compares the account with the accepted offer, then pays out the net proceeds, the principal minus the processing fee, to the synthetic destination in the same request; body `{ "version" }`; needs an `Idempotency-Key` header (a UUID); 200 with `{ "applicationId", "status", "version", "outcome", "payout"? }`, the status being DISBURSED, BOOKED (payout not made) or BOOKING_FAILED with a stored cause; a repeat with the same key, action, body and user returns what the request recorded, with `Idempotent-Replayed: true`) | loan operations supervisor; never the user who submitted the booking (403 `SELF_CHECK_NOT_ALLOWED`) |
 | `POST /api/v1/applications/:id/booking/retry` (retries the booking of a BOOKING_FAILED case whose cause is `unavailable`, with the same booking key and request, so the earlier check stands; body `{ "version" }`; needs an `Idempotency-Key` header (a UUID); on success the case moves to BOOKED and the payout follows in the same request; same 200 shape and replay as the check) | loan operations (the maker may retry) |
 | `POST /api/v1/applications/:id/disbursement/retry` (retries the payout of a BOOKED case whose latest payout failed as `unavailable`, or was never started, with the same disbursement key, destination and net amount; body `{ "version" }`; needs an `Idempotency-Key` header (a UUID); the same key cannot pay twice; 200 with `{ "applicationId", "status", "version", "outcome" }`, status DISBURSED or BOOKED if the payout fails again) | loan operations (the maker may retry) |
+| `GET /api/v1/admin/simulated-services` (the five simulated services, each with its current mode, its start-up mode, the modes it allows and its latest change; 200 with `{ "services" }`) | tenant administrator; a staff role gets 403 `ROLE_NOT_ALLOWED` |
+| `PUT /api/v1/admin/simulated-services/:service/mode` (sets one service to a mode it allows; body `{ "mode" }`; no `Idempotency-Key`, because setting the same mode again changes nothing; 200 with the service, and no change is recorded when the mode is already set; 404 `NOT_FOUND` for an unknown service; 422 `VALIDATION_FAILED` for a missing, unknown or disallowed mode, or any other field; 429 `TOO_MANY_MODE_CHANGES` after 10 change requests from the same administrator within 60 seconds, with a `Retry-After` header) | tenant administrator; a staff role gets 403 `ROLE_NOT_ALLOWED` |
+| `GET /api/v1/admin/simulated-services/mode-changes` (the tenant's recorded mode changes, newest first, at most 50; 200 with `{ "changes" }`) | tenant administrator; a staff role gets 403 `ROLE_NOT_ALLOWED` |
 
 A case outside the caller's role view answers 403 `ROLE_NOT_ALLOWED`; an unknown id
 answers 404. In this release the loan officer sees every case, the approver sees
@@ -437,9 +541,9 @@ before running it again.
 - Built: application capture, the automated decision, the case list and case page,
   and the replay check, referral review, approvals, the offer and acceptance, the
   booking and its check, the booking and payout retries, the booking exceptions list,
-  and the loan account, schedule, disbursement and records-agree views on the case page.
-  Not built yet: the admin console's simulated-service controls (AIM-9). Each console's
-  landing page lists what is planned and which backlog item delivers it.
+  and the loan account, schedule, disbursement and records-agree views on the case page,
+  and the admin console's switch for each simulated service's mode, with its record.
+  Each console's landing page lists what is planned and which backlog item delivers it.
 - The credit bureau, KYC/AML screening, core banking, e-signature and disbursement are
   simulations behind interfaces in `packages/contracts`, labelled as simulated.
   No real provider is called. The case page labels the core banking and the payout as
@@ -461,6 +565,12 @@ before running it again.
   ceiling per console: a flood of attempts can block sign-in for everyone on that
   console for up to 60 seconds.
 - The sign-in limits are kept in memory, so they are correct for one API instance only.
+- A simulated service's live mode is kept in memory by each API instance, and modes are
+  global, not per tenant (ADR-006, R2 and R5). With more than one API instance, a mode
+  switched on one instance would not reach the others.
+- The mode-change limit (10 per administrator per 60 seconds) is kept in memory and counted
+  in fixed 60-second windows, so it is correct for one API instance only. Up to 20 changes
+  can fall within 60 seconds when they straddle a window boundary.
 - `/session/end` is a GET request that deletes the session cookie, so another site
   can sign a user out. The worst case is a sign-in prompt.
 - The local run serves the consoles over plain HTTP with `COOKIE_SECURE=false`.
