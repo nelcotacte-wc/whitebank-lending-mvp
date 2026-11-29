@@ -141,3 +141,78 @@ describe('ServiceCaller (simulated-services spec, design D6)', () => {
     await expect(caller(broken, answering.kyc).callBoth(request)).rejects.toThrow('bug in the adapter');
   });
 });
+
+describe('ServiceCaller.callOne (decision-recheck: only the named service is called)', () => {
+  it('Bureau answers: returns its result and does not call KYC/AML', async () => {
+    const getReport = jest.fn().mockResolvedValue(report);
+    const screen = jest.fn().mockResolvedValue(screening);
+
+    const outcome = await caller({ getReport }, { screen }).callOne('credit_bureau', request);
+
+    expect(outcome).toEqual({ status: 'available', result: report });
+    expect(getReport).toHaveBeenCalledWith(request, { signal: expect.any(AbortSignal) });
+    expect(screen).not.toHaveBeenCalled();
+  });
+
+  it('KYC/AML answers: returns its result and does not call the bureau', async () => {
+    const getReport = jest.fn().mockResolvedValue(report);
+    const screen = jest.fn().mockResolvedValue(screening);
+
+    const outcome = await caller({ getReport }, { screen }).callOne('kyc_aml', request);
+
+    expect(outcome).toEqual({ status: 'available', result: screening });
+    expect(screen).toHaveBeenCalledWith(request, { signal: expect.any(AbortSignal) });
+    expect(getReport).not.toHaveBeenCalled();
+  });
+
+  it('Bureau in outage: unavailable with cause outage, labelled simulated, at once', async () => {
+    const started = Date.now();
+
+    const outcome = await caller({ getReport: () => outage('credit_bureau') }, answering.kyc).callOne('credit_bureau', request);
+
+    expect(outcome).toEqual({ status: 'unavailable', cause: 'outage', ...BUREAU_FAILED });
+    expect(Date.now() - started).toBeLessThan(TIMEOUT_MS / 2);
+  });
+
+  it('KYC/AML in outage: unavailable with cause outage, labelled simulated', async () => {
+    const outcome = await caller(answering.bureau, { screen: () => outage('kyc_aml') }).callOne('kyc_aml', request);
+
+    expect(outcome).toEqual({ status: 'unavailable', cause: 'outage', ...KYC_FAILED });
+  });
+
+  it('Bureau timing out: abandoned after about one timeout, with cause timeout', async () => {
+    const started = Date.now();
+
+    const outcome = await caller({ getReport: (_r, o) => neverAnswers(o.signal) }, answering.kyc).callOne('credit_bureau', request);
+    const elapsed = Date.now() - started;
+
+    expect(outcome).toEqual({ status: 'unavailable', cause: 'timeout', ...BUREAU_FAILED });
+    expect(elapsed).toBeGreaterThanOrEqual(TIMEOUT_MS - 20);
+    expect(elapsed).toBeLessThan(TIMEOUT_MS * 2);
+  });
+
+  it('KYC/AML timing out: abandoned after about one timeout, with cause timeout', async () => {
+    const started = Date.now();
+
+    const outcome = await caller(answering.bureau, { screen: (_r, o) => neverAnswers(o.signal) }).callOne('kyc_aml', request);
+    const elapsed = Date.now() - started;
+
+    expect(outcome).toEqual({ status: 'unavailable', cause: 'timeout', ...KYC_FAILED });
+    expect(elapsed).toBeGreaterThanOrEqual(TIMEOUT_MS - 20);
+    expect(elapsed).toBeLessThan(TIMEOUT_MS * 2);
+  });
+
+  it('holds the deadline for a port that ignores the abort signal', async () => {
+    const slow = new Promise<KycAmlResult>((resolve) => setTimeout(() => resolve(screening), TIMEOUT_MS * 5).unref());
+
+    const outcome = await caller(answering.bureau, { screen: () => slow }).callOne('kyc_aml', request);
+
+    expect(outcome).toEqual({ status: 'unavailable', cause: 'timeout', ...KYC_FAILED });
+  });
+
+  it('does not hide an unexpected error as an outage', async () => {
+    const broken = { screen: () => Promise.reject(new Error('bug in the adapter')) };
+
+    await expect(caller(answering.bureau, broken).callOne('kyc_aml', request)).rejects.toThrow('bug in the adapter');
+  });
+});

@@ -71,7 +71,7 @@ export class OfferService {
       return { applicationId: application.id, created: false };
     }
 
-    const record = await this.decisions.findByApplicationId(application.id);
+    const record = await this.decisions.findCurrentByApplicationId(application.id);
     if (!record) {
       // A case is created and decided in one transaction, so a case without a record is a defect, not a user error.
       throw new Error('The case has no decision record');

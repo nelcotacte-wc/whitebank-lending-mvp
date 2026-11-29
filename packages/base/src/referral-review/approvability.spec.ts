@@ -24,9 +24,16 @@ const KYC_UNVERIFIED = { status: 'available', result: { ...KYC_OK.result, identi
 const DOWN = { status: 'unavailable', cause: 'outage', simulated: true, provider: 'Simulated', at: '2026-11-28T01:00:00.000Z' };
 const BUREAU_OK = { status: 'available', result: { simulated: true } };
 
-function record(grade: 'A' | 'B' | 'C' | null, creditBureau: unknown, kycAml: unknown): Parameters<typeof approvabilityOf>[0] {
-  return { grade, serviceResults: { creditBureau, kycAml } };
+function record(
+  grade: 'A' | 'B' | 'C' | 'D' | null,
+  creditBureau: unknown,
+  kycAml: unknown,
+  parts: Partial<Parameters<typeof approvabilityOf>[0]> = {},
+): Parameters<typeof approvabilityOf>[0] {
+  return { kind: 'automated', outcome: 'REFERRED', grade, serviceResults: { creditBureau, kycAml }, ...parts };
 }
+
+const RECHECK_DECLINED = { kind: 'recheck', outcome: 'AUTO_DECLINED' } as const;
 
 describe('approvabilityOf (referral-recommendation: only a priced and screened case)', () => {
   it('is approvable with a grade, a screening that ran and a verified identity', () => {
@@ -38,8 +45,43 @@ describe('approvabilityOf (referral-recommendation: only a priced and screened c
       approvable: false,
       reason: NotApprovableReason.NoGrade,
       detail:
-        "This case has no risk grade because the credit bureau was unavailable, so it can't be priced or approved. Recommend a decline; the applicant can apply again.",
+        "This case has no risk grade because the credit bureau was unavailable, so it can't be priced or approved yet. Re-check the credit bureau once it is back, or recommend a decline.",
     });
+  });
+
+  it('is not approvable when KYC/AML was unavailable, in the spec wording', () => {
+    expect(approvabilityOf(record('A', BUREAU_OK, DOWN))).toMatchObject({
+      detail:
+        "The sanctions screening did not run because the KYC/AML service was unavailable, so this case can't be approved yet. Re-check KYC/AML once it is back, or recommend a decline.",
+    });
+  });
+
+  it('is not approvable after a re-check that found a decline, and says so before "no grade" (a knockout leaves no grade)', () => {
+    expect(approvabilityOf(record(null, BUREAU_OK, KYC_OK, RECHECK_DECLINED))).toEqual({
+      approvable: false,
+      reason: NotApprovableReason.RecheckDeclined,
+      detail:
+        "The re-check found a reason to decline this case, so it can't be approved. Recommend a decline.",
+    });
+  });
+
+  it('puts a declining re-check before every other check, even with a grade and a verified identity', () => {
+    expect(approvabilityOf(record('D', BUREAU_OK, KYC_OK, RECHECK_DECLINED))).toMatchObject({
+      reason: NotApprovableReason.RecheckDeclined,
+    });
+    expect(approvabilityOf(record(null, DOWN, DOWN, RECHECK_DECLINED))).toMatchObject({
+      reason: NotApprovableReason.RecheckDeclined,
+    });
+  });
+
+  it('does not treat an automated decline as a re-check decline', () => {
+    expect(approvabilityOf(record(null, BUREAU_OK, KYC_OK, { outcome: 'AUTO_DECLINED' }))).toMatchObject({
+      reason: NotApprovableReason.NoGrade,
+    });
+  });
+
+  it('is approvable after a re-check that scored the case and left it referred', () => {
+    expect(approvabilityOf(record('A', BUREAU_OK, KYC_OK, { kind: 'recheck', outcome: 'AUTO_APPROVED' }))).toEqual({ approvable: true });
   });
 
   it('says "no grade" first when both services were down, since that is the real blocker', () => {

@@ -1,4 +1,4 @@
-import { ApplicationStatus, type DecisionView, RecommendDecision, ReviewReasonCode, Role, toDecimal } from '@whitebank-lending-mvp/core';
+import { ApplicationStatus, type CurrentDecisionView, type DecisionView, RecommendDecision, ReviewReasonCode, Role, toDecimal } from '@whitebank-lending-mvp/core';
 import type { CaseEvent } from '../application-lifecycle/case-event.entity';
 import type { OfferAcceptance } from '../offers/offer-acceptance.entity';
 import type { Offer } from '../offers/offer.entity';
@@ -463,6 +463,8 @@ describe('toDetail: loanAccount, disbursement and recordsAgree (loan-disbursemen
     application,
     applicant: { id: 'p-1', fullName: 'Maria Santos', customerRef: 'SYN-0001' },
     decision: { inputs: { ageYears: 34 } } as unknown as DecisionView,
+    currentDecision: { inputs: { ageYears: 34 } } as unknown as CurrentDecisionView,
+    decisionRecords: [],
     consents: [],
     events: [],
     productLabel: 'Personal loan v1',

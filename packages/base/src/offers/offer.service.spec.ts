@@ -80,7 +80,7 @@ function setup(
   const service = new OfferService(
     dataSource as never,
     { findByIdInTenant: jest.fn().mockResolvedValue(application) } as never,
-    { findByApplicationId: jest.fn().mockResolvedValue(record) } as never,
+    { findCurrentByApplicationId: jest.fn().mockResolvedValue(record) } as never,
     { getById: jest.fn().mockResolvedValue({ processingFeeRate: toDecimal('2.0000') }) } as never,
     { listForApplication: jest.fn().mockResolvedValue([]) } as never,
     offers as never,

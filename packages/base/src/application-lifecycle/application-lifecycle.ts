@@ -135,6 +135,33 @@ export class ApplicationLifecycle {
     return { version, sequence };
   }
 
+  /**
+   * Raises the version by one without a status move and without a history entry (AIM-27 design D10: a re-check
+   * records who, role, when and what in its decision record). The UPDATE is conditional on the status and the
+   * version the caller holds, so the write guard's "exactly one" holds and a stale caller changes nothing.
+   *
+   * @throws ConcurrentUpdateError (409) when no row has this id, tenant, status and version any more.
+   */
+  async raiseVersion(
+    manager: EntityManager,
+    change: { applicationId: string; tenantId: string; status: ApplicationStatus; expectedVersion: number },
+  ): Promise<void> {
+    const result = await manager
+      .createQueryBuilder()
+      .update(Application)
+      .set({ version: () => 'version + 1', updatedAt: () => 'now()' })
+      .where('id = :id AND tenant_id = :tenantId AND status = :status AND version = :expectedVersion', {
+        id: change.applicationId,
+        tenantId: change.tenantId,
+        status: change.status,
+        expectedVersion: change.expectedVersion,
+      })
+      .execute();
+    if (result.affected !== 1) {
+      throw new ConcurrentUpdateError();
+    }
+  }
+
   /** Table lookup, then actor check. Nothing is read or written before both pass. */
   private authorise(
     from: ApplicationStatus | null,

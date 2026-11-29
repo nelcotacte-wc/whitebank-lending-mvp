@@ -11,7 +11,7 @@ import {
   SIMULATED_KYC_AML_PROVIDER,
   type ServiceUnavailableCause,
 } from '@whitebank-lending-mvp/contracts';
-import { CLOCK, type Clock } from '@whitebank-lending-mvp/core';
+import { CLOCK, type Clock, type SimulatedServiceKey } from '@whitebank-lending-mvp/core';
 import type { BureauOutcome, KycAmlOutcome, ServiceOutcome, Unavailable } from './engine/types';
 import { callWithDeadline } from './port-deadline';
 
@@ -47,13 +47,27 @@ export class ServiceCaller {
   ) {}
 
   async callBoth(request: ServiceCallRequest): Promise<ServiceCallResults> {
-    const bureauRequest: CreditBureauRequest = { ...request };
-    const kycRequest: KycAmlRequest = { ...request };
     const [creditBureau, kycAml] = await Promise.all([
-      this.call(SIMULATED_CREDIT_BUREAU_PROVIDER, (options) => this.creditBureau.getReport(bureauRequest, options)),
-      this.call(SIMULATED_KYC_AML_PROVIDER, (options) => this.kycAml.screen(kycRequest, options)),
+      this.callOne('credit_bureau', request),
+      this.callOne('kyc_aml', request),
     ]);
     return { creditBureau, kycAml };
+  }
+
+  /**
+   * Calls one service with the deadline and the unavailable labelling every call shares. {@link callBoth} is two
+   * of these in parallel; a re-check (AIM-27) makes one, and the other service is not called.
+   */
+  callOne(service: 'credit_bureau', request: ServiceCallRequest): Promise<BureauOutcome>;
+  callOne(service: 'kyc_aml', request: ServiceCallRequest): Promise<KycAmlOutcome>;
+  callOne(service: SimulatedServiceKey, request: ServiceCallRequest): Promise<BureauOutcome | KycAmlOutcome>;
+  callOne(service: SimulatedServiceKey, request: ServiceCallRequest): Promise<BureauOutcome | KycAmlOutcome> {
+    if (service === 'credit_bureau') {
+      const bureauRequest: CreditBureauRequest = { ...request };
+      return this.call(SIMULATED_CREDIT_BUREAU_PROVIDER, (options) => this.creditBureau.getReport(bureauRequest, options));
+    }
+    const kycRequest: KycAmlRequest = { ...request };
+    return this.call(SIMULATED_KYC_AML_PROVIDER, (options) => this.kycAml.screen(kycRequest, options));
   }
 
   private async call<T>(provider: string, invoke: (options: PortCallOptions) => Promise<T>): Promise<ServiceOutcome<T>> {

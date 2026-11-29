@@ -12,6 +12,11 @@ import type { DecisionProduct, DecisionResult, StoredDecision } from './types';
 /** Engine versions this build can reproduce. */
 const REPLAYABLE_ENGINE_VERSIONS: readonly string[] = [ENGINE_VERSION];
 
+/** Whether this build can reproduce a record decided by the engine version, so also decide a re-check from it again. */
+export function isReplayableEngineVersion(engineVersion: string): boolean {
+  return REPLAYABLE_ENGINE_VERSIONS.includes(engineVersion);
+}
+
 const COMPARED_FIELDS: readonly (keyof ReplaySnapshot)[] = [
   'outcome',
   'score',
@@ -69,7 +74,7 @@ export function replay(
 ): ReplayResult {
   const storedSnapshot = snapshotOf({ ...stored, recommendedTerms: stored.evaluation.recommendedTerms });
 
-  if (!REPLAYABLE_ENGINE_VERSIONS.includes(stored.engineVersion)) {
+  if (!isReplayableEngineVersion(stored.engineVersion)) {
     return {
       matches: false,
       engineVersion: stored.engineVersion,

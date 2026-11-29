@@ -234,7 +234,7 @@ describe('SubmitApplicationService (loan-applications and automated-decision spe
       expect(application?.verifiedMonthlyIncome.toFixed(2)).toBe('85000.00');
       expect(application?.submissionFingerprint).toMatch(/^[0-9a-f]{64}$/);
 
-      const record = await decisions.findByApplicationId(result.applicationId);
+      const record = await decisions.findCurrentByApplicationId(result.applicationId);
       expect(record).toMatchObject({
         outcome: 'AUTO_APPROVED',
         score: 742,
@@ -295,7 +295,7 @@ describe('SubmitApplicationService (loan-applications and automated-decision spe
 
       const application = await applications.findByIdInTenant(applicationId, SEED_IDS.tenant);
       expect(application?.status).toBe(ApplicationStatus.Referred);
-      const record = await decisions.findByApplicationId(applicationId);
+      const record = await decisions.findCurrentByApplicationId(applicationId);
       expect(record).toMatchObject({ outcome: 'REFERRED', score: 612, grade: 'C' });
       expect([...(record?.reasonCodes ?? [])].sort()).toEqual([ReasonCode.RefScoreBand, ReasonCode.RefThinFile].sort());
       expect(record?.evaluation).toMatchObject({ recommendedTerms: { amount: '160000.00', tenorMonths: 24 } });
@@ -303,7 +303,7 @@ describe('SubmitApplicationService (loan-applications and automated-decision spe
 
     it('declines Ramon Cruz on the sanctions match without a score, and then accepts a new application for him', async () => {
       const first = await service.submit(paolo, RAMON, randomUUID());
-      const record = await decisions.findByApplicationId(first.applicationId);
+      const record = await decisions.findCurrentByApplicationId(first.applicationId);
       expect(record).toMatchObject({ outcome: 'AUTO_DECLINED', score: null, grade: null, reasonCodes: ['KO_SANCTIONS'] });
 
       const second = await service.submit(paolo, RAMON, randomUUID());
@@ -316,7 +316,7 @@ describe('SubmitApplicationService (loan-applications and automated-decision spe
       bureau.unavailable = true;
       const { applicationId } = await service.submit(paolo, MARIA, randomUUID());
 
-      const record = await decisions.findByApplicationId(applicationId);
+      const record = await decisions.findCurrentByApplicationId(applicationId);
       expect(record).toMatchObject({ outcome: 'REFERRED', score: null, grade: null, reasonCodes: ['REF_BUREAU_UNAVAILABLE'] });
       expect(record?.serviceResults).toMatchObject({
         creditBureau: {
@@ -370,7 +370,7 @@ describe('SubmitApplicationService (loan-applications and automated-decision spe
 
         const application = await applications.findByIdInTenant(applicationId, SEED_IDS.tenant);
         expect(application).toMatchObject({ ruleSetId: ruleSetV10, scorecardId: scorecardV10 });
-        expect(await decisions.findByApplicationId(applicationId)).toMatchObject({
+        expect(await decisions.findCurrentByApplicationId(applicationId)).toMatchObject({
           ruleSetId: ruleSetV10,
           scorecardId: scorecardV10,
         });

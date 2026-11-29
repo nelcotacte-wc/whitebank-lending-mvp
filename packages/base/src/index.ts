@@ -4,6 +4,7 @@ export * from './applications';
 export * from './booking';
 export * from './consoles';
 export * from './database';
+export * from './decision-recheck';
 export * from './decisioning';
 export * from './decisioning/engine';
 export * from './health';

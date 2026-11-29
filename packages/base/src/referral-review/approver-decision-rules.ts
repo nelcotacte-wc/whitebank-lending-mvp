@@ -12,8 +12,7 @@ import {
   type ReviewReasonCode,
   SelfApprovalNotAllowedError,
 } from '@whitebank-lending-mvp/core';
-import type { DecisionRecord } from '../decisioning/decision-record.entity';
-import { approvabilityOf, trimmedNote } from './approvability';
+import { type ApprovabilityRecord, approvabilityOf, trimmedNote } from './approvability';
 import { type AuthorityLimits, authorityCovers } from './authority';
 
 // Pure rules for AIM-5 (design D3). No I/O: the service and the transition
@@ -60,7 +59,8 @@ export interface DecisionBasis {
     readonly recommenderId: string;
     readonly amount: MoneyDecimal | null;
   };
-  readonly record: Pick<DecisionRecord, 'grade' | 'serviceResults'>;
+  /** The case's current decision: its newest record. */
+  readonly record: ApprovabilityRecord;
   /** The approver's own authority row, or null when none is recorded. */
   readonly authority: AuthorityLimits | null;
 }

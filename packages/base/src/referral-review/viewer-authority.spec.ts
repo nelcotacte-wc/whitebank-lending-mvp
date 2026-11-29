@@ -3,7 +3,7 @@ import type { AuthorityLimits } from './authority';
 import { toViewerAuthority } from './viewer-authority';
 
 const KYC_OK = { status: 'available', result: { identityVerified: true, sanctionsMatch: null } };
-const record = { grade: 'B', serviceResults: { creditBureau: { status: 'available', result: {} }, kycAml: KYC_OK } } as const;
+const record = { kind: 'automated', outcome: 'REFERRED', grade: 'B', serviceResults: { creditBureau: { status: 'available', result: {} }, kycAml: KYC_OK } } as const;
 const BEN: AuthorityLimits = { maxAmount: toDecimal('250000.00'), grades: ['C', 'B', 'A'] };
 
 const counterOffer = (amount: string) => ({

@@ -2,7 +2,7 @@ import { ApproverDecisionKind } from '@whitebank-lending-mvp/core';
 import type { EntityManager } from 'typeorm';
 import { RecordedRowNotFoundError, recordedRowId } from '../application-lifecycle/recorded-row';
 import type { TransitionGuard } from '../application-lifecycle/transitions';
-import { DecisionRecord } from '../decisioning/decision-record.entity';
+import { findCurrentDecisionRecord } from '../decisioning/decision-records.repository';
 import { findApprovalAuthority } from '../staff/approval-authorities.repository';
 import type { ApprovalAuthority } from '../staff/approval-authority.entity';
 import { ApprovalDecision } from './approval-decision.entity';
@@ -34,7 +34,7 @@ export interface LoadedDecisionBasis extends DecisionBasis {
 /**
  * Reads, in the caller's transaction, what an approver decision is checked
  * against: the application's newest recommendation (highest sequence), its
- * decision record and the approver's own authority row (a plain read, no row
+ * current decision record (its newest) and the approver's own authority row (a plain read, no row
  * lock: authorities change only by migration). A case in RECOMMENDED always
  * has a recommendation and a record, so a missing one is a defect, not a user
  * error.
@@ -51,7 +51,7 @@ export async function loadDecisionBasis(
   if (!recommendation) {
     throw new Error('A recommended case has no recommendation');
   }
-  const record = await manager.findOneBy(DecisionRecord, { applicationId: application.id });
+  const record = await findCurrentDecisionRecord(manager, application.id);
   if (!record) {
     throw new Error('The case has no decision record');
   }

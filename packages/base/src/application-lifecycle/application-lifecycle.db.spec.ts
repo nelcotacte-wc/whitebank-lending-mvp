@@ -346,4 +346,46 @@ describe('ApplicationLifecycle (application-lifecycle spec, database)', () => {
       expect(await stored(id)).toEqual({ status: 'SUBMITTED', version: 2 });
     });
   });
+
+  describe('raiseVersion (AIM-27: a re-check raises the version and writes no history entry)', () => {
+    const bump = (id: string, expectedVersion: number, status: ApplicationStatus = ApplicationStatus.Submitted) =>
+      inTransaction((manager) =>
+        lifecycle.raiseVersion(manager, { applicationId: id, tenantId: SEED_IDS.tenant, status, expectedVersion }),
+      );
+
+    it('raises the version by one, keeps the status and writes no history entry', async () => {
+      const { id, version } = await createSubmitted();
+      const entries = await events.listForApplication(id);
+
+      await expect(bump(id, version)).resolves.toBeUndefined();
+
+      expect(await stored(id)).toEqual({ status: 'SUBMITTED', version: version + 1 });
+      expect(await events.listForApplication(id)).toHaveLength(entries.length);
+    });
+
+    it('refuses a stale version with ConcurrentUpdateError and changes nothing', async () => {
+      const { id, version } = await createSubmitted();
+
+      await expect(bump(id, version - 1)).rejects.toBeInstanceOf(ConcurrentUpdateError);
+
+      expect(await stored(id)).toEqual({ status: 'SUBMITTED', version });
+    });
+
+    it('refuses a case that is in another status than the caller read', async () => {
+      const { id, version } = await createSubmitted();
+
+      await expect(bump(id, version, ApplicationStatus.Referred)).rejects.toBeInstanceOf(ConcurrentUpdateError);
+
+      expect(await stored(id)).toEqual({ status: 'SUBMITTED', version });
+    });
+
+    it('lets exactly one of two bumps from the same version win', async () => {
+      const { id, version } = await createSubmitted();
+
+      const results = await Promise.allSettled([bump(id, version), bump(id, version)]);
+
+      expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect(await stored(id)).toEqual({ status: 'SUBMITTED', version: version + 1 });
+    });
+  });
 });
