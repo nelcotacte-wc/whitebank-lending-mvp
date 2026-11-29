@@ -791,3 +791,75 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - **Records last.** The records step closes each journey, so the evidence screenshots line up with the video's order.
 
   I'll rebase onto main, rerun the full suite and the evidence check, and walk F1 and F2 once in the browser before I open the PR.
+
+### AIM-27 Re-check a case referred after a provider outage — 2026-11-29 (draft by Claude; ownership check still open)
+- **Asked Claude to**:
+  - Run AIM-27 in a new worktree: a loan officer re-runs only the simulated service (bureau or KYC/AML) that was unavailable when a case was referred, once it is back.
+  - The re-check appends a new decision record and never updates the old one. The case stays REFERRED and becomes approvable when the new record meets S3-1. If the service is still down, nothing changes. It is idempotent, refused for other roles and for cases not referred for an outage, and labelled simulated.
+  - Put both history options in the proposal and ask me. Gate the case-page action on the UI/UX lane's group 4a.
+  - Process: propose, proposal-verifier, backend-dev, frontend-dev after the gate, qa-tester, spec review, manual test, reviewer and security-reviewer, AI log, archive, solutions-architect. Own `TEST_DB_NAME`, ask before any Docker stack, never stage, commit or push.
+  - Mid-morning I left and told it to take its recommendations, follow the PRD, mechanics and design, and not skip spec review and code review.
+- **Context given**: BACKLOG.md (AIM-27), AGENTS.md, G-30 and G-34, decisions.md (2026-11-28), ADR-006, the automated-decision, referral-recommendation, credit-approval and simulated-services specs, and, through targeted searches only, the PRD and mechanics in `docs/challenge-materials/` (LND-IH-003, LND-NFR-005, LND-NFR-011; paraphrased).
+- **Decisions I made when asked**: Q1, no case history entry for a re-check (the G-34 reading); Q2, a re-check that finds a decline leaves the case decline-only.
+- **Claude produced**:
+  - The change `openspec/changes/aim-27-outage-recheck`:
+    - proposal (both options and my answers), design D1–D10, 7 task groups;
+    - a new `decision-recheck` spec;
+    - MODIFIED deltas for `automated-decision`, `referral-recommendation` and `role-access`.
+  - Core: `RECHECK_NOT_AVAILABLE` (409), `RecheckNotAvailableError`, `RecheckServiceUnavailableError` (503 with "still unavailable … Nothing was changed"), `NotApprovableReason.RecheckDeclined` with new outage wording, the re-check request and record views, and `ApplicationDetail.currentDecision` and `decisionRecords` (`decision` keeps meaning the automated decision).
+  - Migration `1796688000000-AddDecisionRechecks`:
+    - kind, sequence, supersedes, service, requester and idempotency columns on `decision_records`;
+    - one automated decision per application, one line of re-checks;
+    - an insert guard: the next record after the newest one, same inputs, versions and other-service result; the service was unavailable and is now available; the case is REFERRED; the requester is an active loan officer of the tenant;
+    - the two slice 3 guards re-created to read the newest record (the approval guard also refuses an AUTO_DECLINED current decision).
+  - Base:
+    - every reader moved to the current decision (newest record), including two guards that compiled but would have read an arbitrary row;
+    - approvability checks "re-check found a decline" first;
+    - `DecisionRecheckService`: idempotency, a pre-check, one service call with no lock held, `decide()` with the stored versions, then one transaction with the row lock, re-validation, the insert and a conditional version bump, and no history entry.
+  - API: `POST /api/v1/applications/:id/recheck`, loan officer only, returning `{ case }`.
+  - Case page (group 6): a "Re-check after an outage" panel with a confirmation, a status notice, the re-check result line and a "Latest re-check" block in the Decision summary, an "Earlier decision records" list, `recheckAction` and `recheckApplication`, and 67 Vitest scenarios.
+  - README endpoint and section; decisions.md entry.
+  - Agent routing:
+    - explorer;
+    - proposal-verifier (rejected, then approved);
+    - backend-dev and qa-tester per group, documenter;
+    - spec review in a fresh agent;
+    - reviewer and security-reviewer in fresh context, two rounds each.
+- **How it was verified**:
+  - Final run (11:56) on fresh lane databases:
+    - typecheck and lint 22/22;
+    - core 497, backoffice 1,047, admin 287, ui 296;
+    - base 1,665 (79 suites);
+    - API e2e 1,879 (37 suites) plus 865 `src` specs.
+  - Every Scenario outside the case page has a named test, including a forced race (a barrier stub holds both calls until both pass the pre-check) and a `down`/`up` round trip.
+  - `openspec validate --strict` passes. gitleaks found nothing on the branch or the working files.
+  - After I registered the migration and rebased onto main, the suites ran again with the repo's own configs: base 79 suites / 1665 tests, API e2e 1,955 tests and 889 `src` specs, backoffice 1761 tests, typecheck and lint 22/22.
+  - Case-page UI (group 6): built by frontend-dev, 67 scenario tests by qa-tester, design-reviewed (two blocking points fixed), then reviewed again with the whole diff by the reviewer and the security-reviewer (no blocking finding). Screenshots at 360 and 1280 px (task 7.4) were taken by web-e2e on the real Docker stack and showed no layout defect; they are in the session's scratch folder `scratchpad/aim27-shots/`. My manual test (task 7.3) was run by me on the Docker stack and reported done, with no defect.
+- **Corrected or rejected**:
+  - The proposal-verifier rejected the first draft:
+    - no role-access delta for the new route;
+    - a case-list reader (`findByApplicationIds`) missed;
+    - `ApplicationDetail.decision` changing meaning would have shown "Auto-approved" on a still-referred case;
+    - no plan for the UI requirements if the UI group is dropped.
+
+    All were fixed before any code.
+  - The guard hook blocked edits to `migrations/index.ts`. Claude stopped, handed me the two lines, and tested through a scratch config instead.
+  - The endpoint first returned a bare `ApplicationDetail`; aligned with the other case actions to `{ case }`.
+  - Spec review:
+    - the stored engine version came from `decide()`, not the record being re-checked;
+    - a dead finder;
+    - an untested offers-guard branch and a race test that could pass without racing;
+    - wrong facts in the decisions entry.
+
+    All fixed.
+  - Code review: core constants instead of literals, dead exports, tasks and design out of step with the code, a missing ADR-005 R3 argument, and eight nits. All fixed and approved.
+  - Security review:
+    - the guard trusted the requester's stated role and checked neither the real role nor whether the user was active;
+    - no direct tenant check on the application;
+    - decline-only enforced only in the API;
+    - the guard's security branches had no tests.
+
+    All fixed. The G-34 reading was confirmed unconditionally once the requester check was in.
+  - A full API run caught the `api-versioning` role-access fixture missing the new row; added per the spec delta.
+  - Two test runs failed because agents shared one test database at the same moment. They were re-run on separate databases, not treated as defects.
+- **Ownership check (me)**: _to do_
