@@ -34,7 +34,7 @@ flowchart LR
   class CH,EDGE,SVC,HUB,DATA,OBS,CORE,PROV deferred
 ```
 
-Carries over unchanged: the images, the API as the only rule enforcer, tenant ids, ports. Must change before any exposure: TLS and secure cookies, a real `JWT_SECRET` from a vault, shared throttle and fault state before a second API instance, a trusted client address for the sign-in limit, backups, and edge, proxy or log rules that match paths case-insensitively while routing ignores case (G-39).
+Carries over unchanged: the images, the API as the only rule enforcer, tenant ids, ports. Must change before any exposure: TLS and secure cookies, a real `JWT_SECRET` from a vault, shared throttle and fault state before a second API instance, a trusted client address for the sign-in limit, backups, and edge, proxy or log rules that match the parsed path (G-48).
 
 ---
 
