@@ -32,6 +32,12 @@ export const SIGN_IN_THROTTLE = {
   address: { name: 'address', limit: 60, ttlMs: 60_000 },
 } as const;
 
+/**
+ * Mode-change rate limit (simulated-service-modes spec, design D10): 10 changes per administrator per 60 seconds,
+ * counted in the same fixed windows as the sign-in throttle.
+ */
+export const MODE_CHANGE_THROTTLE = { name: 'mode_change', limit: 10, ttlMs: 60_000 } as const;
+
 /** Fault modes and the call deadline for the simulated services (simulated-services spec, design D6). */
 export interface SimulatedServicesConfig {
   readonly creditBureauMode: FaultMode;

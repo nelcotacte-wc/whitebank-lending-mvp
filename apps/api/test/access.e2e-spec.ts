@@ -301,11 +301,12 @@ describe('role-access: roles are checked on the server for every endpoint', () =
     expect(keys).not.toContain('booking');
   });
 
-  it('the admin landing data lists the simulated service controls as an upcoming item, not working data', async () => {
+  it('the admin landing data lists nothing as upcoming and names no AIM-9 item, as the simulated service controls are built', async () => {
     const response = await get(ADMIN_HOME, await sessionFor(STAFF.leo));
 
     expect(response.status).toBe(200);
-    expect(response.body.upcoming).toEqual([{ key: 'simulated-services', label: 'Simulated service controls', item: 'AIM-9' }]);
+    expect(response.body.upcoming).toEqual([]);
+    expect(JSON.stringify(response.body.upcoming)).not.toMatch(/AIM-9|simulated-services/);
   });
 
   it('the loan officer gets "Case list" and "New application" as available links, and "Case list" is no longer upcoming', async () => {
@@ -350,7 +351,9 @@ describe('role-access: roles are checked on the server for every endpoint', () =
     expect(response.body.user).toBeUndefined();
     expect(response.body.console).toBeUndefined();
     expect(response.body.upcoming).toBeUndefined();
-    expect(response.text).not.toMatch(/Simulated service controls|Leo Santiago/);
+    expect(response.text).not.toMatch(
+      /Simulated service controls|Leo Santiago|"role":"tenant_admin"|"console":"admin"|allowedModes|startUpMode|"services"/,
+    );
   });
 
   it('Tenant administrator is refused the staff console\'s data', async () => {
@@ -391,6 +394,43 @@ describe('role-access: roles are checked on the server for every endpoint', () =
 
     it('covers all six seeded users against both non-public endpoints', () => {
       expect(cases).toHaveLength(12);
+    });
+  });
+
+  describe('Every role against the simulated service endpoints (AIM-9)', () => {
+    const SERVICES = v1('/admin/simulated-services');
+    const SIMULATED_ROUTES = [
+      { name: 'GET list', send: (token?: string) => get(SERVICES, token) },
+      { name: 'GET mode-changes', send: (token?: string) => get(`${SERVICES}/mode-changes`, token) },
+      // "normal" is the mode every service starts in, so the allowed call changes nothing.
+      {
+        name: 'PUT credit_bureau mode',
+        send: (token?: string) => {
+          const request = testApp.http().put(`${SERVICES}/credit_bureau/mode`);
+          return (token === undefined ? request : request.set(bearer(token))).send({ mode: 'normal' });
+        },
+      },
+    ] as const;
+    const cases = SIMULATED_ROUTES.flatMap(({ name, send }) =>
+      Object.values(STAFF).map((user) => ({ name, send, user, expected: user.role === 'tenant_admin' ? 200 : 403 })),
+    );
+
+    it.each(cases)('$user.name ($user.role) calling $name gets $expected', async ({ send, user, expected }) => {
+      const response = await send(await sessionFor(user));
+
+      expect(response.status).toBe(expected);
+      if (expected === 403) {
+        expectProblem(response, 403, 'ROLE_NOT_ALLOWED');
+        expect(response.text).not.toMatch(/Simulated Credit Bureau|Simulated core banking|allowedModes|startUpMode|"services"/);
+      }
+    });
+
+    it('covers all six seeded users against the three routes', () => {
+      expect(cases).toHaveLength(18);
+    });
+
+    it.each(SIMULATED_ROUTES)('$name without a session is 401', async ({ send }) => {
+      expectProblem(await send(), 401, 'AUTHENTICATION_REQUIRED');
     });
   });
 

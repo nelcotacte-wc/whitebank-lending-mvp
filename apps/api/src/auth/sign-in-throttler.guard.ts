@@ -30,7 +30,11 @@ export class SignInThrottlerGuard extends ThrottlerGuard {
     return Promise.resolve(addressTracker(request));
   }
 
+  /** Applies only the two sign-in throttlers; any other named throttler (for example `mode_change`) belongs to its own guard. */
   protected override handleRequest(props: ThrottlerRequest): Promise<boolean> {
+    if (props.throttler.name !== SIGN_IN_THROTTLE.address.name && props.throttler.name !== SIGN_IN_THROTTLE.email.name) {
+      return Promise.resolve(true);
+    }
     if (props.throttler.name === SIGN_IN_THROTTLE.address.name) {
       return super.handleRequest({ ...props, getTracker: (request: SignInRequestLike) => Promise.resolve(addressTracker(request)) });
     }
