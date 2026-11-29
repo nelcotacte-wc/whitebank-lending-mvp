@@ -137,9 +137,16 @@ async function answersOnce(address: string, remainingMs: number): Promise<Attemp
 async function untilAnswering(address: string, deadline: number): Promise<Attempt> {
   let last: Attempt = { answered: false, reason: 'no attempt was made' };
   while (deadline - Date.now() > 0) {
-    last = await answersOnce(address, deadline - Date.now());
-    if (last.answered) {
-      return last;
+    const remainingMs = deadline - Date.now();
+    const attempt = await answersOnce(address, remainingMs);
+    if (attempt.answered) {
+      return attempt;
+    }
+    // An attempt the deadline cut short says nothing new: a refusal that was still on its way
+    // would otherwise be reported as "request timed out" on a slow runner.
+    const cutShort = attempt.reason === 'request timed out' && remainingMs < REQUEST_TIMEOUT_MS;
+    if (!(cutShort && !last.answered && last.reason !== 'no attempt was made')) {
+      last = attempt;
     }
     await new Promise((resolve) => setTimeout(resolve, Math.min(RETRY_DELAY_MS, Math.max(deadline - Date.now(), 0))));
   }
