@@ -224,10 +224,10 @@ Where a risk grade is shown as its own labelled value, it SHALL be a badge with 
 - **AND** the outcome banner still reads "Score 612, grade C"
 
 #### Scenario: Grades inside sentences stay text
-- **GIVEN** Rina Aquino is on Joel Reyes's RECOMMENDED case
-- **WHEN** she presses "Approve"
+- **GIVEN** Ben Castro is on Joel Reyes's RECOMMENDED case
+- **WHEN** he presses "Approve"
 - **THEN** the confirmation still reads "Approve ₱120,000.00 over 36 months, grade C, 1.6% a month?"
-- **AND** her authority line still reads "Your authority: up to ₱250,000.00 for grades A, B, C"
+- **AND** his authority line still reads "Your authority: up to ₱250,000.00 for grades A, B, C"
 
 ### Requirement: The case page is navigable
 The case page SHALL start with links to the sections present: Decision, Review, Offer, Booking, Loan account and History. Rule results SHALL list Fail and Warning rows before Pass rows, with every rule still shown. The schedule SHALL sit in a scrollable area that a keyboard can reach, with every line still present. Nothing SHALL be hidden behind a control. Every heading the browser journeys use SHALL stay.
