@@ -4,7 +4,7 @@ Part of the [solution architecture](README.md). Section numbers (§n) are the sa
 
 ## 9. Security boundaries
 
-**Answers:** LND-PLT-001, LND-NFR-008, NFR-009, LND-WF-005, LND-CMP-010, CMP-011, P3; mechanics cap. 1, std. 1, std. 5, std. 6; AGENTS.md non-negotiables; ADR-002; ADR-005 R5, R6 and its amendment.
+**Answers:** LND-PLT-001, LND-NFR-008, NFR-009, LND-WF-005, LND-CMP-010, CMP-011, P3; mechanics cap. 1, std. 1, std. 5, std. 6; AGENTS.md non-negotiables; ADR-002; ADR-005 R5, R6 and its amendment; ADR-006 R1, R3, R5 and its amendment.
 
 **Design:** four trust zones. The browser holds no readable token. The console server only forwards. The API decides everything. The database refuses what the API should never do, even if the API is wrong.
 
@@ -58,10 +58,10 @@ flowchart LR
 | Append-only history, consents, decision records, core records | | | | | triggers; INSERT-only grants | In scope |
 | Immutable configuration versions | | | | | triggers; SELECT-only grants | In scope |
 | Confirmation before approve, decline, book, disburse | dialog | | | | | In scope (UI only by design) |
-| Fault switches | admin console | | tenant administrator only | | | In scope (A-19) |
+| Fault switches | admin console; confirmation before a mode that makes calls fail | | tenant administrator only (403 `ROLE_NOT_ALLOWED` for staff); 10 changes per administrator per 60 s, then 429 `TOO_MANY_MODE_CHANGES`, nothing changed or recorded | allowed modes per service (422); no second approver, a simulator control and not tenant configuration (ADR-006 R1) | append-only, tenant-scoped mode-change record: trigger, INSERT-only grant, administrator tied to the entry's tenant | In scope (A-19, ADR-006). Modes are global to the deployment in phase 1 (R5) |
 | Secrets and personal data out of logs | | no secrets on consoles | 4xx not logged; request id | | | In scope |
 | AML re-screen before disbursement | | | | guard on the booking check | | Deferred (G-3) |
-| Audit of sign-ins, configuration and data access | | | | | | Deferred (G-27) |
+| Audit of sign-ins, configuration and data access | | | | | | Deferred (G-27); simulated service mode changes are recorded (row above) |
 | Lending cannot read `core_sim` | | | | code boundary | same login today | MVP-only (G-16) |
 
-Known limits: a token lives until it expires (at most 60 minutes); throttle and fault state are in memory, so one API instance; the owner login can still TRUNCATE; the sign-in throttle keeps a budget per handler, so before a second API version serves sign-in it must key on email and address only, or the versions double the attempts allowed (ADR-005 amendment, G-40).
+Known limits: a token lives until it expires (at most 60 minutes); throttle and fault state are in memory, so one API instance, and a restart returns every service to its start-up mode (ADR-006 R2); both throttles count fixed 60-second windows, so up to twice the limit can fall in a 60-second span that straddles two windows (G-43); a fault mode applies to every tenant, while each tenant's record shows only its own administrator's changes and the start-up resets (ADR-006 R5); the owner login can still TRUNCATE; the sign-in throttle keeps a budget per handler, so before a second API version serves sign-in it must key on email and address only, or the versions double the attempts allowed (ADR-005 amendment, G-40).
