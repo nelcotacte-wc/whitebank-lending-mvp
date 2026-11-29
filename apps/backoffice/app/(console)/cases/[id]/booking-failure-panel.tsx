@@ -7,6 +7,7 @@ import { BookingAttempts } from './booking-attempts';
 import { BookingStepForm } from './booking-step-form';
 import { attemptsOfKind, bookingFailureMessage, latestAttempt, RETRY_BOOKING_CONFIRMATION } from './booking-text';
 import { PanelCard } from './panel-card';
+import { SECTION_IDS } from './section-ids';
 
 export interface BookingFailurePanelProps {
   /** A BOOKING_FAILED case. */
@@ -15,7 +16,7 @@ export interface BookingFailurePanelProps {
   readonly idempotencyKey: string;
 }
 
-const HEADING_ID = 'booking-failure-heading';
+const HEADING_ID = SECTION_IDS.bookingFailure;
 
 /**
  * Why the booking failed, in the words for its cause, and every attempt with its cause and time. "Retry booking" is
@@ -45,6 +46,7 @@ export function BookingFailurePanel({ application, idempotencyKey }: BookingFail
           version={application.version}
           idempotencyKey={idempotencyKey}
           action={retryBookingAction}
+          actionKind="retry-booking"
           formLabel="Retry booking"
           headingId={HEADING_ID}
           actionLabel="Retry booking"

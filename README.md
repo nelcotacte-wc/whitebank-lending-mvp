@@ -570,7 +570,8 @@ before running it again.
   booking and its check, the booking and payout retries, the booking exceptions list,
   and the loan account, schedule, disbursement and records-agree views on the case page,
   and the admin console's switch for each simulated service's mode, with its record.
-  Each console's landing page lists what is planned and which backlog item delivers it.
+  Each console's landing page lists any planned feature as "Not in this release", and
+  shows no planned section when nothing is planned.
 - The credit bureau, KYC/AML screening, core banking, e-signature and disbursement are
   simulations behind interfaces in `packages/contracts`, labelled as simulated.
   No real provider is called. The case page labels the core banking and the payout as
@@ -612,6 +613,13 @@ before running it again.
   landing, application capture, outcomes and the decision record, duplicates and
   unauthorized access, in `apps/e2e`; see `apps/e2e/README.md`. The booking, payout and
   exceptions screens (slice 4b) have no browser journey yet, so check them by hand.
+
+## Third-party assets
+
+Three font families are bundled in `packages/ui/src/fonts/` so the consoles load no font
+from a service at runtime: Bricolage Grotesque, Manrope and JetBrains Mono. All three are
+under the SIL Open Font License 1.1, and the licence text sits beside each font. The source
+commit, file sizes, checksums and copyright lines are in `packages/ui/src/fonts/README.md`.
 
 ## Where things live
 

@@ -1,6 +1,13 @@
 'use server';
 
-import { fieldErrorsFromZod, INVALID_INPUT_MESSAGE, type SignInFailure, signInFormSchema } from '@whitebank-lending-mvp/ui';
+import { ProblemCode } from '@whitebank-lending-mvp/core/api';
+import {
+  fieldErrorsFromZod,
+  INVALID_INPUT_MESSAGE,
+  retryAfterSecondsFrom,
+  type SignInFailure,
+  signInFormSchema,
+} from '@whitebank-lending-mvp/ui';
 import { redirect } from 'next/navigation';
 import { ApiProblem, signIn } from '@/lib/api-client';
 import { writeSessionCookie } from '@/lib/session-cookie';
@@ -21,7 +28,15 @@ export async function signInAction(values: unknown): Promise<SignInFailure | und
     session = await signIn(parsed.data);
   } catch (error) {
     if (error instanceof ApiProblem) {
-      return { ok: false, message: error.detail, fieldErrors: error.fieldErrors };
+      const retryAfterSeconds =
+        error.code === ProblemCode.TooManySignInAttempts ? retryAfterSecondsFrom(error.retryAfter) : undefined;
+      return {
+        ok: false,
+        message: error.detail,
+        code: error.code,
+        fieldErrors: error.fieldErrors,
+        ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
+      };
     }
     throw error;
   }

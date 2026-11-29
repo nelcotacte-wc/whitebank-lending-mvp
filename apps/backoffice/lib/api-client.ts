@@ -65,6 +65,8 @@ const SIGN_IN_REQUIRED_DETAIL = 'Sign in to continue.';
 export class ApiProblem extends Error {
   readonly fieldErrors: readonly FieldError[];
   readonly requestId: string | undefined;
+  /** The raw `Retry-After` header of a 429, for the sign-in action to read. Never set for other statuses. */
+  readonly retryAfter: string | undefined;
   /** Only on a DUPLICATE_OPEN_APPLICATION problem: the open case to link to. */
   readonly openApplicationId: string | undefined;
 
@@ -76,6 +78,7 @@ export class ApiProblem extends Error {
       readonly fieldErrors?: readonly FieldError[];
       readonly requestId?: string;
       readonly openApplicationId?: string;
+      readonly retryAfter?: string;
       readonly cause?: unknown;
     } = {},
   ) {
@@ -84,6 +87,7 @@ export class ApiProblem extends Error {
     this.fieldErrors = extra.fieldErrors ?? [];
     this.requestId = extra.requestId;
     this.openApplicationId = extra.openApplicationId;
+    this.retryAfter = extra.retryAfter;
   }
 }
 
@@ -544,8 +548,10 @@ async function toProblem(response: Response): Promise<ApiProblem> {
     return new ApiProblem(response.status, ProblemCode.InternalError, UNEXPECTED_DETAIL);
   }
   const { status, code, detail, requestId, errors, openApplicationId } = parsed.data;
+  const retryAfter = response.status === HTTP_STATUS.TooManyRequests ? response.headers.get('Retry-After') : null;
   return new ApiProblem(status, code, detail, {
     fieldErrors: errors ?? [],
+    ...(retryAfter !== null ? { retryAfter } : {}),
     ...(requestId !== undefined ? { requestId } : {}),
     ...(openApplicationId !== undefined ? { openApplicationId } : {}),
   });

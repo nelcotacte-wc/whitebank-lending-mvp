@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { SignInForm } from './components/sign-in-form';
-import { INVALID_INPUT_MESSAGE, type SignInFailure } from './sign-in-schema';
+import { INVALID_INPUT_MESSAGE, retryAfterSecondsFrom, type SignInFailure } from './sign-in-schema';
 
 function failure(message: string, fieldErrors: SignInFailure['fieldErrors'] = []): SignInFailure {
   return { ok: false, message, fieldErrors };
@@ -212,4 +212,117 @@ describe('SignInForm notice', () => {
 
     expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
   });
+});
+
+describe('SignInForm wrong-console message (staff-sign-in: The wrong-console message links to the right console)', () => {
+  const ADMIN = 'http://localhost:3002';
+  const SENTENCE = `This account uses the admin console at ${ADMIN}.`;
+
+  it('links the address, keeps the sentence text identical and the full stop outside the link (Tenant administrator at the staff console)', async () => {
+    const action = vi.fn().mockResolvedValue({ ...failure(SENTENCE), code: 'CONSOLE_NOT_ALLOWED' });
+    render(<SignInForm title="Staff console" action={action} />);
+
+    await fillAndSubmit('leo.santiago@whitebank.test', 'x');
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(SENTENCE);
+    const link = screen.getByRole('link', { name: ADMIN });
+    expect(link).toHaveAttribute('href', ADMIN);
+    expect(alert).toContainElement(link);
+  });
+
+  it('links the staff console address on the admin console (Loan officer at the admin console)', async () => {
+    const staff = 'https://staff.whitebank.test/sign-in';
+    const action = vi.fn().mockResolvedValue({ ...failure(`This account uses the staff console at ${staff}.`), code: 'CONSOLE_NOT_ALLOWED' });
+    render(<SignInForm title="Admin console" action={action} />);
+
+    await fillAndSubmit('paolo.tan@whitebank.test', 'x');
+
+    expect(await screen.findByRole('link', { name: staff })).toHaveAttribute('href', staff);
+  });
+
+  it('lets a long console address wrap inside its sentence, so it never overflows the card at phone width', async () => {
+    const admin = 'https://admin-console.whitebank-lending-mvp.example.test/sign-in';
+    const action = vi.fn().mockResolvedValue({ ...failure(`This account uses the admin console at ${admin}.`), code: 'CONSOLE_NOT_ALLOWED' });
+    render(<SignInForm title="Staff console" action={action} />);
+
+    await fillAndSubmit('leo.santiago@whitebank.test', 'x');
+
+    const link = await screen.findByRole('link', { name: admin });
+    expect(link).toHaveClass('break-all');
+    expect(link).not.toHaveClass('inline-flex');
+    expect(link).not.toHaveClass('min-h-touch');
+  });
+
+  it.each([
+    'ftp://admin.test',
+    'javascript:alert(1)',
+    'JAVASCRIPT:alert(1)//https://x',
+    'data:text/html,<b>x</b>',
+    '//evil.test',
+    'admin.test:3002',
+  ])('does not link "%s" (A non-web address is not linked)', async (address) => {
+    const action = vi.fn().mockResolvedValue({ ...failure(`This account uses the admin console at ${address}.`), code: 'CONSOLE_NOT_ALLOWED' });
+    render(<SignInForm title="Staff console" action={action} />);
+
+    await fillAndSubmit('leo.santiago@whitebank.test', 'x');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(`This account uses the admin console at ${address}.`);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('links nothing for another refusal code, even when its text holds a web address', async () => {
+    const action = vi.fn().mockResolvedValue({ ...failure(`See ${ADMIN}.`), code: 'INVALID_CREDENTIALS' });
+    render(<SignInForm title="Staff console" action={action} />);
+
+    await fillAndSubmit('leo.santiago@whitebank.test', 'x');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(`See ${ADMIN}.`);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+});
+
+describe('SignInForm wait time (staff-sign-in: A rate-limited sign-in says how long to wait)', () => {
+  const MESSAGE = 'Too many sign-in attempts. Wait before trying again.';
+
+  it.each([
+    [42, 'Try again in 42 seconds.'],
+    [1, 'Try again in 1 second.'],
+  ])('shows the message and the wait for %i seconds (Wait time given)', async (retryAfterSeconds, text) => {
+    const action = vi.fn().mockResolvedValue({ ...failure(MESSAGE), code: 'TOO_MANY_SIGN_IN_ATTEMPTS', retryAfterSeconds });
+    render(<SignInForm title="Staff console" action={action} />);
+
+    await fillAndSubmit('paolo.tan@whitebank.test', 'x');
+
+    expect(await screen.findByText(MESSAGE)).toBeVisible();
+    expect(screen.getByText(text)).toBeVisible();
+  });
+
+  it('shows the message alone when there is no wait time (No usable wait time)', async () => {
+    const action = vi.fn().mockResolvedValue({ ...failure(MESSAGE), code: 'TOO_MANY_SIGN_IN_ATTEMPTS' });
+    render(<SignInForm title="Staff console" action={action} />);
+
+    await fillAndSubmit('paolo.tan@whitebank.test', 'x');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(MESSAGE);
+    expect(screen.queryByText(/Try again in/)).not.toBeInTheDocument();
+  });
+});
+
+describe('retryAfterSecondsFrom', () => {
+  it.each([
+    ['42', 42],
+    ['0042', 42],
+    ['99999', 3600],
+    ['99999999999999999999999', 3600],
+  ])('reads "%s" as %i seconds', (header, seconds) => {
+    expect(retryAfterSecondsFrom(header)).toBe(seconds);
+  });
+
+  it.each([null, undefined, '', '0', '000', ' 42', '42 ', '4.5', '-3', '+3', '1e3', 'Wed, 21 Oct 2026 07:28:00 GMT', 'soon'])(
+    'gives no wait time for %j',
+    (header) => {
+      expect(retryAfterSecondsFrom(header)).toBeUndefined();
+    },
+  );
 });

@@ -32,7 +32,7 @@ export function HistoryTimeline({ events, className }: HistoryTimelineProps) {
             <span className="min-w-0 break-words">{event.actor.displayName}</span>
             <Badge>{event.actor.roleLabel}</Badge>
           </div>
-          <time dateTime={event.occurredAt} className="text-sm text-muted-foreground">
+          <time dateTime={event.occurredAt} className="font-mono text-sm text-muted-foreground">
             {formatInstant(event.occurredAt)}
           </time>
           <p className="break-words text-sm">{event.reason}</p>

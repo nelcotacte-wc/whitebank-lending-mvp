@@ -25,6 +25,26 @@ export interface SignInFailure {
   /** The API's user-facing message, or a fixed one for invalid input. */
   readonly message: string;
   readonly fieldErrors: readonly FieldError[];
+  /** The API's problem code, so the form can tell a wrong-console refusal from other failures. */
+  readonly code?: string;
+  /** Only on TOO_MANY_SIGN_IN_ATTEMPTS, and only when the API sent a usable `Retry-After`. */
+  readonly retryAfterSeconds?: number;
+}
+
+/** The longest wait the form will announce, so a bad header cannot show an absurd figure. */
+export const MAX_RETRY_AFTER_SECONDS = 3600;
+
+/**
+ * Reads a `Retry-After` header as a whole number of seconds, capped at 3600. Anything else (an HTTP date, a
+ * decimal, a sign, zero, empty or missing) is not usable and gives `undefined`, so the form shows the message alone.
+ * Zero is unusable because "Try again in 0 seconds." would contradict the refusal it explains.
+ */
+export function retryAfterSecondsFrom(header: string | null | undefined): number | undefined {
+  if (typeof header !== 'string' || !/^\d+$/.test(header)) {
+    return undefined;
+  }
+  const seconds = Number(header);
+  return seconds === 0 ? undefined : Math.min(seconds, MAX_RETRY_AFTER_SECONDS);
 }
 
 /** Kept as a named export for callers; the text is defined once in core. */

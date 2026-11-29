@@ -11,6 +11,8 @@ export interface ConfirmDialogProps {
   readonly children: ReactNode;
   readonly confirmLabel: string;
   readonly cancelLabel?: string;
+  /** The confirm button's style. Use 'destructive' for an action that refuses or reverses a case. */
+  readonly confirmVariant?: 'primary' | 'destructive';
   /** True while the confirmed request is in flight: Confirm is disabled and shows `pendingLabel`, so it cannot send twice. */
   readonly pending?: boolean;
   /** Confirm's text while `pending`. */
@@ -32,6 +34,7 @@ export function ConfirmDialog({
   children,
   confirmLabel,
   cancelLabel = 'Cancel',
+  confirmVariant = 'primary',
   pending = false,
   pendingLabel = 'Working…',
   onConfirm,
@@ -65,7 +68,7 @@ export function ConfirmDialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       aria-describedby={bodyId}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-11/12 max-w-md overflow-y-auto rounded-lg border border-border bg-card p-0 text-card-foreground shadow-sm backdrop:bg-foreground/50"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-11/12 max-w-md overflow-y-auto rounded-lg border border-border bg-card p-0 text-card-foreground shadow-card backdrop:bg-foreground/50"
       onCancel={(event) => {
         // Esc: the owner closes the dialog by setting `open` to false, so the browser must not.
         event.preventDefault();
@@ -86,11 +89,12 @@ export function ConfirmDialog({
           <div id={bodyId} className="flex min-w-0 flex-col gap-2 break-words text-sm">
             {children}
           </div>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button ref={cancelRef} type="button" variant="outline" onClick={onCancel}>
+          {/* Cancel is first in the DOM and on screen at every width: no reversed order at any breakpoint. */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <Button ref={cancelRef} type="button" variant="default" onClick={onCancel}>
               {cancelLabel}
             </Button>
-            <Button type="button" disabled={pending} onClick={onConfirm}>
+            <Button type="button" variant={confirmVariant} disabled={pending} onClick={onConfirm}>
               {pending ? pendingLabel : confirmLabel}
             </Button>
           </div>

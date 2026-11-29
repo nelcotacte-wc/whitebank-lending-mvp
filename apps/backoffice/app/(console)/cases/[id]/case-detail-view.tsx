@@ -1,20 +1,23 @@
 import {
   type ApplicationDetail,
-  ApplicationStatus,
   APPLICATION_STATUS_LABELS,
   CONSENT_CHANNEL_LABELS,
   CONSENT_LABELS,
   EMPLOYMENT_TYPE_LABELS,
   formatPercent,
   NO_RECOMMENDED_AMOUNT_NOTE,
-  NOT_SCORED_LABEL,
   type ServiceResultView,
 } from '@whitebank-lending-mvp/core/api';
 import {
   Fact,
   FactList,
+  formatAge,
+  formatCalendarDate,
   formatInstant,
+  formatScore,
+  GradeBadge,
   HistoryTimeline,
+  LINK_CLASS,
   Money,
   OutcomeBanner,
   PrototypeLabel,
@@ -27,20 +30,23 @@ import {
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { NO_VALUE } from '../../no-value';
-import { LINK_CLASS } from '../../problem-view';
 import { ApproverPanel } from './approver-panel';
 import { BookingCheckPanel } from './booking-check-panel';
 import { BookingFailurePanel } from './booking-failure-panel';
 import { BookingPanel } from './booking-panel';
-import { showsDisbursementPanel } from './booking-text';
+import { CaseNotices } from './case-notices';
+import { CaseSectionNav } from './case-section-nav';
 import { DisbursementPanel } from './disbursement-panel';
 import { LoanAccountPanel } from './loan-account-panel';
+import { personDecisionLine } from './notice-text';
 import { OfferPanel } from './offer-panel';
-import { showsOfferPanel } from './offer-text';
 import { PanelCard } from './panel-card';
 import { RecommendationPanel } from './recommendation-panel';
 import { RecordsAgreePanel } from './records-agree-panel';
-import { hasReviewHistory, ReviewHistory } from './review-summaries';
+import { ReviewHistory } from './review-summaries';
+import { SECTION_IDS } from './section-ids';
+import { moneyDetailAmount, serviceDetailText } from './service-detail-text';
+import { shownPanels } from './shown-panels';
 
 export interface CaseDetailViewProps {
   readonly application: ApplicationDetail;
@@ -56,22 +62,18 @@ function humanize(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function detailValue(value: string | number | boolean | null): string {
-  if (value === null) {
-    return NO_VALUE;
-  }
-  if (typeof value === 'boolean') {
-    return value ? 'Yes' : 'No';
-  }
-  return String(value);
-}
-
 /** "Answered", or "Unavailable (simulated outage)" when the simulated service did not answer. */
 function availabilityText(result: ServiceResultView): string {
   if (result.availability === 'available') {
     return 'Answered';
   }
   return result.cause ? `Unavailable (simulated ${result.cause})` : 'Unavailable';
+}
+
+/** A money detail reads as pesos with tabular figures; any other detail is shown as it arrived. */
+function ServiceDetailValue({ detailKey, value }: { readonly detailKey: string; readonly value: string | number | boolean | null }) {
+  const amount = moneyDetailAmount(detailKey, value);
+  return amount === null ? <>{serviceDetailText(value)}</> : <Money amount={amount} />;
 }
 
 function ServiceResult({ result }: { readonly result: ServiceResultView }) {
@@ -85,18 +87,23 @@ function ServiceResult({ result }: { readonly result: ServiceResultView }) {
       <p className="break-words text-sm">
         {availabilityText(result)}
         {` · ${result.provider}`}
-        {result.reference ? ` · Reference ${result.reference}` : ''}
+        {result.reference ? (
+          <>
+            {' · Reference '}
+            <span className="font-mono">{result.reference}</span>
+          </>
+        ) : null}
       </p>
       {details.length > 0 ? (
         <FactList className="text-sm">
           {details.map(([key, value]) => (
             <Fact key={key} label={humanize(key)}>
-              {detailValue(value)}
+              <ServiceDetailValue detailKey={key} value={value} />
             </Fact>
           ))}
         </FactList>
       ) : null}
-      <time dateTime={result.at} className="text-sm text-muted-foreground">
+      <time dateTime={result.at} className="font-mono text-sm text-muted-foreground">
         {formatInstant(result.at)}
       </time>
     </li>
@@ -122,6 +129,8 @@ function RecommendedTerms({ terms }: { readonly terms: ApplicationDetail['decisi
 export function CaseDetailView({ application, replay, idempotencyKey }: CaseDetailViewProps) {
   const { decision } = application;
   const { inputs, derived, versions } = decision;
+  const personDecision = personDecisionLine(application);
+  const panels = shownPanels(application);
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 sm:p-8">
       <header className="flex flex-col gap-3">
@@ -129,47 +138,62 @@ export function CaseDetailView({ application, replay, idempotencyKey }: CaseDeta
           Back to cases
         </Link>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h1 className="min-w-0 break-words text-2xl font-semibold">{application.reference}</h1>
+          <h1 className="min-w-0 break-words font-display text-2xl font-semibold">{application.reference}</h1>
           <StatusPill status={application.status} />
         </div>
         <PrototypeLabel />
         <FactList>
           <Fact label="Applicant">{application.applicant.displayName}</Fact>
-          <Fact label="Customer reference">{application.applicant.customerReference}</Fact>
-          <Fact label="Age">{application.applicant.ageYears}</Fact>
+          <Fact label="Customer reference">
+            <span className="font-mono">{application.applicant.customerReference}</span>
+          </Fact>
+          <Fact label="Age">{formatAge(application.applicant.ageYears)}</Fact>
           <Fact label="Product">{application.productLabel}</Fact>
+          {personDecision !== null ? <Fact label="Decision by a person">{personDecision}</Fact> : null}
         </FactList>
       </header>
 
-      <OutcomeBanner outcome={decision.outcome} score={decision.score} grade={decision.grade} />
+      <CaseSectionNav application={application} />
 
-      {application.actions.recommend ? (
-        <RecommendationPanel application={application} idempotencyKey={idempotencyKey} />
-      ) : null}
-      {application.actions.decide ? (
-        <ApproverPanel
-          application={application}
-          idempotencyKey={idempotencyKey}
-          monthlyRatePercent={application.pricing?.monthlyAddOnRatePercent ?? null}
-        />
-      ) : null}
-      {showsOfferPanel(application) ? <OfferPanel application={application} idempotencyKey={idempotencyKey} /> : null}
+      <OutcomeBanner outcome={decision.outcome} score={decision.score} grade={decision.grade} reasons={decision.reasons} />
 
-      {application.actions.submitBooking ? <BookingPanel application={application} idempotencyKey={idempotencyKey} /> : null}
-      {application.status === ApplicationStatus.BookingPendingCheck && application.booking !== null ? (
-        <BookingCheckPanel application={application} idempotencyKey={idempotencyKey} />
-      ) : null}
-      {application.status === ApplicationStatus.BookingFailed ? (
-        <BookingFailurePanel application={application} idempotencyKey={idempotencyKey} />
-      ) : null}
-      {showsDisbursementPanel(application) ? (
-        <DisbursementPanel application={application} idempotencyKey={idempotencyKey} />
-      ) : null}
-      {application.loanAccount !== null ? <LoanAccountPanel loanAccount={application.loanAccount} /> : null}
-      {application.recordsAgree !== null ? <RecordsAgreePanel recordsAgree={application.recordsAgree} /> : null}
+      {/* Only the fields a notice reads: CaseNotices is a client component, so anything passed here reaches the browser. */}
+      <CaseNotices
+        detail={{
+          status: application.status,
+          offer: application.offer,
+          approverDecisions: application.approverDecisions,
+          loanAccount: application.loanAccount,
+        }}
+      >
+        {panels.recommendation ? (
+          <RecommendationPanel application={application} idempotencyKey={idempotencyKey} />
+        ) : null}
+        {panels.approver ? (
+          <ApproverPanel
+            application={application}
+            idempotencyKey={idempotencyKey}
+            monthlyRatePercent={application.pricing?.monthlyAddOnRatePercent ?? null}
+          />
+        ) : null}
+        {panels.offer ? <OfferPanel application={application} idempotencyKey={idempotencyKey} /> : null}
 
-      {hasReviewHistory(application) ? (
-        <PanelCard id="review-heading" title={application.actions.decide ? 'Earlier on this case' : 'Review'}>
+        {panels.booking ? <BookingPanel application={application} idempotencyKey={idempotencyKey} /> : null}
+        {panels.bookingCheck ? (
+          <BookingCheckPanel application={application} idempotencyKey={idempotencyKey} />
+        ) : null}
+        {panels.bookingFailure ? (
+          <BookingFailurePanel application={application} idempotencyKey={idempotencyKey} />
+        ) : null}
+        {panels.disbursement ? (
+          <DisbursementPanel application={application} idempotencyKey={idempotencyKey} />
+        ) : null}
+        {panels.loanAccount !== null ? <LoanAccountPanel loanAccount={panels.loanAccount} /> : null}
+        {panels.recordsAgree !== null ? <RecordsAgreePanel recordsAgree={panels.recordsAgree} /> : null}
+      </CaseNotices>
+
+      {panels.reviewHistory ? (
+        <PanelCard id={SECTION_IDS.review} title={application.actions.decide ? 'Earlier on this case' : 'Review'}>
           <ReviewHistory application={application} />
         </PanelCard>
       ) : null}
@@ -196,7 +220,7 @@ export function CaseDetailView({ application, replay, idempotencyKey }: CaseDeta
               <span className="break-words text-sm">
                 Text {consent.textVersion} · {CONSENT_CHANNEL_LABELS[consent.channel]}
               </span>
-              <time dateTime={consent.givenAt} className="text-sm text-muted-foreground">
+              <time dateTime={consent.givenAt} className="font-mono text-sm text-muted-foreground">
                 {formatInstant(consent.givenAt)}
               </time>
               <span className="break-words text-sm">Recorded by {consent.recordedBy}</span>
@@ -205,10 +229,10 @@ export function CaseDetailView({ application, replay, idempotencyKey }: CaseDeta
         </ul>
       </PanelCard>
 
-      <PanelCard id="decision-heading" title="Decision summary">
+      <PanelCard id={SECTION_IDS.decision} title="Decision summary">
         <FactList>
-          <Fact label="Score">{decision.score === null ? NOT_SCORED_LABEL : decision.score}</Fact>
-          <Fact label="Grade">{decision.grade ?? NO_VALUE}</Fact>
+          <Fact label="Score">{formatScore(decision.score)}</Fact>
+          <Fact label="Grade">{decision.grade === null ? NO_VALUE : <GradeBadge grade={decision.grade} />}</Fact>
         </FactList>
         <div className="flex flex-col gap-2">
           <h3 className="font-semibold">Reasons</h3>
@@ -265,14 +289,14 @@ export function CaseDetailView({ application, replay, idempotencyKey }: CaseDeta
           </Fact>
           <Fact label="Employment">{EMPLOYMENT_TYPE_LABELS[inputs.employmentType]}</Fact>
           <Fact label="Age at decision">{inputs.ageYears}</Fact>
-          <Fact label="Decision date">{inputs.decisionDate}</Fact>
+          <Fact label="Decision date">{formatCalendarDate(inputs.decisionDate)}</Fact>
           <Fact label="Debt-to-income">
             {derived.debtToIncome === null ? 'Not available' : formatPercent(derived.debtToIncome)}
           </Fact>
           <Fact label="Income difference">{formatPercent(derived.incomeVariance)}</Fact>
           <Fact label="Outcome">{APPLICATION_STATUS_LABELS[decision.outcome]}</Fact>
           <Fact label="Recorded">
-            <time dateTime={decision.recordedAt}>{formatInstant(decision.recordedAt)}</time>
+            <time dateTime={decision.recordedAt} className="font-mono">{formatInstant(decision.recordedAt)}</time>
           </Fact>
         </FactList>
         <Link href="?replay=1" className={LINK_CLASS}>
@@ -281,7 +305,7 @@ export function CaseDetailView({ application, replay, idempotencyKey }: CaseDeta
         {replay}
       </PanelCard>
 
-      <PanelCard id="history-heading" title="History">
+      <PanelCard id={SECTION_IDS.history} title="History">
         <HistoryTimeline events={application.history} />
       </PanelCard>
     </main>

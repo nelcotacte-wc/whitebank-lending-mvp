@@ -601,3 +601,92 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - where AIM-30 sits in the backlog's Should order;
   - follow-ups: the flaky AIM-9 restart test (raise its timeout and stop one failure cascading into the next tests), the design reviewer's optional `attention` variant for the "off" note, and the gitleaks command in the code-review skill, which fails on a branch that deletes files.
 - **Ownership check (me)**: *to write after my manual test.*
+
+### AIM-28 + AIM-29 Harden the console UX and apply the prototype design system — 2026-11-29 (draft by Claude, decisions and ownership check included; for me to review)
+- **Asked Claude to**: turn the approved brief `docs/product/ui-ux-hardening-plan.md` into one OpenSpec change (`aim-28-29-ui-ux-hardening`), then build it in the plan's order: tokens, primitives, UX items 4a, components, UX items 4b, and the sidebar only once its gate is met. Frontend only, nothing the e2e journeys assert may change, and no new dependency without asking. While I was away, Claude was to accept its own recommendations, follow the PRD, the mechanics and the prototype's design, and run the spec review and the code reviews.
+- **Context given**:
+  - the plan and its two audits: the design-reviewer's findings 1 to 13, and the web-e2e walkthrough's W items;
+  - the BACKLOG.md entries for AIM-28 and AIM-29, and the 2026-11-29 entries in `decisions.md`;
+  - `prototype-analysis.md` §9, and the prototype, searched for specific values only;
+  - AGENTS.md;
+  - my approval of exactly six font files.
+- **Claude produced**:
+  - The change: a new `console-ux` spec, plus additions to `automated-decision`, `credit-approval`, `referral-recommendation`, `role-access` and `staff-sign-in`, with design decisions D1 to D14 and 48 tasks.
+  - **Group 1:**
+    - colour tokens with a contrast test that measures every text pair;
+    - the six OFL font files, unmodified and pinned to a google/fonts commit, with sha256 values, loaded with `next/font/local`.
+  - **Group 2:** button variants, alert tones, the card and fields.
+  - **4a:**
+    - a status notice after every consequential action;
+    - red Decline and Return, with Cancel first in every confirmation;
+    - form errors announced politely;
+    - visible focus;
+    - reasons inside the outcome banner;
+    - the decision a person made in the case header.
+  - **Group 3:** status pills with a dot, rule glyphs, a grade badge, mono and tabular type, and table styling.
+  - **4b:**
+    - section links on the case page;
+    - failing rules first, with every rule still shown;
+    - the schedule in a scroll region that works from the keyboard;
+    - day-first dates, and pesos in service results;
+    - replay reasons in staff wording;
+    - landing copy with no ticket keys;
+    - "Back to cases" and "Case not found";
+    - per-field override messages;
+    - the wrong-console address as a link;
+    - the sign-in wait time;
+    - the next step for an approver outside their authority.
+- **How it was verified**:
+  - The proposal-verifier needed three rounds before it approved.
+  - The qa-tester wrote Scenario tests after 4a, group 3 and 4b, in fresh context and from the specs only. They found no product defect.
+  - Lint, typecheck and unit tests pass in every web package: ui 716, admin 226, backoffice 1687.
+  - The build output loads only local font files.
+  - `/spec-review`, then the reviewer, design-reviewer and security-reviewer in fresh context. None found a blocker.
+  - Not yet done:
+    - the e2e runs (3.9, 5.14), blocked because other lanes' Docker stacks hold the ports;
+    - the browser checks (4.5 overflow, 5.2 "Shorter page");
+    - the before and after screenshots;
+    - the manual test, because its script file was not found.
+- **Corrected or rejected**:
+  - The proposal-verifier rejected the change twice:
+    - W4 as planned (only failing rules shown, a schedule preview) contradicted two existing specs and their tests. I chose to keep everything shown.
+    - The shell would have duplicated the landing page's links, and the grade badge would have changed asserted sentences.
+    - The font approval did not name its files.
+    - The W10 sentence would have told approvers that another approver must decide on cases nobody can approve.
+  - The plan's own token table broke its contrast guardrail: a 40% gold focus ring is about 1.5:1. The ring became solid gold 700.
+  - The contrast test then showed gold 700 text failing AA on the slate page (4.39:1). I chose `#9D5E17` for gold text.
+  - The code review found that a success notice could be re-worded after someone else changed the case. It is now pinned to the case state it describes.
+  - The security review found that the whole case record reached the browser for the notices. Only four fields are sent now.
+  - Full `turbo test` runs hit intermittent timeouts under load, with the database suites running alongside. The backoffice suite now runs on half the cores; no test or timeout was changed.
+  - Existing tests changed only where a spec delta replaces their wording: the date format, "Not built yet", "Back to sign-in" and "Try again" on a missing case, the per-field override messages, the rule order, the comma-separated replay codes, and the return URL. None was weakened.
+- **What I decided myself**:
+  - Putting UX before polish. Two audits showed the 15-point UX criterion was where we were losing marks, so I reordered the backlog and made AIM-29 the lead, with AIM-28 riding along. The plan, its scope and its cut line are mine.
+  - **The fonts.** I approved exactly six files after checking each name, source and size. I wanted them self-hosted, so nothing calls Google at build or run time.
+  - **Not hiding anything on the case page (W4).** The verifier showed that the plan's "failing rules only" and "first six instalments" would break two specs I'd already signed off. I'd rather keep every rule and schedule line visible and shorten the page with section links and a scroll box than reopen those specs on freeze day.
+  - **The darker gold, `#9D5E17`.** The test caught the gold I'd specified failing AA on the grey page. I took the darker shade rather than limiting where gold text can go, because a rule about placement is one the next screen will forget.
+  - **While I was out, I let Claude act on its own recommendations,** on one condition: it had to stay inside the PRD, the mechanics and the prototype, and run the spec review and every code review. I've gone through the calls it made and I'm keeping them:
+    - a notice stays beside a later refusal only while the case is unchanged;
+    - `Retry-After: 0` counts as no wait time;
+    - the backoffice tests run on half the cores.
+  - **Lane C's pill colour.** I accepted changing lane C's simulated-mode pill from blue to gold. Its spec says "shown as a warning", and gold is our warning tone.
+  - **My calls on the stacks and the rebase.** I stopped the other stacks for the e2e run, rebased onto main after AIM-9 and AIM-30 landed, and I make every commit myself.
+- **Ownership check (me)**: *What it does:* the console now tells staff what just happened and what comes next, and shows a decided case as decided.
+  - **Feedback after actions.** After a recommendation, approval, decline, return, offer, acceptance, booking or payout, a polite status line says what happened and who acts next. The wording comes from the case as it now stands. If someone else changes the case afterwards, the line disappears rather than describing something I didn't do. A refusal still shows its own error.
+  - **The outcome makes sense where you look.** A referred or declined case lists its reasons inside the outcome banner, and the banner is labelled as the automated decision. Once a person has decided, the header says who, on what terms, and whether it was a counter-offer.
+  - **The case page is navigable.** It has section links at the top and failing rules first. The schedule sits in its own scroll box. Nothing is hidden, so every rule and every instalment is still there.
+  - **Risky actions feel risky.** Decline and Return are red. Every confirmation puts Cancel first, and focus lands on Cancel.
+  - **Errors you can act on:**
+    - form errors sit on their fields and are announced;
+    - a missing case says "Case not found" with a way back to the case list;
+    - the wrong-console message links to the right console;
+    - a sign-in lockout says how long to wait;
+    - an approver over their limit is told that someone with more authority must decide.
+  - **The look is the prototype's design system.** It uses the prototype's tokens and fonts. Every text pair passes AA and is checked by a test, and colour never carries meaning alone.
+  - **Nothing behind the screens changed.** No API, database or business rule moved. The server still decides everything, and the UI only reflects it.
+
+  *Why this way:*
+  - **Feedback first.** The mechanics score clear outcomes, reasons and understandable errors, so feedback and placement came before the look.
+  - **Frontend only, and the e2e wording frozen.** On freeze day the risk was breaking something the journeys already prove.
+  - **Nothing derived on the client.** Where the screen needed a fact, such as who approved or whether the authority covers the case, it reads what the API already returns. That keeps the rule in one place.
+
+  I'll walk Parts 1, 2, 4, 5 and 8 of the manual test script at 360 px and 1280 px before I open the PR.

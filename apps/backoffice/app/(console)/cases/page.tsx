@@ -3,6 +3,7 @@ import { ApiProblem, getConsoleHome, listApplications, listBookingExceptions } f
 import { loadOrProblem } from '@/lib/load-or-problem';
 import { BOOKING_EXCEPTIONS_HREF, CaseListView, seesBookingExceptions } from './case-list-view';
 import { problemView } from '../problem-view';
+import { listNoticeFor } from './list-notice';
 
 interface CasesPageProps {
   readonly searchParams?: Promise<Readonly<Record<string, string | string[] | undefined>>>;
@@ -11,6 +12,7 @@ interface CasesPageProps {
 /**
  * The API decides which cases this role may list; the page only shows them. `?view=booking-exceptions` chooses the
  * "Booking exceptions" tab, which only loan operations and the supervisor have; any other role gets the plain list.
+ * `?notice=returned` shows the return notice; any other value shows nothing and is never echoed.
  */
 export default async function CasesPage({ searchParams }: CasesPageProps = {}) {
   const query = searchParams ? await searchParams : {};
@@ -30,5 +32,12 @@ export default async function CasesPage({ searchParams }: CasesPageProps = {}) {
   if (result instanceof ApiProblem) {
     return problemView(result, wantsExceptions ? BOOKING_EXCEPTIONS_HREF : '/cases');
   }
-  return <CaseListView cases={result.cases} role={result.home.user.role} exceptions={result.exceptions} />;
+  return (
+    <CaseListView
+      cases={result.cases}
+      role={result.home.user.role}
+      exceptions={result.exceptions}
+      notice={listNoticeFor(query.notice)}
+    />
+  );
 }

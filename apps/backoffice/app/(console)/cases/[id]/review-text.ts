@@ -15,6 +15,15 @@ export const RECOMMEND_DECISION_LABELS: Readonly<Record<RecommendDecision, strin
   decline: 'Decline',
 };
 
+/**
+ * What the recommendation form says on a field that is missing, in this console's words. The API's own refusal
+ * keeps REVIEW_MESSAGES.overrideReasonRequired; the form explains that once, above the fields.
+ */
+export const OVERRIDE_FIELD_MESSAGES = {
+  reasonCode: 'Choose a reason.',
+  note: 'Enter a note.',
+} as const;
+
 /** "₱120,000.00 over 36 months". */
 export function termsText(amount: string, tenorMonths: number): string {
   return `${pesos(amount)} over ${tenorMonths} months`;

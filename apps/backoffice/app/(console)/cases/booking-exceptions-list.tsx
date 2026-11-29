@@ -1,8 +1,7 @@
 import { BOOKING_EXCEPTION_LABELS, type BookingExceptionRow } from '@whitebank-lending-mvp/core/api';
-import { Card, CardContent, Money, StatusPill } from '@whitebank-lending-mvp/ui';
+import { EmptyState, LINK_CLASS, Money, StatusPill } from '@whitebank-lending-mvp/ui';
 import Link from 'next/link';
 import { NO_VALUE } from '../no-value';
-import { LINK_CLASS } from '../problem-view';
 import { newestFirst } from './newest-first';
 
 const LIST_NAME = 'Booking exceptions, newest first';
@@ -21,7 +20,7 @@ function causeText(row: BookingExceptionRow): string {
 
 function Reference({ row }: { readonly row: BookingExceptionRow }) {
   return (
-    <Link href={`/cases/${row.id}`} className={LINK_CLASS}>
+    <Link href={`/cases/${row.id}`} className={`${LINK_CLASS} whitespace-nowrap font-mono`}>
       {row.reference}
     </Link>
   );
@@ -35,20 +34,14 @@ function Reference({ row }: { readonly row: BookingExceptionRow }) {
 export function BookingExceptionsList({ rows }: { readonly rows: readonly BookingExceptionRow[] }) {
   const sorted = newestFirst(rows);
   if (sorted.length === 0) {
-    return (
-      <Card>
-        <CardContent className="p-4 sm:p-6">
-          <p role="status">{EMPTY_TEXT}</p>
-        </CardContent>
-      </Card>
-    );
+    return <EmptyState>{EMPTY_TEXT}</EmptyState>;
   }
   return (
     <>
       <table className="hidden w-full border-collapse text-left text-sm md:table">
         <caption className="sr-only">{LIST_NAME}</caption>
         <thead>
-          <tr className="border-b border-border">
+          <tr className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
             <th scope="col" className="py-2 pr-3 font-medium">Reference</th>
             <th scope="col" className="py-2 pr-3 font-medium">Applicant</th>
             <th scope="col" className="py-2 pr-3 font-medium">Amount and tenor</th>
@@ -59,7 +52,7 @@ export function BookingExceptionsList({ rows }: { readonly rows: readonly Bookin
         </thead>
         <tbody>
           {sorted.map((row) => (
-            <tr key={row.id} className="border-b border-border align-top">
+            <tr key={row.id} className="border-b border-border align-top hover:bg-accent-soft">
               <td className="py-2 pr-3"><Reference row={row} /></td>
               <td className="break-words py-2 pr-3">{row.applicantName}</td>
               <td className="py-2 pr-3">

@@ -13,6 +13,7 @@ import {
   retryDisbursementConfirmationText,
 } from './booking-text';
 import { PanelCard } from './panel-card';
+import { SECTION_IDS } from './section-ids';
 
 export interface DisbursementPanelProps {
   /** A BOOKED or DISBURSED case. */
@@ -21,7 +22,7 @@ export interface DisbursementPanelProps {
   readonly idempotencyKey: string;
 }
 
-const HEADING_ID = 'disbursement-heading';
+const HEADING_ID = SECTION_IDS.disbursement;
 
 /**
  * The payout. A disbursed case shows the reference, the net amount, the fee deducted, the synthetic destination
@@ -51,7 +52,7 @@ export function DisbursementPanel({ application, idempotencyKey }: DisbursementP
             </span>
           </Fact>
           <Fact label="Disbursed">
-            <time dateTime={disbursement.disbursedAt}>{formatInstant(disbursement.disbursedAt)}</time>
+            <time dateTime={disbursement.disbursedAt} className="font-mono">{formatInstant(disbursement.disbursedAt)}</time>
           </Fact>
           {booking ? <Fact label="Prepared by">{booking.maker.displayName}</Fact> : null}
           {booking?.checker ? <Fact label="Checked by">{booking.checker.displayName}</Fact> : null}
@@ -82,6 +83,7 @@ export function DisbursementPanel({ application, idempotencyKey }: DisbursementP
           version={application.version}
           idempotencyKey={idempotencyKey}
           action={retryDisbursementAction}
+          actionKind="retry-disbursement"
           formLabel="Retry disbursement"
           headingId={HEADING_ID}
           actionLabel="Retry disbursement"

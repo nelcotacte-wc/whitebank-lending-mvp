@@ -43,7 +43,7 @@ function expectUnavailableAndStillSignedIn(): void {
   expect(screen.queryByText('Leo Santiago')).not.toBeInTheDocument();
   expect(screen.queryByText('Tenant administrator')).not.toBeInTheDocument();
   expect(screen.queryByText('Case list')).not.toBeInTheDocument();
-  expect(screen.queryByText('Not built yet')).not.toBeInTheDocument();
+  expect(screen.queryByText(/Not in this release/)).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
   // The only heading is the error view's own; no console or role heading.
   expect(screen.getAllByRole('heading')).toHaveLength(1);

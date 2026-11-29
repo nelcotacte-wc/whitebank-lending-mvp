@@ -14,6 +14,7 @@ import { submitConfirmationText } from './booking-text';
 import { PanelCard } from './panel-card';
 import { describedBy, Field, FieldMessage } from './review-fields';
 import { fieldMessage, type ReviewActionState } from './review-state';
+import { SECTION_IDS } from './section-ids';
 
 export interface BookingPanelProps {
   readonly application: ApplicationDetail;
@@ -21,7 +22,7 @@ export interface BookingPanelProps {
   readonly idempotencyKey: string;
 }
 
-const HEADING_ID = 'booking-heading';
+const HEADING_ID = SECTION_IDS.booking;
 const DESTINATION_ID = 'booking-destination';
 const DESTINATION_ERROR_ID = 'booking-destination-error';
 const DESTINATION_HINT_ID = 'booking-destination-hint';
@@ -130,6 +131,7 @@ export function BookingPanel({ application, idempotencyKey }: BookingPanelProps)
         version={application.version}
         idempotencyKey={idempotencyKey}
         action={submitBookingAction}
+        actionKind="submit-booking"
         formLabel="Submit booking"
         headingId={HEADING_ID}
         actionLabel="Submit booking for check"

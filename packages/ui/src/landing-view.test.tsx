@@ -70,13 +70,13 @@ describe('LandingView (loan-applications: Landing page leads to the cases)', () 
     expect(screen.queryByRole('link', { name: 'New application' })).not.toBeInTheDocument();
   });
 
-  it('keeps the "Not built yet" list for upcoming features beside the available links', () => {
+  it('keeps the "Not in this release" list for upcoming features beside the available links', () => {
     render(<LandingView home={home({ available: [CASE_LIST] })} signOutAction={vi.fn()} />);
 
-    const upcoming = screen.getByRole('list', { name: 'Coming in later items' });
+    const upcoming = screen.getByRole('list', { name: 'Planned features' });
     expect(within(upcoming).getAllByRole('listitem')).toHaveLength(UPCOMING.length);
     expect(within(upcoming).queryAllByRole('link')).toHaveLength(0);
-    expect(within(upcoming).getAllByText('Not built yet')).toHaveLength(UPCOMING.length);
+    expect(within(upcoming).getAllByText('Not in this release')).toHaveLength(UPCOMING.length);
   });
 
   it('shows no "Available now" section when nothing is available', () => {
@@ -96,16 +96,15 @@ describe('LandingView (loan-applications: Landing page leads to the cases)', () 
 });
 
 describe('LandingView (role-access: Not-yet-built features are labelled)', () => {
-  it('labels every upcoming feature "Not built yet"', () => {
-    render(<LandingView home={home()} signOutAction={vi.fn()} />);
+  it('labels every upcoming feature "Not in this release", with no ticket key anywhere on the page', () => {
+    const { container } = render(<LandingView home={home()} signOutAction={vi.fn()} />);
 
     const items = screen.getAllByRole('listitem');
     expect(items).toHaveLength(UPCOMING.length);
     for (const [index, feature] of UPCOMING.entries()) {
-      expect(within(items[index] as HTMLElement).getByText(feature.label)).toBeVisible();
-      expect(within(items[index] as HTMLElement).getByText('Not built yet')).toBeVisible();
-      expect(within(items[index] as HTMLElement).getByText(feature.item)).toBeVisible();
+      expect(items[index]).toHaveTextContent(`${feature.label} · Not in this release`);
     }
+    expect(container.textContent).not.toMatch(/AIM-\d/);
   });
 
   it('renders no link anywhere on the page when nothing is available, so no upcoming feature has a working link', () => {
@@ -123,25 +122,37 @@ describe('LandingView (role-access: Not-yet-built features are labelled)', () =>
     expect(screen.getByText(/evil\.test/, { selector: 'span' })).toBeVisible();
   });
 
-  it('hides the "Coming in later items" card, with no rows and no crash, when the list is empty', () => {
+  it('shows no planned-features section when nothing is planned (role-access: Nothing planned)', () => {
     render(<LandingView home={home({ upcoming: [] })} signOutAction={vi.fn()} />);
 
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
-    expect(screen.queryByText('Coming in later items')).not.toBeInTheDocument();
+    expect(screen.queryByText('Planned features')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Not in this release/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Nothing is planned/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible();
   });
 
-  it('shows the "Coming in later items" card when something is planned', () => {
+  it('shows the "Planned features" card when something is planned', () => {
     render(<LandingView home={home()} signOutAction={vi.fn()} />);
 
-    expect(screen.getByText('Coming in later items')).toBeVisible();
+    expect(screen.getByText('Planned features')).toBeVisible();
   });
 
   it('labels the prototype as simulated, in the present tense', () => {
     render(<LandingView home={home()} signOutAction={vi.fn()} />);
 
     expect(screen.getByText(/disbursement services are simulated; nothing here connects to a real provider/)).toBeVisible();
+    expect(screen.queryByText(/will be simulated/)).not.toBeInTheDocument();
+  });
+
+  it('states the simulated services in the present tense (role-access: Simulated services are stated)', () => {
+    render(<LandingView home={home()} signOutAction={vi.fn()} />);
+
+    expect(
+      screen.getByText(
+        'The credit bureau, KYC/AML, core banking, e-signature and disbursement services are simulated; nothing here connects to a real provider.',
+      ),
+    ).toBeVisible();
     expect(screen.queryByText(/will be simulated/)).not.toBeInTheDocument();
   });
 });

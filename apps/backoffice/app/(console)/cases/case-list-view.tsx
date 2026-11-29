@@ -1,8 +1,7 @@
 import { ApplicationListView, type ApplicationSummary, type BookingExceptionRow, Role } from '@whitebank-lending-mvp/core/api';
-import { Button, Card, CardContent, Money, PrototypeLabel, StatusPill } from '@whitebank-lending-mvp/ui';
+import { Alert, Button, EmptyState, GradeBadge, LINK_CLASS, Money, PrototypeLabel, StatusPill } from '@whitebank-lending-mvp/ui';
 import Link from 'next/link';
 import { NO_VALUE } from '../no-value';
-import { LINK_CLASS } from '../problem-view';
 import { BookingExceptionsList } from './booking-exceptions-list';
 import { newestFirst } from './newest-first';
 
@@ -12,6 +11,8 @@ export interface CaseListViewProps {
   readonly role: Role;
   /** When set, the "Booking exceptions" tab is chosen and these rows are listed instead of `cases`. */
   readonly exceptions?: readonly BookingExceptionRow[] | undefined;
+  /** A status notice from the allow-list in `list-notice.ts` (for example after a return), never raw text from the URL. */
+  readonly notice?: string | null | undefined;
 }
 
 /** The roles that work booked cases, and so get the "Booking exceptions" tab. */
@@ -69,7 +70,7 @@ interface CaseListBodyProps {
 
 function Reference({ item }: { readonly item: ApplicationSummary }) {
   return (
-    <Link href={`/cases/${item.id}`} className={LINK_CLASS}>
+    <Link href={`/cases/${item.id}`} className={`${LINK_CLASS} whitespace-nowrap font-mono`}>
       {item.reference}
     </Link>
   );
@@ -86,20 +87,14 @@ function CaseListBody({ rows, role, exceptions }: CaseListBodyProps) {
     );
   }
   if (rows.length === 0) {
-    return (
-      <Card>
-        <CardContent className="p-4 sm:p-6">
-          <p role="status">{EMPTY_STATE[role]}</p>
-        </CardContent>
-      </Card>
-    );
+    return <EmptyState>{EMPTY_STATE[role]}</EmptyState>;
   }
   return (
     <>
       <table className="hidden w-full border-collapse text-left text-sm md:table">
         <caption className="sr-only">Cases, newest first</caption>
         <thead>
-          <tr className="border-b border-border">
+          <tr className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
             <th scope="col" className="py-2 pr-3 font-medium">Reference</th>
             <th scope="col" className="py-2 pr-3 font-medium">Applicant</th>
             <th scope="col" className="py-2 pr-3 font-medium">Amount and tenor</th>
@@ -110,14 +105,14 @@ function CaseListBody({ rows, role, exceptions }: CaseListBodyProps) {
         </thead>
         <tbody>
           {rows.map((item) => (
-            <tr key={item.id} className="border-b border-border align-top">
+            <tr key={item.id} className="border-b border-border align-top hover:bg-accent-soft">
               <td className="py-2 pr-3"><Reference item={item} /></td>
               <td className="break-words py-2 pr-3">{item.applicantName}</td>
               <td className="py-2 pr-3">
                 <Money amount={item.amount} /> over {item.tenorMonths} months
               </td>
               <td className="py-2 pr-3"><StatusPill status={item.status} /></td>
-              <td className="py-2 pr-3">{item.grade ?? NO_VALUE}</td>
+              <td className="py-2 pr-3">{item.grade ? <GradeBadge grade={item.grade} /> : NO_VALUE}</td>
               <td className="break-words py-2">{item.firstReason ?? NO_VALUE}</td>
             </tr>
           ))}
@@ -135,7 +130,10 @@ function CaseListBody({ rows, role, exceptions }: CaseListBodyProps) {
             <p className="text-sm">
               <Money amount={item.amount} /> over {item.tenorMonths} months
             </p>
-            <p className="text-sm">Grade {item.grade ?? NO_VALUE}</p>
+            <p className="flex items-center gap-2 text-sm">
+              {/* The badge is named "Grade C" on its own, so the visible label is hidden from a screen reader; "—" has no name, so it keeps the label. */}
+              <span aria-hidden={item.grade ? 'true' : undefined}>Grade</span> {item.grade ? <GradeBadge grade={item.grade} /> : NO_VALUE}
+            </p>
             {item.firstReason ? <p className="break-words text-sm text-muted-foreground">{item.firstReason}</p> : null}
           </li>
         ))}
@@ -145,13 +143,13 @@ function CaseListBody({ rows, role, exceptions }: CaseListBodyProps) {
 }
 
 /** The case list: a table from 768 px up and stacked cards below it. Both show the same fields. */
-export function CaseListView({ cases, role, exceptions }: CaseListViewProps) {
+export function CaseListView({ cases, role, exceptions, notice = null }: CaseListViewProps) {
   const rows = newestFirst(cases);
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-8">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold">Cases</h1>
+        <div className="flex min-w-0 flex-col items-start gap-2">
+          <h1 className="font-display text-2xl font-semibold">Cases</h1>
           <PrototypeLabel />
           <Link href="/" className={LINK_CLASS}>
             Back to the console home
@@ -163,6 +161,10 @@ export function CaseListView({ cases, role, exceptions }: CaseListViewProps) {
           </Button>
         ) : null}
       </header>
+
+      {notice !== null ? (
+        <Alert variant="success">{notice}</Alert>
+      ) : null}
 
       {seesBookingExceptions(role) ? <ListTabs exceptionsChosen={exceptions !== undefined} /> : null}
 

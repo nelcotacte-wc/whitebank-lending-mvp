@@ -18,6 +18,9 @@ import { Alert } from '../primitives/alert';
 import { Button } from '../primitives/button';
 import { Input } from '../primitives/input';
 import { Label } from '../primitives/label';
+import { LINK_CLASS } from '../primitives/link-class';
+import { Select } from '../primitives/select';
+import { FieldErrorStatus } from './field-error-status';
 import {
   type ApplicationFormAction,
   type ApplicationFormField,
@@ -36,18 +39,6 @@ export interface ApplicationFormProps {
   /** The Server Action. On success it redirects; only a refusal returns a state. */
   readonly action: ApplicationFormAction;
   readonly initialState: ApplicationFormState;
-}
-
-function Select({ className, ...props }: ComponentProps<'select'>) {
-  return (
-    <select
-      className={cn(
-        'min-h-touch w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60 aria-[invalid=true]:border-destructive',
-        className,
-      )}
-      {...props}
-    />
-  );
 }
 
 function Checkbox({ className, ...props }: Omit<ComponentProps<'input'>, 'type'>) {
@@ -150,6 +141,8 @@ export function ApplicationForm({ options, idempotencyKey, action, initialState 
     >
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
 
+      <FieldErrorStatus count={isPending ? 0 : Object.keys(errors).length} />
+
       {shownFieldErrors.length > 0 && !isPending ? (
         <Alert variant="destructive">
           Fix the {shownFieldErrors.length} highlighted {shownFieldErrors.length === 1 ? 'field' : 'fields'}.
@@ -161,7 +154,7 @@ export function ApplicationForm({ options, idempotencyKey, action, initialState 
           <p>{state.problem.message}</p>
           {state.problem.openApplicationId ? (
             <p className="mt-2">
-              <a className="font-medium underline" href={`/cases/${state.problem.openApplicationId}`}>
+              <a className={LINK_CLASS} href={`/cases/${state.problem.openApplicationId}`}>
                 Open the existing application
               </a>
             </p>
@@ -252,7 +245,7 @@ export function ApplicationForm({ options, idempotencyKey, action, initialState 
       </div>
 
       <fieldset
-        className="flex min-w-0 flex-col gap-3 rounded-md border border-border p-4"
+        className="flex w-full min-w-0 flex-col gap-3 rounded-md border border-border p-4"
         aria-describedby={describedBy('consents-intro', errors.consents && 'consents-error')}
       >
         <legend className="px-1 text-sm font-medium">Consents</legend>
@@ -286,7 +279,7 @@ export function ApplicationForm({ options, idempotencyKey, action, initialState 
         <FieldMessage id="consents-error">{message('consents')}</FieldMessage>
       </fieldset>
 
-      <Button ref={submitRef} type="submit" disabled={isPending} className="sm:self-start">
+      <Button ref={submitRef} type="submit" variant="accent" disabled={isPending} className="sm:self-start">
         {isPending ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" /> : null}
         {isPending ? 'Running checks…' : 'Submit application'}
       </Button>

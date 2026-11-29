@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { consoleTitle } from '../console-title';
 import { Button } from '../primitives/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../primitives/card';
+import { LINK_CLASS } from '../primitives/link-class';
 import { PrototypeLabel } from './prototype-label';
 import { RoleLabel } from './role-label';
 
@@ -29,7 +30,7 @@ export function LandingView({ home, signOutAction, notice, children }: LandingVi
       {notice}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold">{title}</h1>
+          <h1 className="font-display text-2xl font-semibold">{title}</h1>
           <div className="mt-2">
             <PrototypeLabel />
           </div>
@@ -41,7 +42,7 @@ export function LandingView({ home, signOutAction, notice, children }: LandingVi
           </p>
         </div>
         <form action={signOutAction}>
-          <Button type="submit" variant="outline">
+          <Button type="submit" variant="default">
             Sign out
           </Button>
         </form>
@@ -56,10 +57,7 @@ export function LandingView({ home, signOutAction, notice, children }: LandingVi
             <ul role="list" aria-labelledby="available-heading" className="flex flex-col divide-y divide-border">
               {available.map((feature) => (
                 <li key={feature.key} className="py-3">
-                  <a
-                    href={feature.href}
-                    className="inline-flex min-h-touch min-w-0 items-center break-words font-medium text-primary underline underline-offset-4 hover:no-underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                  >
+                  <a href={feature.href} className={LINK_CLASS}>
                     {feature.label}
                   </a>
                 </li>
@@ -69,24 +67,21 @@ export function LandingView({ home, signOutAction, notice, children }: LandingVi
         </Card>
       ) : null}
 
-      {/* Shown only while something is planned: an empty "Coming in later items" card says nothing useful. */}
+      {/* Shown only while something is planned: an empty planned card says nothing useful. */}
       {home.upcoming.length > 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle id="upcoming-heading">Coming in later items</CardTitle>
+            <CardTitle id="upcoming-heading">Planned features</CardTitle>
             <CardDescription>These features are planned. None of them can be used yet.</CardDescription>
           </CardHeader>
           <CardContent>
             {/* role="list" keeps the list semantics that Safari drops when list styling is removed. */}
             <ul role="list" aria-labelledby="upcoming-heading" className="flex flex-col divide-y divide-border">
               {home.upcoming.map((feature) => (
-                <li key={feature.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
-                  <span className="min-w-0 break-words font-medium">{feature.label}</span>
-                  <span className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <span>Not built yet</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{feature.item}</span>
-                  </span>
+                <li key={feature.key} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-3">
+                  <span className="min-w-0 break-words font-medium">{feature.label}</span>{' '}
+                  <span aria-hidden="true">·</span>{' '}
+                  <span className="text-sm text-muted-foreground">Not in this release</span>
                 </li>
               ))}
             </ul>
@@ -95,8 +90,8 @@ export function LandingView({ home, signOutAction, notice, children }: LandingVi
       ) : null}
 
       <p className="text-sm text-muted-foreground">
-        Prototype. The credit bureau, KYC/AML, core banking, e-signature and disbursement services are simulated;
-        nothing here connects to a real provider.
+        The credit bureau, KYC/AML, core banking, e-signature and disbursement services are simulated; nothing here
+        connects to a real provider.
       </p>
       {children}
     </main>

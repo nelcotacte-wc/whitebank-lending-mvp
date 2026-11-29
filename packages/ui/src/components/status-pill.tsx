@@ -7,28 +7,40 @@ export interface StatusPillProps {
   readonly className?: string;
 }
 
-/** Colour never carries the meaning alone: every pill has its label and an icon. */
-const TONES: Readonly<Record<ApplicationStatus, PillTone>> = {
-  DRAFT: WAITING_PILL,
-  SUBMITTED: WAITING_PILL,
-  AUTO_APPROVED: POSITIVE_PILL,
-  AUTO_DECLINED: NEGATIVE_PILL,
-  REFERRED: ATTENTION_PILL,
-  RECOMMENDED: ATTENTION_PILL,
-  APPROVED: POSITIVE_PILL,
-  DECLINED: NEGATIVE_PILL,
-  OFFER_ACCEPTED: POSITIVE_PILL,
-  BOOKING_PENDING_CHECK: ATTENTION_PILL,
-  BOOKED: POSITIVE_PILL,
-  BOOKING_FAILED: NEGATIVE_PILL,
-  DISBURSED: POSITIVE_PILL,
+/** The four tones of a status (console-ux): ok, warn, bad and neutral. Never the button colours. */
+export type StatusTone = 'ok' | 'warn' | 'bad' | 'neutral';
+
+const TONE_STYLES: Readonly<Record<StatusTone, PillTone>> = {
+  ok: POSITIVE_PILL,
+  warn: ATTENTION_PILL,
+  bad: NEGATIVE_PILL,
+  neutral: WAITING_PILL,
 };
 
-/** An application's status in plain staff wording. */
+/** The tone of every status in the closed set, so a status added to core fails typecheck here until it has one. */
+export const STATUS_TONES: Readonly<Record<ApplicationStatus, StatusTone>> = {
+  DRAFT: 'neutral',
+  SUBMITTED: 'neutral',
+  AUTO_APPROVED: 'ok',
+  AUTO_DECLINED: 'bad',
+  REFERRED: 'warn',
+  RECOMMENDED: 'warn',
+  APPROVED: 'ok',
+  DECLINED: 'bad',
+  OFFER_ACCEPTED: 'ok',
+  BOOKING_PENDING_CHECK: 'warn',
+  BOOKED: 'ok',
+  BOOKING_FAILED: 'bad',
+  DISBURSED: 'ok',
+};
+
+/** An application's status in plain staff wording. Colour never carries the meaning alone: every pill has a dot, an icon and its label. */
 export function StatusPill({ status, className }: StatusPillProps) {
-  const { icon: Icon, className: tone } = TONES[status];
+  const tone = STATUS_TONES[status];
+  const { icon: Icon, className: toneClass, dotClassName } = TONE_STYLES[tone];
   return (
-    <span className={cn(PILL_BASE_CLASSES, tone, className)}>
+    <span data-tone={tone} className={cn(PILL_BASE_CLASSES, toneClass, className)}>
+      <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', dotClassName)} />
       <Icon aria-hidden="true" className="size-4 shrink-0" />
       {APPLICATION_STATUS_LABELS[status]}
     </span>

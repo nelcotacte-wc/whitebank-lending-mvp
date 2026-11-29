@@ -197,7 +197,8 @@ describe('simulated-service-modes: the admin console shows each simulated servic
       const pill = within(bureau).getByText('Outage', { selector: '[data-tone]' });
       expect(pill).toBeVisible();
       expect(pill).toHaveAttribute('data-tone', 'attention');
-      expect(pill.className).toContain('bg-info-soft');
+      // The attention tone is the warning-soft pair since AIM-28 (console-ux), matching "shown as a warning".
+      expect(pill.className).toContain('bg-warning-soft');
     });
 
     it('warns at the top that the simulated credit bureau is in outage, and names no other service', async () => {
@@ -927,7 +928,8 @@ describe('simulated-service-modes: the admin console, for every service and mode
 
     const pill = within(cardOf(CORE)).getByText(label, { selector: '[data-tone]' });
     expect(pill).toHaveAttribute('data-tone', 'attention');
-    expect(pill.className).toContain('bg-info-soft');
+    // The attention tone is the warning-soft pair since AIM-28 (console-ux), matching "shown as a warning".
+    expect(pill.className).toContain('bg-warning-soft');
   });
 
   it('warns at the top, naming each of the five services when all five are not Normal', async () => {

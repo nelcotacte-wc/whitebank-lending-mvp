@@ -17,7 +17,7 @@ export function AcceptanceSummary({ acceptance }: { readonly acceptance: Accepta
       </p>
       <p className="break-words text-sm text-muted-foreground">
         {acceptance.recordedBy.displayName} ({acceptance.recordedBy.roleLabel}) ·{' '}
-        <time dateTime={acceptance.signedAt}>{formatInstant(acceptance.signedAt)}</time>
+        <time dateTime={acceptance.signedAt} className="font-mono">{formatInstant(acceptance.signedAt)}</time>
       </p>
     </div>
   );

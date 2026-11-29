@@ -36,17 +36,25 @@ const SIGN_IN_REQUIRED_DETAIL = 'Sign in to continue.';
 export class ApiProblem extends Error {
   readonly fieldErrors: readonly FieldError[];
   readonly requestId: string | undefined;
+  /** The raw `Retry-After` header of a 429, for the sign-in action to read. Never set for other statuses. */
+  readonly retryAfter: string | undefined;
 
   constructor(
     readonly status: number,
     readonly code: ProblemCode,
     readonly detail: string,
-    extra: { readonly fieldErrors?: readonly FieldError[]; readonly requestId?: string; readonly cause?: unknown } = {},
+    extra: {
+      readonly fieldErrors?: readonly FieldError[];
+      readonly requestId?: string;
+      readonly retryAfter?: string;
+      readonly cause?: unknown;
+    } = {},
   ) {
     super(detail, extra.cause === undefined ? undefined : { cause: extra.cause });
     this.name = 'ApiProblem';
     this.fieldErrors = extra.fieldErrors ?? [];
     this.requestId = extra.requestId;
+    this.retryAfter = extra.retryAfter;
   }
 }
 
@@ -121,8 +129,10 @@ async function toProblem(response: Response): Promise<ApiProblem> {
     return new ApiProblem(response.status, ProblemCode.InternalError, UNEXPECTED_DETAIL);
   }
   const { status, code, detail, requestId, errors } = parsed.data;
+  const retryAfter = response.status === HTTP_STATUS.TooManyRequests ? response.headers.get('Retry-After') : null;
   return new ApiProblem(status, code, detail, {
     fieldErrors: errors ?? [],
+    ...(retryAfter !== null ? { retryAfter } : {}),
     ...(requestId !== undefined ? { requestId } : {}),
   });
 }

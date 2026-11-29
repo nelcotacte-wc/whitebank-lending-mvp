@@ -11,6 +11,12 @@ function signed(points: number): string {
   return points > 0 ? `+${points}` : String(points);
 }
 
+/** A gain reads green and a loss red; the sign carries the meaning, the colour only helps. */
+function pointsTone(points: number): string {
+  if (points > 0) return 'text-success-soft-foreground';
+  return points < 0 ? 'text-destructive-soft-foreground' : '';
+}
+
 /** Points for each scorecard characteristic and the total. */
 export function ScoreBreakdown({ breakdown, className }: ScoreBreakdownProps) {
   if (breakdown === null) {
@@ -20,7 +26,7 @@ export function ScoreBreakdown({ breakdown, className }: ScoreBreakdownProps) {
     <table className={cn('w-full table-fixed border-collapse text-sm', className)}>
       <caption className="sr-only">Score breakdown</caption>
       <thead>
-        <tr className="border-b border-border text-left">
+        <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
           <th scope="col" className="py-2 pr-2 font-medium">
             Characteristic
           </th>
@@ -36,16 +42,16 @@ export function ScoreBreakdown({ breakdown, className }: ScoreBreakdownProps) {
               {line.label}
               {line.detail ? <span className="block text-muted-foreground">{line.detail}</span> : null}
             </td>
-            <td className="py-2 text-right tabular-nums">{signed(line.points)}</td>
+            <td className={cn('py-2 text-right tabular-nums', pointsTone(line.points))}>{signed(line.points)}</td>
           </tr>
         ))}
       </tbody>
       <tfoot>
-        <tr>
-          <th scope="row" className="py-2 pr-2 text-left font-semibold">
+        <tr className="bg-muted">
+          <th scope="row" className="py-2 pl-2 pr-2 text-left font-semibold">
             Total score
           </th>
-          <td className="py-2 text-right font-semibold tabular-nums">{breakdown.total}</td>
+          <td className="py-2 pr-2 text-right font-semibold tabular-nums">{breakdown.total}</td>
         </tr>
       </tfoot>
     </table>

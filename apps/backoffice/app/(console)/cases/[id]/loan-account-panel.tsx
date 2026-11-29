@@ -1,13 +1,14 @@
 import { BOOKING_MESSAGES, type LoanAccountView } from '@whitebank-lending-mvp/core/api';
 import { Alert, Fact, FactList, formatCalendarDate, ScheduleTable, SyntheticBadge } from '@whitebank-lending-mvp/ui';
 import { PanelCard } from './panel-card';
+import { SECTION_IDS } from './section-ids';
 
 export interface LoanAccountPanelProps {
   /** The loan account read of a BOOKED or DISBURSED case: the account, or why the core could not be read. */
   readonly loanAccount: LoanAccountView;
 }
 
-const HEADING_ID = 'loan-account-heading';
+const HEADING_ID = SECTION_IDS.loanAccount;
 const RELOAD_HINT = 'The case and its booking are not affected. Reload the page to read the account again.';
 
 /**
@@ -33,7 +34,7 @@ export function LoanAccountPanel({ loanAccount }: LoanAccountPanelProps) {
       <FactList>
         <Fact label="Account number">
           <span className="flex flex-wrap items-center gap-2">
-            <span>{account.accountNumber}</span>
+            <span className="font-mono">{account.accountNumber}</span>
             <SyntheticBadge />
           </span>
         </Fact>

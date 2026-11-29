@@ -1,13 +1,14 @@
 import type { RecordsAgreeView, RecordsComparisonView } from '@whitebank-lending-mvp/core/api';
 import { SimulatedNote } from '@whitebank-lending-mvp/ui';
 import { PanelCard } from './panel-card';
+import { SECTION_IDS } from './section-ids';
 
 export interface RecordsAgreePanelProps {
   /** The three comparisons of a BOOKED or DISBURSED case, as the API computed them. */
   readonly recordsAgree: RecordsAgreeView;
 }
 
-const HEADING_ID = 'records-agree-heading';
+const HEADING_ID = SECTION_IDS.recordsAgree;
 
 /** Why a comparison that could not be made says nothing about agreement (the API sends it as null). */
 const NOT_COMPARED = {
