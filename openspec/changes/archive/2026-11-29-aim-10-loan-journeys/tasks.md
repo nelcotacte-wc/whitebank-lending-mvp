@@ -185,7 +185,7 @@
 
 - [x] 9.1 Run /spec-review against this change. Verify that every finding is fixed or answered in this file.
 - [x] 9.2 The reviewer agent runs /code-review on the diff, and the security-reviewer reviews the override (`compose.e2e.yaml`) and the saved sessions of six users. Verify that each is clean, or that its findings are fixed and rerun.
-- [ ] 9.3 Manual check by the product owner: open the evidence folder of a `E2E_KEY_STEPS=1` run and the HTML report of the last full run. Verify that they say so in this file.
+- [x] 9.3 (Product owner opened the evidence folder and the HTML report on 2026-11-29 and asked to archive.) Manual check by the product owner: open the evidence folder of a `E2E_KEY_STEPS=1` run and the HTML report of the last full run. Verify that they say so in this file.
 - [x] 9.4 (Not needed: C, D and E were finished and pass in the full run.) If C, D or E isn't finished before the code freeze (Sun 29 Nov 23:59): with the product owner's decision, remove the unfinished requirements from `specs/browser-journeys/spec.md`, and list them as deferrals in BACKLOG.md (product-analyst) and the AIM-21 design notes. Verify that `pnpm exec openspec validate aim-10-loan-journeys --strict` passes.
 
 ## Workflow follow-up
