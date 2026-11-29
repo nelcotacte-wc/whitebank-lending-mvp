@@ -5,7 +5,7 @@ Every requirement ID in the WhiteBank Lending PRD (Draft v0.1, 139 IDs), mapped 
 Columns:
 - **Coverage** (design scope for this release): **MVP** the design covers it within the mechanics' scope; **Partial** some of it, the rest deferred; **Deferred** not in this release, with the reason.
 - **Design element**: the architecture section (§n) that answers it; the [README](README.md) maps each section to its file.
-- **Delivery or reason**: the AIM item and its state, or why it is deferred. States: Built (`main`, at 2f07ce2, including slice 4a, slice 3 and AIM-25); Built (main, PR #15) for AIM-9, merged at 97107a3; Built (main, PR #16) for AIM-30; Built (main, PR #17) for AIM-28 and AIM-29, whose archive is still on its branch (§13, G-47); Built (branch, PR pending) for AIM-27 on `feat/AIM-27-outage-recheck`; Planned. Slice 4b has since merged (PR #12), but its rows still read Planned until they are reviewed (G-42). "No item" means the design covers it but no ticket does yet (a gap in §14).
+- **Delivery or reason**: the AIM item and its state, or why it is deferred. States: Built (`main`, at 2f07ce2, including slice 4a, slice 3 and AIM-25); Built (main, PR #15) for AIM-9, merged at 97107a3; Built (main, PR #16) for AIM-30; Built (main, PR #17) for AIM-28 and AIM-29, whose archive followed in PR #18 (§13, G-47 closed); Built (main, PR #23) for AIM-27, merged at b35cc7e; Planned. These states reflect `main` at be83236 (updated 2026-11-29). Slice 4b has since merged (PR #12), but its rows still read Planned until they are reviewed (G-42). "No item" means the design covers it but no ticket does yet (a gap in §14).
 
 Deferral reasons:
 - *Mechanics scope*: one personal loan from application to booking, staff only, web only; no borrower-facing app, rest of the platform, production ML model, production infrastructure, real providers, real money or regulatory reports.
@@ -209,7 +209,7 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 |---|---|---|---|---|
 | LND-IH-001 | Standard contract per category | MVP | §4, §12 | Bureau, KYC/AML AIM-3 and core, disbursement AIM-7/AIM-8, Built (main); e-signature AIM-6, Built (main). |
 | LND-IH-002 | Per-tenant providers, vaulted credentials | Deferred | §12 | Mechanics scope: no real providers. |
-| LND-IH-003 | Timeouts, retries, breakers, fallback | Partial | §8c, §8d, §12 | Deadline and referral AIM-3; core key ledger for a safe retry AIM-7, Built (main); offer quote and e-signature retried by the officer, AIM-6, Built (main); booking retry with the same key slice 4b, merged, not yet reviewed (G-42); outages and timeouts triggered at runtime AIM-9, Built (main, PR #15); a loan officer re-checks the service that was unavailable once it is back, AIM-27, Built (branch, PR pending). No automatic retry with backoff, no circuit breaker (ADR-006). |
+| LND-IH-003 | Timeouts, retries, breakers, fallback | Partial | §8c, §8d, §12 | Deadline and referral AIM-3; core key ledger for a safe retry AIM-7, Built (main); offer quote and e-signature retried by the officer, AIM-6, Built (main); booking retry with the same key slice 4b, merged, not yet reviewed (G-42); outages and timeouts triggered at runtime AIM-9, Built (main, PR #15); a loan officer re-checks the service that was unavailable once it is back, AIM-27, Built (main, PR #23). No automatic retry with backoff, no circuit breaker (ADR-006). |
 | LND-IH-004 | Raw call log | Partial | §7 decision record, §12 | Results in the record: AIM-3. No raw log. |
 | LND-IH-005 | Result caching | Deferred | §12 | Deterministic simulations. |
 | LND-IH-006 | Cost tracking | Deferred | §12 | No paid provider. |
@@ -227,13 +227,13 @@ Detail in [§11](08-deployment-and-nfr.md#11-non-functional-targets).
 | LND-NFR-002 | API latency | Deferred | §11 | Not measured. |
 | LND-NFR-003 | Decision time | Partial | §7, §8d, §11 | Deadlines: AIM-3, Built (main). Not load-tested (G-10). |
 | LND-NFR-004 | Volume and concurrency | Deferred | §10 | One instance. |
-| LND-NFR-005 | No lost applications; outage → referral | Partial | §6, §8c, §8d | AIM-3; AIM-7 core side, Built (main); offer and acceptance store nothing while a service is down, AIM-6, Built (main); outage and timeout triggered at runtime for the failure demo, AIM-9, Built (main, PR #15); an outage referral can be re-checked and then reviewed on evidence, not only declined, AIM-27, Built (branch, PR pending; closes G-30). No HA. |
+| LND-NFR-005 | No lost applications; outage → referral | Partial | §6, §8c, §8d | AIM-3; AIM-7 core side, Built (main); offer and acceptance store nothing while a service is down, AIM-6, Built (main); outage and timeout triggered at runtime for the failure demo, AIM-9, Built (main, PR #15); an outage referral can be re-checked and then reviewed on evidence, not only declined, AIM-27, Built (main, PR #23; closes G-30). No HA. |
 | LND-NFR-006 | RPO and RTO | Deferred | §10 | No backups. |
 | LND-NFR-007 | Tenant id on every record | MVP | §5 | AIM-1, Built, and every later table. |
 | LND-NFR-008 | Encryption and vault | Deferred | §10 | Loopback only; synthetic data. |
 | LND-NFR-009 | RBAC, ABAC, MFA | Partial | §9 | RBAC AIM-1 Built; case views AIM-2; authority AIM-5, Built (main). No MFA. |
 | LND-NFR-010 | Pen test, ASVS | Partial | §9, §11 | Security review per sensitive change; secrets scan in CI (AIM-1). |
-| LND-NFR-011 | Reproducible decisions | MVP | §5, §7 | AIM-3, Built (main). A re-check record keeps the stored inputs and versions of the record it re-checks, and replay runs on the current decision, a re-check included, AIM-27, Built (branch, PR pending). |
+| LND-NFR-011 | Reproducible decisions | MVP | §5, §7 | AIM-3, Built (main). A re-check record keeps the stored inputs and versions of the record it re-checks, and replay runs on the current decision, a re-check included, AIM-27, Built (main, PR #23). |
 | LND-NFR-012 | Observability | Partial | §11 | Request ids: AIM-1, Built. No metrics or tracing. |
 | LND-NFR-013 | Accessibility, 10-minute application | Partial | §11 | Responsive staff screens (every UI item). AA contrast on every token pair, checked by a test; announced form errors; visible focus; 44 px tap targets at 360 px: AIM-28/AIM-29, Built (main, PR #17). Not a formal audit; no borrower journey; the 10-minute application not measured. |
 | LND-NFR-014 | Localisation | Deferred | — | PHP and en-PH only. |
