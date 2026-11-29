@@ -4,6 +4,21 @@ One entry per product or technical decision. Newest first. Binding technical dec
 
 The five entries from "Deploy to dev by pushing a version tag" downwards were made before the challenge materials were released; their detail notes (`engineering-setup.md`) stayed in the planning folder and are not in this repository. They stand unless the dev environment's deploy method or the mechanics say otherwise. The deploy and CI entries are superseded below; the Claude PR review and test-result snapshot entries are not set up.
 
+## 2026-11-29 Self-hosted prototype fonts (AIM-28)
+- Options considered: the system font stack only; load the prototype's fonts from a font service at runtime; self-host the open-licensed font files in the repository.
+- Chosen because: the prototype's type (a display face for titles, a body face, a monospaced face for references and timestamps) is part of how its design system reads. All three families are under the SIL Open Font License 1.1, which allows bundling and redistribution. Self-hosting means nothing is fetched from a font service at build or run time. Product owner decision, 2026-11-29 ("Yes, approve download"), for exactly these six files from `google/fonts` (`ofl/`), unmodified:
+  - `bricolagegrotesque/BricolageGrotesque[opsz,wdth,wght].ttf` (about 408 KB) and `bricolagegrotesque/OFL.txt`;
+  - `manrope/Manrope[wght].ttf` (about 165 KB) and `manrope/OFL.txt`;
+  - `jetbrainsmono/JetBrainsMono[wght].ttf` (about 187 KB) and `jetbrainsmono/OFL.txt`.
+- How:
+  - The files are stored in `packages/ui/src/fonts/<family>/`, with each licence beside its font. No woff2 conversion and no subsetting.
+  - The source commit and each file's sha256 are recorded in `packages/ui/src/fonts/README.md`.
+  - Each console loads them with `next/font/local`, and each stack keeps a system fallback.
+- Limits:
+  - Any other download (italics, static weights, tools) needs a new approval.
+  - Adding `next` as a dependency of `packages/ui` needs one too.
+- Trade-off accepted: about 760 KB of font files in the repository, and in each console's build, in exchange for no runtime dependency on a font service.
+
 ## 2026-11-29 UI and UX hardening is the next goal, following the prototype's design system (supersedes the 2026-11-28 build-if-time order for AIM-28)
 - Options considered: keep the 2026-11-28 order (AIM-27, AIM-11, AIM-26, then AIM-28 as colours only, last); fix only the UX findings and leave the look as it is; harden the UX first and apply the reference prototype's design tokens and design system in the same slice.
 - Chosen because: two audits showed the working application and UX criterion (15 points) is where the built product loses the most:
