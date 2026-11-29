@@ -105,9 +105,9 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Status: in-progress
 - Priority: Must
 - Story: As a loan officer, approver or loan operations user, I want the F1, F2 and failure-and-retry journeys proven by repeatable browser tests, so that I can trust the system with real lending decisions.
-- Proves: capability 6 and deliverable 1's test list end to end (rule outcomes approve/refer/decline, out-of-limit amount, unauthorized action, authority breach, duplicate booking or safe retry); the video order F1, F2, failure or retry, then decision record, loan account and case history. Unit and integration tests ship with each item (definition of done); this item adds the browser journeys only. Playwright (new dependency) approved by the product owner on 2026-11-28.
+- Proves: capability 6 and deliverable 1's test list end to end (rule outcomes approve/refer/decline, out-of-limit amount, unauthorized action, authority breach, duplicate booking or safe retry); the video order F1, F2, failure or retry, then decision record, loan account and case history; a browser pass of F1 and F2 through disbursement at 360 px and 1280 px (closes G-29, and G-28 in part: the clean-clone run of the default stack stays with AIM-24). The failure journeys and the above-authority and decline-recommendation refusals run at one width (design D1, accepted by the product owner on 2026-11-29). Unit and integration tests ship with each item (definition of done); this item adds the browser journeys only. Playwright (new dependency) approved by the product owner on 2026-11-28.
 - PRD: none beyond the items it exercises
-- Change: part 1 openspec/changes/archive/2026-11-28-aim-10-browser-harness (merged, PR #11); part 2 (F1 and F2 through offer acceptance, booking, disbursement and failure-and-retry) in progress, its change named when proposed
+- Change: part 1 openspec/changes/archive/2026-11-28-aim-10-browser-harness (merged, PR #11); part 2 openspec/changes/aim-10-loan-journeys on branch test/AIM-10-loan-journeys (in progress)
 
 ## AIM-25 Version the staff API under /api/v1
 - Status: done
