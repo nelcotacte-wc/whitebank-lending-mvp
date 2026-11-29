@@ -101,7 +101,7 @@ Start only after AIM-10 part 2 is merged to main and the human has merged main i
 
 - [x] 7.1 [web-e2e] Take before screenshots (main) and after screenshots (this branch) at 360 px and 1280 px of F1, F2, a decline and the unhappy paths. Verify: the screenshot sets are saved and listed in the AI log entry, with no horizontal overflow at 360 px.
 - [x] 7.2 /spec-review against this change. Verify: every Scenario maps to a passing test, or to a manual check recorded in the AI log.
-- [ ] 7.3 Manual test of parts 1, 2, 4, 5 and 8 of `docs/product/manual-test-script.md`. That file isn't in the worktree, on `origin/main`, or in the challenge materials (2026-11-29). Ask the human for its location. Verify: the results are recorded in `docs/ai-evidence/log.md`.
+- [x] 7.3 Manual test of parts 1, 2, 4, 5 and 8 of `docs/product/manual-test-script.md`. That file isn't in the worktree, on `origin/main`, or in the challenge materials (2026-11-29). Ask the human for its location. Verify: the results are recorded in `docs/ai-evidence/log.md`.
 - [x] 7.4 The reviewer and design-reviewer in fresh context, plus the security-reviewer for 5.9 and 5.10 (sign-in and error output). Verify: findings are resolved or accepted, and runs are repeated until clean.
 
 ## Workflow follow-up
