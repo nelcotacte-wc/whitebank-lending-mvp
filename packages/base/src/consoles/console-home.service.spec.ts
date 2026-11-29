@@ -42,9 +42,11 @@ describe('ConsoleHomeService (loan-applications: Landing page leads to the cases
     expect(service.forPrincipal(principal(Role.LoanOperations, Console.Backoffice)).upcoming).toEqual([]);
   });
 
-  it('still lists the simulated service controls (AIM-9) as upcoming on the admin console', () => {
-    expect(service.forPrincipal(principal(Role.TenantAdmin, Console.Admin)).upcoming).toEqual([
-      { key: 'simulated-services', label: 'Simulated service controls', item: 'AIM-9' },
-    ]);
+  it('lists nothing as upcoming on the admin console, as the simulated service controls (AIM-9) are built', () => {
+    const upcoming = service.forPrincipal(principal(Role.TenantAdmin, Console.Admin)).upcoming;
+
+    expect(upcoming).toEqual([]);
+    expect(upcoming.map((feature) => feature.key)).not.toContain('simulated-services');
+    expect(UPCOMING_FEATURES.admin).toEqual([]);
   });
 });

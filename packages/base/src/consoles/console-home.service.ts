@@ -7,7 +7,7 @@ import { type AvailableFeature, type Console, type ConsoleHome, type Principal, 
  */
 export const UPCOMING_FEATURES: Readonly<Record<Console, readonly UpcomingFeature[]>> = {
   backoffice: [],
-  admin: [{ key: 'simulated-services', label: 'Simulated service controls', item: 'AIM-9' }],
+  admin: [],
 };
 
 const CASE_LIST: AvailableFeature = { key: 'case-list', label: 'Case list', href: '/cases' };
