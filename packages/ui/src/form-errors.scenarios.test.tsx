@@ -227,7 +227,8 @@ describe('console-ux: Application form sent with missing fields (adversarial)', 
     await submitApplication(user);
 
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    // The "Running checks" status stays up until the action settles, so wait for it.
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
     expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
     expect(document.getElementById('amount-error')).toBeNull();
   });
