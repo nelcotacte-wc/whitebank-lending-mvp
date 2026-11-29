@@ -1,6 +1,6 @@
 # ADR-005: API versioning
 
-Status: Accepted (2026-11-28); amended 2026-11-28
+Status: Accepted (2026-11-28); amended 2026-11-28, 2026-11-29
 
 ## Context
 The staff API serves two consoles, the staff console (backoffice) and the admin
@@ -86,3 +86,32 @@ Both came from the security review of `aim-25-api-versioning`. Neither changes R
   docs switch don't depend on the path, so a different case bypasses none of them. Any
   future edge, proxy or log rule that matches paths must match them case-insensitively.
   Making routing case-sensitive is a behaviour change and is left to its own backlog item.
+
+### 2026-11-29: routing is case-sensitive and strict (AIM-26)
+This replaces the 2026-11-28 consequence above ("routing is case-insensitive and ignores a
+trailing slash"). R1 to R7 don't change.
+
+- The API matches a path only in its exact letter case and with no trailing slash that the
+  route doesn't have. `/api/V1/backoffice/home`, `/api/v1/backoffice/home/`, `/api/HEALTH` and
+  `/api/health/` answer 404 `NOT_FOUND` as a problem detail, like any other path the API doesn't
+  serve (R5). They answer no 401, 403 or 429 and use no sign-in attempt allowance.
+- One exception: outside production, the API docs page answers at `/api/docs/` as well as
+  `/api/docs`, because the docs library registers both. The docs are absent in production
+  (ADR-002 R5), where `/api/docs/` is 404 too. The JSON and YAML documents have no
+  trailing-slash form.
+- Enforcement: one factory in `apps/api/src/bootstrap.ts` builds the Express adapter and makes
+  the router it has just created case-sensitive and strict, before Nest registers any route.
+  `main.ts` and the API e2e test app both use it. `configureApp` refuses to start an app whose
+  router isn't case-sensitive and strict, as it refuses one with a route that lacks an access
+  rule (R6). The e2e tests of the rule guard against a library upgrade that stops honouring it.
+- Consequence: an edge, proxy or log rule that matches paths can match them exactly, in lower
+  case and without a trailing slash. The earlier advice to match them case-insensitively no
+  longer applies. Such a rule must match the parsed path, not the raw request target: the API
+  routes on the path with any `#fragment`, query string and absolute-form scheme and host removed,
+  and does not percent-decode it, so `POST /api/v1/auth/sign-in#x` and
+  `POST http://host/api/v1/auth/sign-in` still reach sign-in. Today's request log and a problem
+  detail's `instance` record the raw target without its query string, so they show those two
+  forms as sent (found in the AIM-26 security review; the throttle and guards don't read the
+  path).
+- A caller that relied on the lenient matching gets a 404 that names the path it sent. No caller
+  in this repository did (AIM-26 proposal).

@@ -9,7 +9,7 @@ import request from 'supertest';
 import { type DataSource } from 'typeorm';
 import { AppModule } from '../../src/app.module';
 import { type ClockThrottlerStorage } from '../../src/auth/clock-throttler.storage';
-import { APP_CREATE_OPTIONS, configureApp } from '../../src/bootstrap';
+import { APP_CREATE_OPTIONS, configureApp, createHttpAdapter } from '../../src/bootstrap';
 import { type AppConfig, loadAppConfig } from '../../src/config/app-config';
 import { v1 } from './api-paths';
 
@@ -82,7 +82,10 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     .overrideProvider(CLOCK)
     .useValue(clock)
     .compile();
-  const app = moduleRef.createNestApplication<NestExpressApplication>({ ...APP_CREATE_OPTIONS, logger: options.logger ?? false });
+  const app = moduleRef.createNestApplication<NestExpressApplication>(createHttpAdapter(), {
+    ...APP_CREATE_OPTIONS,
+    logger: options.logger ?? false,
+  });
   configureApp(app, config);
   await app.init();
   return { app, clock, config, http: () => request(app.getHttpServer()) };
