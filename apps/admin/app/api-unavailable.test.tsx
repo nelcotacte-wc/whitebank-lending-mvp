@@ -127,6 +127,9 @@ describe('API unavailable while opening a console page (role-access) when the AP
     fetchMock.mockResolvedValueOnce(
       new Response(JSON.stringify(HOME_BODY), { status: 200, headers: { 'Content-Type': 'application/json' } }),
     );
+    // The landing page also reads the simulated services and their recorded mode changes.
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ services: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ changes: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
     document.body.innerHTML = '';
     render(await LandingPage());
 

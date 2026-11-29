@@ -16,9 +16,11 @@ vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ get: vi.fn(), 
 vi.mock('@/lib/api-client', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiClient>()),
   getConsoleHome: vi.fn(),
+  getSimulatedServices: vi.fn(),
+  getSimulatedServiceModeChanges: vi.fn(),
 }));
 
-import { ApiProblem, getConsoleHome } from '@/lib/api-client';
+import { ApiProblem, getConsoleHome, getSimulatedServiceModeChanges, getSimulatedServices } from '@/lib/api-client';
 import LandingPage from './page';
 
 const getHome = vi.mocked(getConsoleHome);
@@ -51,6 +53,9 @@ function expectNoLandingData(): void {
 
 beforeEach(() => {
   getHome.mockReset();
+  // These tests are about the landing view; the simulated services section has its own scenario tests.
+  vi.mocked(getSimulatedServices).mockReset().mockResolvedValue({ services: [] });
+  vi.mocked(getSimulatedServiceModeChanges).mockReset().mockResolvedValue([]);
   nav.redirect.mockClear();
 });
 

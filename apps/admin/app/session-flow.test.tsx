@@ -95,6 +95,9 @@ describe('sign in, open the landing page, sign out (staff-sign-in: Sign out of t
     expect(jar.values.get('wb_admin_session')).toBe('synthetic.jwt.token');
 
     fetchMock.mockResolvedValueOnce(json(200, HOME_BODY));
+    // The landing page also reads the simulated services and their recorded mode changes.
+    fetchMock.mockResolvedValueOnce(json(200, { services: [] }));
+    fetchMock.mockResolvedValueOnce(json(200, { changes: [] }));
     render(await LandingPage());
     expect(screen.getByText('Leo Santiago')).toBeVisible();
     const [homeUrl, homeInit] = fetchMock.mock.calls[1] as [string, RequestInit];
