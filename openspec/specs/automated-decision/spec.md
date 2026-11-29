@@ -165,7 +165,7 @@ When the credit bureau or KYC/AML service is unavailable (outage or timeout), th
 - **THEN** it is REFERRED with `REF_KYC_AML_UNAVAILABLE`, with score 742 and grade A from the bureau data
 
 ### Requirement: Each decision is stored as an immutable decision record
-Each decision SHALL be stored as one decision record in the same transaction as the move out of SUBMITTED. It SHALL hold the raw inputs, each service's result or failure (labelled simulated), the derived values, every rule's result, the score breakdown, score, grade, outcome, reason codes, recommended terms, the product, rule set, scorecard and engine versions, and the time. The database SHALL refuse to update or delete it, and SHALL hold at most one per application.
+Each decision SHALL be stored as one decision record in the same transaction as the move out of SUBMITTED. It SHALL hold the raw inputs, each service's result or failure (labelled simulated), the derived values, every rule's result, the score breakdown, score, grade, outcome, reason codes, recommended terms, the product, rule set, scorecard and engine versions, and the time. The database SHALL refuse to update or delete it, and SHALL hold at most one automated decision per application. Later records of kind re-check follow the decision-recheck capability.
 
 #### Scenario: Decision record content
 - **WHEN** Paolo Tan opens the decision record of Joel Reyes's case
@@ -182,12 +182,12 @@ Each decision SHALL be stored as one decision record in the same transaction as 
 - **THEN** each attempt is refused with a permission error
 
 #### Scenario: Second decision record for one application is refused
-- **GIVEN** an application has a decision record
-- **WHEN** a second decision record for it is inserted directly in the database
+- **GIVEN** an application has an automated decision record
+- **WHEN** a second automated decision record for it is inserted directly in the database
 - **THEN** the database refuses it
 
 ### Requirement: A replay check reproduces the stored decision
-The system SHALL offer, to any role that may see the case, a replay check that recomputes the decision from the record's stored inputs and service results using the stored rule set and scorecard versions, without calling any service. It SHALL report whether the outcome, score, grade, reason codes and recommended terms match the stored ones, and list each difference.
+The system SHALL offer, to any role that may see the case, a replay check that recomputes the case's current decision (its newest decision record) from the record's stored inputs and service results using the stored rule set and scorecard versions, without calling any service. It SHALL report whether the outcome, score, grade, reason codes and recommended terms match the stored ones, and list each difference.
 
 #### Scenario: Replay matches the stored decision
 - **GIVEN** Joel Reyes's case has been decided
@@ -207,6 +207,12 @@ The system SHALL offer, to any role that may see the case, a replay check that r
 - **WHEN** the replay check runs
 - **THEN** it reports a match with REFERRED and `REF_BUREAU_UNAVAILABLE`, because it replays the stored failure and calls no service
 
+#### Scenario: Replay of a re-checked decision
+- **GIVEN** Maria Santos's bureau-outage case was re-checked to score 742 and grade A
+- **AND** the credit bureau has since been set to outage again
+- **WHEN** the replay check runs
+- **THEN** it replays the re-check record and reports a match with outcome AUTO_APPROVED, score 742 and grade A, calling no service
+
 #### Scenario: Replay reports differences
 - **GIVEN** a decision whose stored outcome differs from what its stored inputs and versions produce
 - **WHEN** the replay check runs
@@ -218,7 +224,7 @@ The system SHALL offer, to any role that may see the case, a replay check that r
 - **THEN** the response is 403 with code `ROLE_NOT_ALLOWED`
 
 ### Requirement: The case page explains the decision
-The case page SHALL show the outcome as a banner ("Auto-approved", "Referred for review" or "Auto-declined"), the score and grade or "Not scored", the reasons, each rule's result, the score breakdown, the recommended terms, the versions used, a "Simulated" label on every service result, and the replay check's result.
+The case page SHALL show the outcome as a banner ("Auto-approved", "Referred for review" or "Auto-declined"), the score and grade or "Not scored", the reasons, each rule's result, the score breakdown, the recommended terms, the versions used, a "Simulated" label on every service result, and the replay check's result. When the case has been re-checked, the banner SHALL stay the automated decision's. Everything else SHALL come from the current decision, shown with the re-check's result in words. Each earlier record SHALL be listed with its kind and time.
 
 #### Scenario: Auto-declined case page
 - **WHEN** Paolo Tan opens Ramon Cruz's case
@@ -227,6 +233,13 @@ The case page SHALL show the outcome as a banner ("Auto-approved", "Referred for
 #### Scenario: Replay result on the case page
 - **WHEN** Paolo Tan opens Joel Reyes's decision record and runs the replay check
 - **THEN** the page shows "Replay matches the stored decision" with the versions it used
+
+#### Scenario: Re-checked case page
+- **GIVEN** Maria Santos's bureau-outage case was re-checked to score 742 and grade A
+- **WHEN** Paolo Tan opens her case
+- **THEN** the banner still reads "Referred for review", labelled as the automated decision
+- **AND** the page shows the re-check result "Credit bureau re-checked: no referral reasons remain", score 742, grade A and the credit bureau result labelled "Simulated" from the re-check
+- **AND** it lists the earlier record as the automated decision, with the reason "Credit bureau unavailable (simulated outage): routed to manual review."
 
 ### Requirement: The outcome banner shows its reasons
 For a REFERRED or AUTO_DECLINED decision, the outcome banner SHALL list each reason in staff wording with its code, inside the banner or directly below it, before any other panel. The banner SHALL not point the reader elsewhere for the reasons. The "Reasons" list in the decision summary SHALL stay. An AUTO_APPROVED banner SHALL show no reasons list.
