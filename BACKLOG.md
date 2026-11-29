@@ -94,12 +94,12 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Change: openspec/changes/archive/2026-11-28-aim-7-8-simulated-core-and-disbursement (4a, merged in PR #6); openspec/changes/archive/2026-11-28-aim-7-8-booking-and-disbursement (4b, merged in PR #12)
 
 ## AIM-9 Bureau outage and core timeout are handled safely
-- Status: in-progress
+- Status: done
 - Priority: Must
 - Story: As a tenant administrator, I want to switch each of the five simulated services (credit bureau, KYC/AML, core banking, disbursement, e-signature) to an outage or timeout while the API runs, see each service's current mode with a warning whenever one is not normal, and have every switch kept in an append-only record, so that a failure can be shown on demand, without a restart, and loan operations can then retry the failed booking with the same key (ADR-003 R4).
 - Proves: capability 6 (demonstrable failure and safe retry) through a runtime outage/timeout trigger for every simulated service, set in the admin console by the tenant administrator only, with no second approver (A-19, ADR-006 R1); the env vars stay the start-up default and a restart resets each mode and is recorded (A-30, ADR-006 R2, R4); every mode change recorded append-only with tenant, who and role (ADR-006 R3, R5); the current mode labelled "Simulated" with a warning when any service is not normal; video "failure or retry" through the README demo path that uses the switch (bureau outage → Referred; core `timeout_after_commit` → booking exception → loan operations retries with the same key → booked once). The booking exception, its stored cause, the retry with the same key and the payout retry are delivered by AIM-7/AIM-8 (slice 4b, aim-7-8-booking-and-disbursement); bureau outage → referral by slice 2.
 - PRD: LND-NFR-005, LND-IH-003, LND-IH-008, LND-BKG-005, LND-IH-007, LND-PLT-004
-- Change: aim-9-simulated-service-modes (in progress)
+- Change: openspec/changes/archive/2026-11-29-aim-9-simulated-service-modes (merged in PR #15; its archived tasks 7.2 (story wording approval), 8.3 and 9.2 (manual run) are still unticked there; the browser journey for the switch is in AIM-10 part 2)
 
 ## AIM-10 End-to-end journeys in the browser
 - Status: done
@@ -232,20 +232,20 @@ Start nothing new after about Sun 16:00. The UI/UX lane, already running, carrie
 - Change:
 
 ## AIM-26 Route the API case-sensitively and strictly
-- Status: in-progress
+- Status: done
 - Priority: Should
 - Story: As the product engineer, I want the API to answer only its exact lower-case paths, so that a later edge, proxy or log rule that matches paths can't be bypassed by changing the letter case.
 - Proves: a hardened routing contract (a technical story, not one of the mvp-definition standards); case-sensitive (and, if chosen, strict) routing set on the Express instance before Nest creates its router, through a pre-configured Express adapter passed to `NestFactory.create` in `main.ts` and in the e2e test app; a mixed-case business path such as `/api/V1/backoffice/home` answers 404 as a problem detail; regression tests: mixed-case docs paths are 404 in production, a mixed-case sign-in answers 404 and never reaches the password check or the throttle, and a mixed-case admin home with a backoffice token cannot reach admin data. Binding note: ADR-005 amendment 2026-11-28 (`docs/adr/005-api-versioning.md`, "Amendments"), from the AIM-25 security review; Express's case-insensitive default predates AIM-25 and bypasses nothing in the app today, but fixing it is a behaviour change, so it was kept out of AIM-25. Build if time, finished by Sun 18:00; otherwise G-39 stays a documented limitation.
 - PRD: none (engineering standard)
-- Change: openspec/changes/archive/2026-11-29-aim-26-strict-routing (built, reviewed and archived on branch `fix/AIM-26-strict-routing`; PR not yet opened or merged, so status stays in-progress until it merges, then done)
+- Change: openspec/changes/archive/2026-11-29-aim-26-strict-routing (merged in PR #19)
 
 ## AIM-30 Make the simulation controls removable
-- Status: in-progress
+- Status: done
 - Priority: Should
 - Story: As the team taking WhiteBank Lending towards real providers, I want every simulation control (the admin console's runtime fault switch from AIM-9, its endpoints and its record) to sit behind one setting and in clearly separate folders, so that it can be switched off in an environment that must not have it, or removed cleanly, without touching lending workflow or decision code.
 - Proves: PRD LND-IH-007 (simulators are for development, demos, tests and training), LND-IH-008 (provider mode set in configuration; simulated results labelled) and LND-PLT-006 (feature flags); the mechanics standard "isolate simulated services" (each simulated service behind its own interface, with a way to trigger failures). It narrows ADR-006 R1's trade-off ("a switch that exists only outside production") into an enforced rule. One setting turns the switch off: its admin endpoints are not served and the admin page says the controls are off; the admin files live in one folder; the docs list exactly what to delete to remove the simulation controls.
 - PRD: LND-IH-007, LND-IH-008, LND-PLT-006
-- Change: openspec/changes/aim-30-simulation-controls (in progress)
+- Change: openspec/changes/archive/2026-11-29-aim-30-simulation-controls (merged in PR #16; its archived task 6.3, the manual run with the setting off and on, is still unticked there)
 
 ## AIM-12 Read-only compliance user with an audit log view
 - Status: deferred
