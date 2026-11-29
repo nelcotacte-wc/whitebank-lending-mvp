@@ -2,8 +2,9 @@
 
 import { Button, ConfirmDialog } from '@whitebank-lending-mvp/ui';
 import { type ReactNode, startTransition, useActionState, useEffect, useRef, useState } from 'react';
+import { useReportingAction } from './case-notices';
 import { ReviewProblemAlert, useFocusHeadingWhilePending } from './review-fields';
-import { INITIAL_REVIEW_STATE, type ReviewActionState } from './review-state';
+import { type CaseActionKind, INITIAL_REVIEW_STATE, type ReviewActionState } from './review-state';
 
 export interface BookingStepContext {
   /** What the last send returned: field errors and the panel message. */
@@ -20,6 +21,8 @@ export interface BookingStepFormProps {
   readonly idempotencyKey: string;
   /** The Server Action that sends the request. */
   readonly action: (previous: ReviewActionState, formData: FormData) => Promise<ReviewActionState>;
+  /** Which notice a success ends with. */
+  readonly actionKind: CaseActionKind;
   /** The accessible name of the form, for example "Submit booking". */
   readonly formLabel: string;
   /** The id of the panel heading, which takes focus while the send is pending. */
@@ -47,6 +50,7 @@ export function BookingStepForm({
   version,
   idempotencyKey,
   action,
+  actionKind,
   formLabel,
   headingId,
   actionLabel,
@@ -57,7 +61,7 @@ export function BookingStepForm({
   onReview,
   children,
 }: BookingStepFormProps) {
-  const [state, formAction, pending] = useActionState(action, INITIAL_REVIEW_STATE);
+  const [state, formAction, pending] = useActionState(useReportingAction(action, actionKind), INITIAL_REVIEW_STATE);
   const formRef = useRef<HTMLFormElement>(null);
   const inFlight = useRef(false);
   const [confirming, setConfirming] = useState(false);
@@ -105,7 +109,7 @@ export function BookingStepForm({
         <input type="hidden" name="applicationId" value={applicationId} />
         <input type="hidden" name="version" value={version} />
         {children?.({ state, pending })}
-        <Button type="button" disabled={pending} className="w-full sm:w-auto" onClick={review}>
+        <Button type="button" variant="accent" disabled={pending} className="w-full sm:w-auto" onClick={review}>
           {actionLabel}
         </Button>
         {/* The button keeps its name while it is disabled; this line says what is happening. */}

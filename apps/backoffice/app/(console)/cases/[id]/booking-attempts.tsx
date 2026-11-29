@@ -20,7 +20,7 @@ export function BookingAttempts({ attempts, heading }: { readonly attempts: read
               {attempt.outcome === BookingAttemptOutcome.Succeeded ? 'succeeded' : `failed, cause ${bookingAttemptCauseText(attempt)}`}
             </span>
             <span className="break-words text-muted-foreground">
-              <time dateTime={attempt.createdAt}>{formatInstant(attempt.createdAt)}</time> · {attempt.triggeredBy.displayName} (
+              <time dateTime={attempt.createdAt} className="font-mono">{formatInstant(attempt.createdAt)}</time> · {attempt.triggeredBy.displayName} (
               {attempt.triggeredBy.roleLabel})
             </span>
           </li>

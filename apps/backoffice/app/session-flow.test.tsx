@@ -160,3 +160,48 @@ describe('the API cannot be reached', () => {
     expect(jar.values.size).toBe(0);
   });
 });
+
+describe('a rate-limited sign-in (staff-sign-in: A rate-limited sign-in says how long to wait)', () => {
+  const MESSAGE = 'Too many sign-in attempts. Wait before trying again.';
+  const credentials = { email: 'paolo.tan@whitebank.test', password: 'synthetic-demo-password' };
+
+  function refusal(status: number, code: string, detail: string, retryAfter?: string): Response {
+    return new Response(JSON.stringify({ type: '/p', title: 't', status, detail, instance: '/x', code }), {
+      status,
+      headers: { 'Content-Type': 'application/json', ...(retryAfter === undefined ? {} : { 'Retry-After': retryAfter }) },
+    });
+  }
+
+  it('returns the wait time from Retry-After: 42 (Wait time given)', async () => {
+    fetchMock.mockResolvedValue(refusal(429, ProblemCode.TooManySignInAttempts, MESSAGE, '42'));
+
+    const result = await signInAction(credentials);
+
+    expect(result).toMatchObject({ ok: false, message: MESSAGE, code: ProblemCode.TooManySignInAttempts, retryAfterSeconds: 42 });
+    expect(jar.values.size).toBe(0);
+  });
+
+  it('caps the wait time at 3600 seconds', async () => {
+    fetchMock.mockResolvedValue(refusal(429, ProblemCode.TooManySignInAttempts, MESSAGE, '86400'));
+
+    expect(await signInAction(credentials)).toMatchObject({ retryAfterSeconds: 3600 });
+  });
+
+  it.each([undefined, '', 'soon', '4.5', '-3', 'Wed, 21 Oct 2026 07:28:00 GMT'])(
+    'returns the message alone for Retry-After %j (No usable wait time)',
+    async (header) => {
+      fetchMock.mockResolvedValue(refusal(429, ProblemCode.TooManySignInAttempts, MESSAGE, header));
+
+      const result = await signInAction(credentials);
+
+      expect(result).toMatchObject({ ok: false, message: MESSAGE });
+      expect(result).not.toHaveProperty('retryAfterSeconds');
+    },
+  );
+
+  it('ignores Retry-After on a refusal that is not a rate limit', async () => {
+    fetchMock.mockResolvedValue(refusal(401, ProblemCode.InvalidCredentials, 'The email or password is incorrect.', '42'));
+
+    expect(await signInAction(credentials)).not.toHaveProperty('retryAfterSeconds');
+  });
+});

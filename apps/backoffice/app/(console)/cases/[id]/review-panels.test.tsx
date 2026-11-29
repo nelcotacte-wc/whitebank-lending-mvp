@@ -6,6 +6,7 @@ import {
   type ViewerAuthorityView,
 } from '@whitebank-lending-mvp/core/api';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Select } from '@whitebank-lending-mvp/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { joelReferredCase } from '@/test-support/application-fixtures';
 
@@ -145,10 +146,56 @@ describe('RecommendationPanel', () => {
 
     click(screen.getByRole('button', { name: 'Send recommendation' }));
 
-    expect(screen.getByLabelText('Reason (required)')).toHaveAccessibleDescription(REVIEW_MESSAGES.overrideReasonRequired);
-    expect(screen.getByLabelText('Note (required)')).toHaveAccessibleDescription(REVIEW_MESSAGES.overrideReasonRequired);
+    expect(screen.getByLabelText('Reason (required)')).toHaveAccessibleDescription('Choose a reason.');
+    expect(screen.getByLabelText('Note (required)')).toHaveAccessibleDescription('Enter a note.');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(recommend).not.toHaveBeenCalled();
+  });
+
+  it('explains the override once and keeps the entered terms when the reason and note are missing (referral-recommendation: Counter-offer with no reason and no note)', () => {
+    render(<RecommendationPanel application={referred()} idempotencyKey={KEY} />);
+    click(screen.getByRole('radio', { name: 'Counter-offer' }));
+    type(screen.getByLabelText('Counter-offer amount (PHP)'), '120000');
+
+    click(screen.getByRole('button', { name: 'Send recommendation' }));
+
+    expect(screen.getByLabelText('Reason (required)')).toHaveAccessibleDescription('Choose a reason.');
+    expect(screen.getByLabelText('Note (required)')).toHaveAccessibleDescription('Enter a note.');
+    expect(screen.getAllByText(REVIEW_MESSAGES.overrideReasonRequired)).toHaveLength(1);
+    expect(screen.getByLabelText('Counter-offer amount (PHP)')).toHaveValue('120000');
+    expect(recommend).not.toHaveBeenCalled();
+  });
+
+  it('names only the note when a decline has a reason but no note (referral-recommendation: Only the note is missing)', () => {
+    render(<RecommendationPanel application={referred()} idempotencyKey={KEY} />);
+    click(screen.getByRole('radio', { name: 'Decline' }));
+    select(screen.getByLabelText('Reason (required)'), 'RVW_POLICY');
+
+    click(screen.getByRole('button', { name: 'Send recommendation' }));
+
+    expect(screen.getByLabelText('Note (required)')).toHaveAccessibleDescription('Enter a note.');
+    expect(screen.getByLabelText('Reason (required)')).not.toHaveAccessibleDescription('Choose a reason.');
+    expect(screen.queryByText('Choose a reason.')).not.toBeInTheDocument();
+    expect(recommend).not.toHaveBeenCalled();
+  });
+
+  it('shows the invalid reason select with the shared field class and its message directly below (console-ux: Same invalid select on two forms)', () => {
+    render(<RecommendationPanel application={referred()} idempotencyKey={KEY} />);
+    click(screen.getByRole('radio', { name: 'Decline' }));
+
+    click(screen.getByRole('button', { name: 'Send recommendation' }));
+
+    const reason = screen.getByLabelText('Reason (required)');
+    const shared = render(<Select aria-invalid="true" aria-label="shared" />).getByLabelText('shared');
+    expect(reason).toHaveAttribute('aria-invalid', 'true');
+    expect(reason.className).toBe(shared.className);
+    expect(reason.nextElementSibling).toHaveTextContent('Choose a reason.');
+  });
+
+  it('makes the decision radio group fill its card (console-ux: Fieldsets fill their card)', () => {
+    render(<RecommendationPanel application={referred()} idempotencyKey={KEY} />);
+
+    expect(screen.getByRole('group', { name: 'Your recommendation' })).toHaveClass('w-full', 'min-w-0');
   });
 
   function fillCounterOffer() {

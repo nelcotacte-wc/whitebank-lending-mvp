@@ -254,12 +254,12 @@ describe('approverDecisionAction request', () => {
     expect(decide.mock.calls[0]?.[1]).toEqual({ version: 3, decision: 'return', note: 'Please re-check the income.' });
   });
 
-  it('redirects to the case list after a successful return, not back to the case', async () => {
+  it('redirects to the case list, with the return notice, after a successful return, not back to the case', async () => {
     decide.mockResolvedValue({} as ApiClient.SubmitApplicationResult['detail']);
 
-    await expect(decideRun({ decision: 'return', note: 'Please re-check the income.' })).rejects.toMatchObject({ url: '/cases' });
+    await expect(decideRun({ decision: 'return', note: 'Please re-check the income.' })).rejects.toMatchObject({ url: '/cases?notice=returned' });
 
-    expect(nav.redirect).toHaveBeenCalledWith('/cases');
+    expect(nav.redirect).toHaveBeenCalledWith('/cases?notice=returned');
     expect(cache.revalidatePath).not.toHaveBeenCalled();
   });
 

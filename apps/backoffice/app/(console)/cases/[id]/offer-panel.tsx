@@ -6,6 +6,7 @@ import { Alert, Button, ConfirmDialog, formatInstant, OfferFigures, SimulatedNot
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
 import { acceptOfferAction, prepareOfferAction } from './actions';
 import { AcceptanceSummary } from './acceptance-summary';
+import { useReportingAction } from './case-notices';
 import { acceptanceConfirmationText, differsFromRequestText } from './offer-text';
 import { PanelCard } from './panel-card';
 import {
@@ -15,6 +16,7 @@ import {
   useFocusHeadingWhilePending,
 } from './review-fields';
 import { INITIAL_REVIEW_STATE, fieldMessage } from './review-state';
+import { SECTION_IDS } from './section-ids';
 
 export interface OfferPanelProps {
   readonly application: ApplicationDetail;
@@ -22,7 +24,7 @@ export interface OfferPanelProps {
   readonly idempotencyKey: string;
 }
 
-const HEADING_ID = 'offer-heading';
+const HEADING_ID = SECTION_IDS.offer;
 const ACCEPTED_FIELD_ID = 'offer-borrower-accepted';
 const ACCEPTED_ERROR_ID = 'offer-borrower-accepted-error';
 const NO_OFFER_YET = 'No offer has been prepared yet. A loan officer prepares it from the core banking quote.';
@@ -34,8 +36,8 @@ const NO_OFFER_YET = 'No offer has been prepared yet. A loan officer prepares it
  */
 export function OfferPanel({ application, idempotencyKey }: OfferPanelProps) {
   const { offer, acceptance, actions } = application;
-  const [prepareState, prepareAction, isPreparing] = useActionState(prepareOfferAction, INITIAL_REVIEW_STATE);
-  const [acceptState, acceptFormAction, isAccepting] = useActionState(acceptOfferAction, INITIAL_REVIEW_STATE);
+  const [prepareState, prepareAction, isPreparing] = useActionState(useReportingAction(prepareOfferAction, 'prepare-offer'), INITIAL_REVIEW_STATE);
+  const [acceptState, acceptFormAction, isAccepting] = useActionState(useReportingAction(acceptOfferAction, 'accept-offer'), INITIAL_REVIEW_STATE);
   const formRef = useRef<HTMLFormElement>(null);
   const [borrowerAccepted, setBorrowerAccepted] = useState(false);
   const [missingStatement, setMissingStatement] = useState(false);
@@ -97,7 +99,7 @@ export function OfferPanel({ application, idempotencyKey }: OfferPanelProps) {
           {actions.prepareOffer ? (
             <form action={prepareAction} aria-label="Prepare offer" aria-busy={isPreparing}>
               <input type="hidden" name="applicationId" value={application.id} />
-              <Button type="submit" disabled={isPreparing} className="w-full sm:w-auto">
+              <Button type="submit" variant="accent" disabled={isPreparing} className="w-full sm:w-auto">
                 {isPreparing ? 'Preparing offer…' : 'Prepare offer'}
               </Button>
             </form>
@@ -113,7 +115,7 @@ export function OfferPanel({ application, idempotencyKey }: OfferPanelProps) {
           ) : null}
           <p className="break-words text-sm text-muted-foreground">
             Prepared by {offer.preparedBy.displayName} ({offer.preparedBy.roleLabel}) ·{' '}
-            <time dateTime={offer.preparedAt}>{formatInstant(offer.preparedAt)}</time>
+            <time dateTime={offer.preparedAt} className="font-mono">{formatInstant(offer.preparedAt)}</time>
           </p>
         </>
       )}
@@ -167,7 +169,7 @@ export function OfferPanel({ application, idempotencyKey }: OfferPanelProps) {
               </label>
               <FieldMessage id={ACCEPTED_ERROR_ID}>{statementError}</FieldMessage>
             </div>
-            <Button type="button" disabled={isAccepting} className="w-full sm:w-auto" onClick={review}>
+            <Button type="button" variant="accent" disabled={isAccepting} className="w-full sm:w-auto" onClick={review}>
               {isAccepting ? 'Recording acceptance…' : 'Record acceptance and e-signature'}
             </Button>
           </form>

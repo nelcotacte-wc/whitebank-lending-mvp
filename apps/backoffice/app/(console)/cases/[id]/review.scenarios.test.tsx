@@ -317,8 +317,8 @@ describe('referral-recommendation: the case page offers the recommendation form 
 
       click(screen.getByRole('button', { name: 'Send recommendation' }));
 
-      expect(screen.getByLabelText('Reason (required)')).toHaveAccessibleDescription(REVIEW_MESSAGES.overrideReasonRequired);
-      expect(screen.getByLabelText('Note (required)')).toHaveAccessibleDescription(REVIEW_MESSAGES.overrideReasonRequired);
+      expect(screen.getByLabelText('Reason (required)')).toHaveAccessibleDescription('Choose a reason.');
+      expect(screen.getByLabelText('Note (required)')).toHaveAccessibleDescription('Enter a note.');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(recommendMock).not.toHaveBeenCalled();
     });
@@ -331,7 +331,7 @@ describe('referral-recommendation: the case page offers the recommendation form 
 
       click(screen.getByRole('button', { name: 'Send recommendation' }));
 
-      expect(screen.getByLabelText('Note (required)')).toHaveAccessibleDescription(REVIEW_MESSAGES.overrideReasonRequired);
+      expect(screen.getByLabelText('Note (required)')).toHaveAccessibleDescription('Enter a note.');
       expect(recommendMock).not.toHaveBeenCalled();
     });
   });

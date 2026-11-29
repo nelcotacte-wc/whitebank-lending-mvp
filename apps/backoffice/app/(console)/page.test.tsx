@@ -45,7 +45,7 @@ async function redirectTargetOf(): Promise<string> {
 function expectNoLandingData(): void {
   expect(screen.queryByText('Paolo Tan')).not.toBeInTheDocument();
   expect(screen.queryByText('Case list')).not.toBeInTheDocument();
-  expect(screen.queryByText('Not built yet')).not.toBeInTheDocument();
+  expect(screen.queryByText(/Not in this release/)).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
 }
 
@@ -66,12 +66,12 @@ describe('Staff console landing page when the API answers 200', () => {
     expect(nav.redirect).not.toHaveBeenCalled();
   });
 
-  it('labels upcoming features "Not built yet" and links to none of them', async () => {
+  it('labels upcoming features "Not in this release" and links to none of them', async () => {
     getHome.mockResolvedValue(HOME);
 
     render(await LandingPage());
 
-    expect(screen.getAllByText('Not built yet')).toHaveLength(2);
+    expect(screen.getAllByText('Not in this release')).toHaveLength(2);
     expect(screen.queryAllByRole('link')).toHaveLength(0);
   });
 });

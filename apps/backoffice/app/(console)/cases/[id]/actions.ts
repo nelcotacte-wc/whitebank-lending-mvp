@@ -285,7 +285,8 @@ export async function approverDecisionAction(_previous: ReviewActionState, formD
   }
   if (built.request.decision === 'return') {
     // A return makes the case REFERRED, outside the approver's view, so the case page would only say "not allowed".
-    redirect('/cases');
+    // The case list shows the notice for this allow-listed value.
+    redirect('/cases?notice=returned');
   }
   revalidatePath(`/cases/${applicationId}`);
   return INITIAL_REVIEW_STATE;

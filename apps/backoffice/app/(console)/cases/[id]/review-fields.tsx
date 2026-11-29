@@ -1,10 +1,9 @@
 'use client';
 
 import type { FieldError } from '@whitebank-lending-mvp/core/api';
-import { Alert, Label, SimulatedNote, Textarea } from '@whitebank-lending-mvp/ui';
+import { Alert, Label, LINK_CLASS, SimulatedNote, Textarea } from '@whitebank-lending-mvp/ui';
 import Link from 'next/link';
 import { type ReactNode, useEffect, useRef } from 'react';
-import { LINK_CLASS } from '../../problem-view';
 import type { ReviewProblem } from './review-state';
 
 /** The longest note the API takes. */

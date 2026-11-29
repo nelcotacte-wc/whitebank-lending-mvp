@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { decidedTermsText, differsText, rateText, recommendationText } from './review-text';
 import { declineErrors, recommendationErrors, returnErrors } from './review-validation';
 
-const OVERRIDE = REVIEW_MESSAGES.overrideReasonRequired;
 const COUNTER = { decision: 'counter_offer', amount: '120000', tenorMonths: '36', reasonCode: 'RVW_AFFORDABILITY', note: 'Lower instalment.' } as const;
 
 describe('recommendationErrors', () => {
@@ -19,17 +18,23 @@ describe('recommendationErrors', () => {
     expect(recommendationErrors(COUNTER)).toEqual([]);
   });
 
-  it('needs a reason and a note for a counter-offer, with the message that it differs', () => {
+  it('needs a reason and a note for a counter-offer, each named on its own field', () => {
     expect(recommendationErrors({ ...COUNTER, reasonCode: '', note: '   ' })).toEqual([
-      { field: 'reasonCode', message: OVERRIDE },
-      { field: 'note', message: OVERRIDE },
+      { field: 'reasonCode', message: 'Choose a reason.' },
+      { field: 'note', message: 'Enter a note.' },
+    ]);
+  });
+
+  it('names only the note when a decline has a reason code but no note', () => {
+    expect(recommendationErrors({ decision: 'decline', amount: '', tenorMonths: '', reasonCode: 'RVW_POLICY', note: '' })).toEqual([
+      { field: 'note', message: 'Enter a note.' },
     ]);
   });
 
   it('needs a reason and a note for a decline but no terms', () => {
     expect(recommendationErrors({ decision: 'decline', amount: '', tenorMonths: '', reasonCode: '', note: '' })).toEqual([
-      { field: 'reasonCode', message: OVERRIDE },
-      { field: 'note', message: OVERRIDE },
+      { field: 'reasonCode', message: 'Choose a reason.' },
+      { field: 'note', message: 'Enter a note.' },
     ]);
   });
 

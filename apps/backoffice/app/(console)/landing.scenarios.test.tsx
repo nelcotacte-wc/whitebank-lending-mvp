@@ -67,11 +67,11 @@ describe('Landing page leads to the cases (loan-applications)', () => {
     expect(within(available).getAllByRole('link').map((link) => link.textContent)).toEqual(['Case list', 'New application']);
   });
 
-  it('does not show "Case list" as "Not built yet" once the API lists it as available', async () => {
+  it('does not show "Case list" as "Not in this release" once the API lists it as available', async () => {
     homeMock.mockResolvedValue(homeFor('loan_officer', [CASE_LIST_LINK]));
     render(await LandingPage());
 
-    expect(screen.queryByText('Not built yet')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Not in this release/)).not.toBeInTheDocument();
   });
 
   it('drops a link that leaves the console, so a bad API answer cannot send a user to another site', async () => {

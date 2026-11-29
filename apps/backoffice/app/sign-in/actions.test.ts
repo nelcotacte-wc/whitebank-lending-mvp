@@ -115,7 +115,7 @@ describe('signInAction failures never set a cookie', () => {
 
     const result = await signInAction(VALID);
 
-    expect(result).toEqual({ ok: false, message: detail, fieldErrors: [] });
+    expect(result).toEqual({ ok: false, message: detail, code, fieldErrors: [] });
     expect(cookieStore.set).not.toHaveBeenCalled();
     expect(nav.redirect).not.toHaveBeenCalled();
   });
@@ -129,7 +129,7 @@ describe('signInAction failures never set a cookie', () => {
 
     const result = await signInAction(VALID);
 
-    expect(result).toEqual({ ok: false, message: 'The request has invalid input', fieldErrors });
+    expect(result).toEqual({ ok: false, message: 'The request has invalid input', code: ProblemCode.ValidationFailed, fieldErrors });
     expect(cookieStore.set).not.toHaveBeenCalled();
   });
 

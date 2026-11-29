@@ -1,10 +1,11 @@
 import {
   APPLICATION_STATUS_LABELS,
+  type DecisionReasonView,
   NOT_SCORED_LABEL,
   type ReplayResult as ReplayResultData,
   type ReplaySnapshot,
 } from '@whitebank-lending-mvp/core/api';
-import { Alert, Money } from '@whitebank-lending-mvp/ui';
+import { Alert, GradeBadge, Money } from '@whitebank-lending-mvp/ui';
 import { NO_VALUE } from '../../no-value';
 
 /** Staff wording for each field a replay compares, so the differences list never shows a raw field key. */
@@ -33,7 +34,35 @@ function RecommendedTerms({ snapshot }: { readonly snapshot: ReplaySnapshot }) {
   );
 }
 
-function Snapshot({ snapshot }: { readonly snapshot: ReplaySnapshot }) {
+export interface ReplayReasonRow {
+  readonly code: string;
+  /** The staff wording of the stored reason with this code, or null when the stored decision has none. */
+  readonly text: string | null;
+}
+
+/** Each replayed code with the staff wording of the stored reason that has the same code. A code with no match has no text. */
+export function replayReasonRows(codes: readonly string[], stored: readonly DecisionReasonView[]): readonly ReplayReasonRow[] {
+  return codes.map((code) => ({ code, text: stored.find((reason) => reason.code === code)?.text ?? null }));
+}
+
+/** The reasons in the same look as the case page's reason list: the text, then the code. */
+function ReplayReasons({ rows }: { readonly rows: readonly ReplayReasonRow[] }) {
+  if (rows.length === 0) {
+    return <>None</>;
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      {rows.map((row) => (
+        <div key={row.code} className="flex flex-col gap-1 rounded-md border border-border p-3">
+          {row.text !== null ? <span className="break-words text-sm">{row.text}</span> : null}
+          <code className="inline-flex self-start break-all rounded-sm bg-muted px-1.5 py-0.5 text-sm text-muted-foreground">{row.code}</code>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Snapshot({ snapshot, storedReasons }: { readonly snapshot: ReplaySnapshot; readonly storedReasons: readonly DecisionReasonView[] }) {
   return (
     <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
       <div className="flex flex-wrap gap-x-2">
@@ -46,11 +75,13 @@ function Snapshot({ snapshot }: { readonly snapshot: ReplaySnapshot }) {
       </div>
       <div className="flex flex-wrap gap-x-2">
         <dt className="text-muted-foreground">{REPLAY_FIELD_LABELS.grade}</dt>
-        <dd>{snapshot.grade ?? NO_VALUE}</dd>
+        <dd>{snapshot.grade === null ? NO_VALUE : <GradeBadge grade={snapshot.grade} />}</dd>
       </div>
       <div className="flex min-w-0 flex-wrap gap-x-2">
         <dt className="text-muted-foreground">{REPLAY_FIELD_LABELS.reasonCodes}</dt>
-        <dd className="min-w-0 break-all">{snapshot.reasonCodes.length === 0 ? 'None' : snapshot.reasonCodes.join(', ')}</dd>
+        <dd className="min-w-0 basis-full break-words">
+          <ReplayReasons rows={replayReasonRows(snapshot.reasonCodes, storedReasons)} />
+        </dd>
       </div>
       <div className="flex flex-wrap gap-x-2">
         <dt className="text-muted-foreground">Recommended terms</dt>
@@ -90,7 +121,14 @@ function ReplayVerdict({ result }: { readonly result: ReplayResultData }) {
 }
 
 /** What the replay check found: a match with the versions it used, the differences, or why it could not run. */
-export function ReplayResult({ result }: { readonly result: ReplayResultData }) {
+export function ReplayResult({
+  result,
+  storedReasons,
+}: {
+  readonly result: ReplayResultData;
+  /** The reasons stored on the decision, which give the replayed codes their staff wording. */
+  readonly storedReasons: readonly DecisionReasonView[];
+}) {
   return (
     <section aria-label="Replay result" className="flex flex-col gap-3 rounded-md border border-border p-3">
       <ReplayVerdict result={result} />
@@ -120,12 +158,12 @@ export function ReplayResult({ result }: { readonly result: ReplayResultData }) 
       {result.replayed !== null ? (
         <div className="flex flex-col gap-1">
           <h3 className="font-semibold">Replayed result</h3>
-          <Snapshot snapshot={result.replayed} />
+          <Snapshot snapshot={result.replayed} storedReasons={storedReasons} />
         </div>
       ) : (
         <div className="flex flex-col gap-1">
           <h3 className="font-semibold">Stored result</h3>
-          <Snapshot snapshot={result.stored} />
+          <Snapshot snapshot={result.stored} storedReasons={storedReasons} />
         </div>
       )}
 

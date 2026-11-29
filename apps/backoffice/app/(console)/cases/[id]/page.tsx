@@ -1,10 +1,10 @@
 import { HTTP_STATUS } from '@whitebank-lending-mvp/core/api';
-import { Alert } from '@whitebank-lending-mvp/ui';
+import { Alert, LINK_CLASS } from '@whitebank-lending-mvp/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ApiProblem, getApplication, getDecisionReplay } from '@/lib/api-client';
 import { loadOrProblem } from '@/lib/load-or-problem';
-import { LINK_CLASS, problemView } from '../../problem-view';
+import { problemView } from '../../problem-view';
 import { CaseDetailView } from './case-detail-view';
 import { ReplayResult } from './replay-result';
 
@@ -19,7 +19,7 @@ export default async function CasePage({ params, searchParams }: CasePageProps) 
   const query = await searchParams;
   const application = await loadOrProblem(() => getApplication(id));
   if (application instanceof ApiProblem) {
-    return problemView(application, `/cases/${encodeURIComponent(id)}`);
+    return problemView(application, `/cases/${encodeURIComponent(id)}`, { caseRoute: true });
   }
 
   let replay: ReactNode = null;
@@ -42,7 +42,7 @@ export default async function CasePage({ params, searchParams }: CasePageProps) 
         </Alert>
       );
     } else {
-      replay = <ReplayResult result={outcome} />;
+      replay = <ReplayResult result={outcome} storedReasons={application.decision.reasons} />;
     }
   }
 

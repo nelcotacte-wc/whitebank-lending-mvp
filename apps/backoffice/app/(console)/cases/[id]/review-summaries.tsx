@@ -13,7 +13,7 @@ const APPROVER_DECISION_LABELS = { approve: 'Approved', decline: 'Declined', ret
 function ByLine({ name, role, at }: { readonly name: string; readonly role: string; readonly at: string }) {
   return (
     <p className="break-words text-sm text-muted-foreground">
-      {name} ({role}) · <time dateTime={at}>{formatInstant(at)}</time>
+      {name} ({role}) · <time dateTime={at} className="font-mono">{formatInstant(at)}</time>
     </p>
   );
 }

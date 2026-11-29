@@ -10,9 +10,10 @@ import {
   RECOMMEND_DECISIONS,
   type RecommendDecision,
 } from '@whitebank-lending-mvp/core/api';
-import { Button, ConfirmDialog, Input, Label, Select } from '@whitebank-lending-mvp/ui';
+import { Button, ConfirmDialog, GradeBadge, Input, Label, Select } from '@whitebank-lending-mvp/ui';
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
 import { recommendAction } from './actions';
+import { useReportingAction } from './case-notices';
 import { PanelCard } from './panel-card';
 import {
   Field,
@@ -29,6 +30,7 @@ import { ApproverDecisionSummary, RecommendationSummary } from './review-summari
 import { INITIAL_REVIEW_STATE } from './review-state';
 import { automatedTermsText, RECOMMEND_DECISION_LABELS, termsText } from './review-text';
 import { recommendationErrors } from './review-validation';
+import { SECTION_IDS } from './section-ids';
 
 export interface RecommendationPanelProps {
   readonly application: ApplicationDetail;
@@ -38,7 +40,7 @@ export interface RecommendationPanelProps {
 
 const FIELD_ID_PREFIX = 'recommendation-';
 const fieldId = (field: string): string => `${FIELD_ID_PREFIX}${field}`;
-const HEADING_ID = 'recommendation-heading';
+const HEADING_ID = SECTION_IDS.recommendation;
 
 /** A radio option with its explanation, large enough to tap. */
 function ChoiceOption({
@@ -97,7 +99,7 @@ function ChoiceOption({
 export function RecommendationPanel({ application, idempotencyKey }: RecommendationPanelProps) {
   const automated = application.decision.recommendedTerms;
   const automatedAmount = automated?.amount ?? null;
-  const [state, formAction, isPending] = useActionState(recommendAction, INITIAL_REVIEW_STATE);
+  const [state, formAction, isPending] = useActionState(useReportingAction(recommendAction, 'recommend'), INITIAL_REVIEW_STATE);
   const formRef = useRef<HTMLFormElement>(null);
   const [decision, setDecision] = useState<RecommendDecision | ''>('');
   const [amount, setAmount] = useState(automatedAmount ?? '');
@@ -158,7 +160,12 @@ export function RecommendationPanel({ application, idempotencyKey }: Recommendat
         <p className="break-words">
           {automatedAmount !== null ? automatedTermsText(automated) : (automated?.note ?? 'No recommended terms.')}
         </p>
-        {application.decision.grade ? <p className="text-sm text-muted-foreground">Grade {application.decision.grade}</p> : null}
+        {application.decision.grade ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span aria-hidden="true">Grade</span>
+            <GradeBadge grade={application.decision.grade} />
+          </p>
+        ) : null}
         <SimulatedServicesNote />
       </div>
 
@@ -200,7 +207,7 @@ export function RecommendationPanel({ application, idempotencyKey }: Recommendat
         <fieldset
           id={fieldId('decision')}
           tabIndex={-1}
-          className="flex min-w-0 flex-col gap-2 rounded-md border border-border p-4"
+          className="flex w-full min-w-0 flex-col gap-2 rounded-md border border-border p-4"
           aria-describedby={describedBy(messageFor(errors, 'decision') && fieldId('decision-error'))}
         >
           <legend className="px-1 text-sm font-medium">Your recommendation</legend>
@@ -297,7 +304,7 @@ export function RecommendationPanel({ application, idempotencyKey }: Recommendat
           />
         ) : null}
 
-        <Button type="submit" disabled={isPending} className="w-full sm:w-auto sm:self-start">
+        <Button type="submit" variant="accent" disabled={isPending} className="w-full sm:w-auto sm:self-start">
           {isPending ? 'Sending recommendation…' : 'Send recommendation'}
         </Button>
       </form>

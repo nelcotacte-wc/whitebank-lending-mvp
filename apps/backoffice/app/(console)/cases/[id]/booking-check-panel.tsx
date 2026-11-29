@@ -6,6 +6,7 @@ import { checkBookingAction } from './actions';
 import { BookingStepForm } from './booking-step-form';
 import { checkConfirmationText } from './booking-text';
 import { PanelCard } from './panel-card';
+import { SECTION_IDS } from './section-ids';
 
 export interface BookingCheckPanelProps {
   /** A BOOKING_PENDING_CHECK case: it carries the booking and the offer. */
@@ -14,7 +15,7 @@ export interface BookingCheckPanelProps {
   readonly idempotencyKey: string;
 }
 
-const HEADING_ID = 'booking-check-heading';
+const HEADING_ID = SECTION_IDS.bookingCheck;
 const NOT_THE_MAKER_LINE = 'A loan operations supervisor other than the maker must check this booking.';
 const FIGURES_MISSING_LINE =
   'The offer figures for this booking are missing, so it cannot be checked here. Reload the page; if this stays, tell an administrator.';
@@ -49,6 +50,7 @@ function CheckAction({ application, idempotencyKey }: BookingCheckPanelProps) {
       version={application.version}
       idempotencyKey={idempotencyKey}
       action={checkBookingAction}
+      actionKind="check-booking"
       formLabel="Check booking"
       headingId={HEADING_ID}
       actionLabel="Check, book and disburse"
@@ -77,7 +79,7 @@ export function BookingCheckPanel({ application, idempotencyKey }: BookingCheckP
       <FactList>
         <Fact label="Prepared by">{booking.maker.displayName}</Fact>
         <Fact label="Submitted">
-          <time dateTime={booking.createdAt}>{formatInstant(booking.createdAt)}</time>
+          <time dateTime={booking.createdAt} className="font-mono">{formatInstant(booking.createdAt)}</time>
         </Fact>
       </FactList>
       {offer ? (

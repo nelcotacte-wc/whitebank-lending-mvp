@@ -153,7 +153,7 @@ describe('Consents are recorded (loan-applications: UI part)', () => {
       expect(item).toHaveTextContent('Recorded by Paolo Tan');
       const time = item.querySelector('time');
       expect(time).toHaveAttribute('dateTime', '2026-03-02T01:15:30.000Z');
-      expect(time?.textContent).toContain('Mar 2, 2026');
+      expect(time?.textContent).toContain('2 Mar 2026');
       expect(time?.textContent).toContain('(Manila)');
     }
   });
@@ -232,7 +232,7 @@ describe('History on the case page (application-lifecycle)', () => {
       expect(item).toHaveTextContent(reasons[index] as string);
       const time = item.querySelector('time');
       expect(time).toHaveAttribute('dateTime');
-      expect(time?.textContent).toMatch(/Mar 2, 2026.*\(Manila\)/);
+      expect(time?.textContent).toMatch(/2 Mar 2026.*\(Manila\)/);
     });
   });
 
@@ -619,7 +619,10 @@ describe('Replay result on the case page (automated-decision)', () => {
     expect(result).toHaveTextContent('OutcomeReferred for review');
     expect(result).toHaveTextContent('Score612');
     expect(result).toHaveTextContent('GradeC');
-    expect(result).toHaveTextContent('REF_THIN_FILE, REF_SCORE_BAND');
+    expect(result).toHaveTextContent('Thin credit bureau file: 1 trade line.');
+    expect(result).toHaveTextContent('REF_THIN_FILE');
+    expect(result).toHaveTextContent('REF_SCORE_BAND');
+    expect(result).not.toHaveTextContent('REF_THIN_FILE, REF_SCORE_BAND');
     expect(result).toHaveTextContent('Recommended terms₱160,000.00 over 24 months');
   });
 
@@ -748,13 +751,15 @@ describe('Approver opens a case outside her view (loan-applications: UI part)', 
 });
 
 describe('when the case cannot be loaded', () => {
-  it('shows "not found" wording from the API with a retry link to the same case on 404', async () => {
+  it('shows "Case not found" with the API wording and a way back to the cases, and no retry link, on 404', async () => {
     getMock.mockRejectedValue(new ApiProblem(HTTP_STATUS.NotFound, ProblemCode.NotFound, 'The case was not found.', { requestId: 'req-7' }));
     await renderCase('9f000000-0000-4000-8000-00000000ffff');
 
+    expect(screen.getByRole('heading', { level: 1, name: 'Case not found' })).toBeVisible();
     expect(screen.getByText(/The case was not found\./)).toBeVisible();
     expect(screen.getByText(/req-7/)).toBeVisible();
-    expect(screen.getByRole('link', { name: /try again|retry/i })).toHaveAttribute('href', '/cases/9f000000-0000-4000-8000-00000000ffff');
+    expect(screen.getByRole('link', { name: 'Back to cases' })).toHaveAttribute('href', '/cases');
+    expect(screen.queryByRole('link', { name: /try again|retry/i })).not.toBeInTheDocument();
   });
 
   it('ends the session on 401', async () => {

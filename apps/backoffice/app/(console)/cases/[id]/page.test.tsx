@@ -249,7 +249,7 @@ describe('Case page for a referred case (loan-applications: Referred case page)'
     expect(entries[2]).toHaveTextContent('New → to Draft');
     expect(entries[2]).toHaveTextContent('Paolo Tan');
     expect(entries[2]).toHaveTextContent('Loan officer');
-    expect(within(entries[2] as HTMLElement).getByText(/Nov 28, 2026/)).toBeVisible();
+    expect(within(entries[2] as HTMLElement).getByText(/28 Nov 2026/)).toBeVisible();
   });
 
   it('shows three consents with version, time, "branch-assisted" and who recorded them (loan-applications: Consents are recorded)', async () => {
@@ -264,7 +264,7 @@ describe('Case page for a referred case (loan-applications: Referred case page)'
       expect(consent).toHaveTextContent('Text v1');
       expect(consent).toHaveTextContent('branch-assisted');
       expect(consent).toHaveTextContent('Recorded by Paolo Tan');
-      expect(consent).toHaveTextContent('Nov 28, 2026');
+      expect(consent).toHaveTextContent('28 Nov 2026');
     }
   });
 
@@ -514,17 +514,38 @@ describe('Case page when the API refuses or cannot answer', () => {
     expect(nav.redirect).toHaveBeenCalledWith('/session/end?reason=ended');
   });
 
-  it.each([
-    [404, ProblemCode.NotFound, 'That case does not exist.'],
-    [503, ProblemCode.DependencyUnavailable, 'The service is not reachable. Try again shortly.'],
-  ])('shows the API text in the error view for a %i', async (status, code, detail) => {
-    getCase.mockRejectedValue(new ApiProblem(status, code, detail, { requestId: 'req-1' }));
+  it('shows the API text in the error view for a 503', async () => {
+    const detail = 'The service is not reachable. Try again shortly.';
+    getCase.mockRejectedValue(new ApiProblem(503, ProblemCode.DependencyUnavailable, detail, { requestId: 'req-1' }));
 
     render(await CasePage(props(JOEL.id)));
 
     expect(screen.getByRole('alert')).toHaveTextContent(detail);
     expect(screen.getByText('req-1')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', `/cases/${JOEL.id}`);
+    expect(nav.redirect).not.toHaveBeenCalled();
+  });
+
+  it('offers "Back to cases" on the not-allowed view for a 403 (console-ux: Refused case has a way back)', async () => {
+    getCase.mockRejectedValue(new ApiProblem(403, ProblemCode.RoleNotAllowed, "Your role (Approver) can't open this case at its current stage."));
+
+    render(await CasePage(props(JOEL.id)));
+
+    expect(screen.getByRole('link', { name: 'Back to cases' })).toHaveAttribute('href', '/cases');
+    expect(screen.queryByRole('link', { name: 'Back to sign-in' })).not.toBeInTheDocument();
+  });
+
+  it('shows "Case not found" with the API text and "Back to cases", and no "Try again", for a 404 (console-ux: Unknown case)', async () => {
+    const detail = 'That case does not exist.';
+    getCase.mockRejectedValue(new ApiProblem(404, ProblemCode.NotFound, detail, { requestId: 'req-1' }));
+
+    render(await CasePage(props(JOEL.id)));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Case not found' })).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(detail);
+    expect(screen.getByRole('link', { name: 'Back to cases' })).toHaveAttribute('href', '/cases');
+    expect(screen.queryByRole('link', { name: 'Try again' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
     expect(nav.redirect).not.toHaveBeenCalled();
   });
 

@@ -5,6 +5,7 @@ import {
   type ApproverDecisionKind,
   type FieldError,
   isReviewReasonCode,
+  NOT_APPROVABLE_TEXT,
   NOT_SCORED_LABEL,
   REVIEW_MESSAGES,
   REVIEW_REASON_CODES,
@@ -13,6 +14,7 @@ import {
 import { Alert, Button, ConfirmDialog, Label, ReasonList, Select } from '@whitebank-lending-mvp/ui';
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
 import { approverDecisionAction } from './actions';
+import { useReportingAction } from './case-notices';
 import { PanelCard } from './panel-card';
 import {
   Field,
@@ -25,10 +27,11 @@ import {
   SimulatedServicesNote,
   useFocusHeadingWhilePending,
 } from './review-fields';
-import { INITIAL_REVIEW_STATE } from './review-state';
+import { type CaseActionKind, INITIAL_REVIEW_STATE } from './review-state';
 import { RecommendationSummary } from './review-summaries';
 import { authorityText, decidedTermsText } from './review-text';
 import { declineErrors, returnErrors } from './review-validation';
+import { SECTION_IDS } from './section-ids';
 
 export interface ApproverPanelProps {
   readonly application: ApplicationDetail;
@@ -43,10 +46,20 @@ export interface ApproverPanelProps {
 
 const fieldId = (field: string): string => `approver-${field}`;
 const APPROVE_UNAVAILABLE_ID = 'approver-approve-unavailable';
+/** What happens next when the approver's authority does not cover the case. Console wording, the same for every authority refusal. */
+const NEXT_APPROVER_TEXT =
+  'Another approver whose authority covers this case must decide it. You can still decline it or return it to the loan officer.';
+const NOT_APPROVABLE_REASONS: readonly string[] = Object.values(NOT_APPROVABLE_TEXT);
 const APPROVE_UNAVAILABLE_FALLBACK = 'Approval is not available for this case.';
 const NO_TERMS_TO_APPROVE = 'There is no recommendation with an amount to approve.';
 const NO_RATE_TEXT = 'Monthly rate not available on this case.';
-const HEADING_ID = 'approver-heading';
+const HEADING_ID = SECTION_IDS.approver;
+
+/** The notice a success ends with. The one form sends approve, decline or return; a return redirects, so it has none. */
+function approverKind(formData: FormData): CaseActionKind | null {
+  const decision = formData.get('decision');
+  return decision === 'approve' || decision === 'decline' ? decision : null;
+}
 /** An approval sends no reason or note, so say so rather than let one typed here seem to go with it. */
 const KEPT_WITH_DECLINE_OR_RETURN_HINT = 'The reason and note are kept with a decline or a return, not with an approval.';
 
@@ -60,7 +73,7 @@ export function ApproverPanel({ application, idempotencyKey, monthlyRatePercent 
   const { decision: record } = application;
   const recommendation = application.recommendations[0] ?? null;
   const authority = application.viewerAuthority;
-  const [state, formAction, isPending] = useActionState(approverDecisionAction, INITIAL_REVIEW_STATE);
+  const [state, formAction, isPending] = useActionState(useReportingAction(approverDecisionAction, approverKind), INITIAL_REVIEW_STATE);
   const formRef = useRef<HTMLFormElement>(null);
   const [reasonCode, setReasonCode] = useState('');
   const [note, setNote] = useState('');
@@ -73,6 +86,10 @@ export function ApproverPanel({ application, idempotencyKey, monthlyRatePercent 
   const hasTerms = recommendation !== null && recommendation.amount !== null && recommendation.tenorMonths !== null;
   const withinAuthority = authority === null || authority.covers;
   const approveAvailable = withinAuthority && hasTerms;
+  // Authority refusal only: `covers` is also false when nobody can approve (a recommended decline, a case with no
+  // grade), and those reasons already say what to do. The console never works out authority itself.
+  const showsNextApprover =
+    authority !== null && !authority.covers && authority.reason !== null && !NOT_APPROVABLE_REASONS.includes(authority.reason);
   const unavailableReason = authority?.reason ?? (authority?.maxAmount === null ? REVIEW_MESSAGES.noAuthority : APPROVE_UNAVAILABLE_FALLBACK);
 
   // The API's field errors arrive after the send: put the focus on the first one.
@@ -167,6 +184,11 @@ export function ApproverPanel({ application, idempotencyKey, monthlyRatePercent 
               Approve is unavailable. {unavailableReason}
             </Alert>
           )}
+          {showsNextApprover ? (
+            <p className="break-words">
+              {NEXT_APPROVER_TEXT}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -191,7 +213,7 @@ export function ApproverPanel({ application, idempotencyKey, monthlyRatePercent 
         <input type="hidden" name="version" value={application.version} />
         <input type="hidden" name="decision" value={confirming ?? ''} />
 
-        <fieldset className="flex min-w-0 flex-col gap-4 rounded-md border border-border p-4">
+        <fieldset className="flex w-full min-w-0 flex-col gap-4 rounded-md border border-border p-4">
           <legend className="px-1 text-sm font-medium">To decline or return</legend>
           <p className="break-words text-sm text-muted-foreground">{KEPT_WITH_DECLINE_OR_RETURN_HINT}</p>
           <Field>
@@ -225,6 +247,7 @@ export function ApproverPanel({ application, idempotencyKey, monthlyRatePercent 
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <Button
             type="button"
+            variant="accent"
             disabled={isPending || !approveAvailable}
             aria-describedby={approveAvailable ? undefined : APPROVE_UNAVAILABLE_ID}
             className="w-full sm:w-auto"
@@ -232,10 +255,10 @@ export function ApproverPanel({ application, idempotencyKey, monthlyRatePercent 
           >
             {isPending && sending === 'approve' ? 'Approving…' : 'Approve'}
           </Button>
-          <Button type="button" variant="outline" disabled={isPending} className="w-full sm:w-auto" onClick={() => review('decline')}>
+          <Button type="button" variant="destructive" disabled={isPending} className="w-full sm:w-auto" onClick={() => review('decline')}>
             {isPending && sending === 'decline' ? 'Declining…' : 'Decline'}
           </Button>
-          <Button type="button" variant="outline" disabled={isPending} className="w-full sm:w-auto" onClick={() => review('return')}>
+          <Button type="button" variant="destructive" disabled={isPending} className="w-full sm:w-auto" onClick={() => review('return')}>
             {isPending && sending === 'return' ? 'Returning…' : 'Return to loan officer'}
           </Button>
         </div>
@@ -245,6 +268,7 @@ export function ApproverPanel({ application, idempotencyKey, monthlyRatePercent 
         open={confirming !== null}
         title={dialog.title}
         confirmLabel={dialog.confirmLabel}
+        confirmVariant={confirming === 'decline' || confirming === 'return' ? 'destructive' : 'primary'}
         onConfirm={send}
         onCancel={() => setConfirming(null)}
       >

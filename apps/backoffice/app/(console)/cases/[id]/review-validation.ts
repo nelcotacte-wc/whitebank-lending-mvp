@@ -8,6 +8,7 @@ import {
   REVIEW_MESSAGES,
   WHOLE_NUMBER_PATTERN,
 } from '@whitebank-lending-mvp/core/api';
+import { OVERRIDE_FIELD_MESSAGES } from './review-text';
 
 // The checks the panels make before they ask for confirmation, so a person fixes a missing field
 // without a round trip. They only repeat the API's rules about what must be filled in; the API still
@@ -63,8 +64,8 @@ export function recommendationErrors(entries: RecommendationEntries): readonly F
     return entries.note.trim().length > MAX_REVIEW_NOTE_LENGTH ? [{ field: 'note', message: REVIEW_MESSAGES.noteTooLong }] : [];
   }
   const terms = entries.decision === 'counter_offer' ? termsErrors(entries.amount, entries.tenorMonths) : [];
-  const reason = reasonCodeError(entries.reasonCode, REVIEW_MESSAGES.overrideReasonRequired);
-  const note = noteError(entries.note, REVIEW_MESSAGES.overrideReasonRequired);
+  const reason = reasonCodeError(entries.reasonCode, OVERRIDE_FIELD_MESSAGES.reasonCode);
+  const note = noteError(entries.note, OVERRIDE_FIELD_MESSAGES.note);
   return [...terms, ...(reason ? [reason] : []), ...(note ? [note] : [])];
 }
 
