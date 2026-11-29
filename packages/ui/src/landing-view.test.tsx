@@ -123,17 +123,26 @@ describe('LandingView (role-access: Not-yet-built features are labelled)', () =>
     expect(screen.getByText(/evil\.test/, { selector: 'span' })).toBeVisible();
   });
 
-  it('shows no upcoming rows and no crash when the list is empty', () => {
+  it('hides the "Coming in later items" card, with no rows and no crash, when the list is empty', () => {
     render(<LandingView home={home({ upcoming: [] })} signOutAction={vi.fn()} />);
 
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    expect(screen.queryByText('Coming in later items')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nothing is planned/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible();
   });
 
-  it('labels the prototype as simulated', () => {
+  it('shows the "Coming in later items" card when something is planned', () => {
     render(<LandingView home={home()} signOutAction={vi.fn()} />);
 
-    expect(screen.getByText(/will be simulated/)).toBeVisible();
+    expect(screen.getByText('Coming in later items')).toBeVisible();
+  });
+
+  it('labels the prototype as simulated, in the present tense', () => {
+    render(<LandingView home={home()} signOutAction={vi.fn()} />);
+
+    expect(screen.getByText(/disbursement services are simulated; nothing here connects to a real provider/)).toBeVisible();
+    expect(screen.queryByText(/will be simulated/)).not.toBeInTheDocument();
   });
 });
 
@@ -152,5 +161,41 @@ describe('LandingView sign out', () => {
 
     expect(screen.getByText('<img src=x onerror=alert(1)> Paolo')).toBeVisible();
     expect(document.querySelector('img')).toBeNull();
+  });
+});
+
+describe('LandingView slots (admin console: a warning first, a section last, both inside main)', () => {
+  it('shows the notice at the top of the main landmark, before the page heading', () => {
+    render(
+      <LandingView home={home()} signOutAction={vi.fn()} notice={<p>Something needs a look</p>}>
+        <section aria-label="Extra section">More</section>
+      </LandingView>,
+    );
+
+    const main = screen.getByRole('main');
+    const notice = within(main).getByText('Something needs a look');
+    const heading = within(main).getByRole('heading', { level: 1 });
+    expect(notice.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(main.firstElementChild).toBe(notice);
+  });
+
+  it('shows the children inside the main landmark, after the built-in content', () => {
+    render(
+      <LandingView home={home()} signOutAction={vi.fn()}>
+        <section aria-label="Extra section">More</section>
+      </LandingView>,
+    );
+
+    const main = screen.getByRole('main');
+    const extra = within(main).getByRole('region', { name: 'Extra section' });
+    expect(main.lastElementChild).toBe(extra);
+  });
+
+  it('renders as before when no slot is given', () => {
+    render(<LandingView home={home()} signOutAction={vi.fn()} />);
+
+    const main = screen.getByRole('main');
+    expect(main.firstElementChild?.tagName).toBe('HEADER');
+    expect(main.lastElementChild?.tagName).toBe('P');
   });
 });

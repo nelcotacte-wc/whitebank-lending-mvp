@@ -38,6 +38,7 @@ export { SimulatedBadge, type SimulatedBadgeProps } from './components/simulated
 export { SimulatedNote, type SimulatedNoteProps } from './components/simulated-note';
 export { SyntheticBadge, type SyntheticBadgeProps } from './components/synthetic-badge';
 export { StatusPill, type StatusPillProps } from './components/status-pill';
+export { TonePill, type TonePillProps } from './components/tone-pill';
 export { ErrorView, type ErrorViewProps } from './components/error-view';
 export { LandingView, type LandingViewProps } from './components/landing-view';
 export { NotAllowedView, type NotAllowedViewProps } from './components/not-allowed-view';
@@ -47,7 +48,7 @@ export { SignInForm, type SignInFormProps } from './components/sign-in-form';
 export { Alert } from './primitives/alert';
 export { Badge, type BadgeProps } from './primitives/badge';
 export { Button } from './primitives/button';
-export { Card, CardContent, CardDescription, CardHeader, CardTitle } from './primitives/card';
+export { Card, CardContent, CardDescription, CardHeader, CardTitle, type CardTitleProps } from './primitives/card';
 export { Input } from './primitives/input';
 export { Label } from './primitives/label';
 export { Select } from './primitives/select';
