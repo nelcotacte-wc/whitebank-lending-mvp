@@ -70,8 +70,7 @@ Frozen throughout (design.md, Context): the e2e strings, headings, regions, link
 
 ## 5. UX hardening 4b (AIM-29: W4 first, then items 5 to 7 and W5 to W14) [frontend-dev, then qa-tester]
 
-- [ ] 5.1 Before W4, read the merged AIM-10 part 2 journeys (when merged) for anything that assumes the schedule is not in a scroll area, or asserts `/cases$` after a return. Verify: a note in this file lists what was found. If anything conflicts, stop and raise it, and don't edit lane D's tests.
-  - Note, 2026-11-29: AIM-10 part 2 is not yet on `origin/main`, so there is nothing to check yet. AIM-9, merged in PR #15, changed no file under `apps/e2e`. The W4 design hides no row, so row counts can't break. Recheck when lane D merges.
+- 5.1 Deferred (product owner, 2026-11-29). AIM-10 part 2 has no branch, so there were no journeys to check. AIM-9 (PR #15) and AIM-30 (PR #16) changed nothing under `apps/e2e`. All 52 current journeys pass on this branch, and the W4 design hides no row, so row counts can't break. Moves to the follow-up change reconciled with AIM-10 part 2: when its journeys land, check them for anything that assumes the schedule isn't in a scroll area, or asserts `/cases$` after a return.
 - [x] 5.2 W4 (D9), with nothing hidden: section links for the sections present; rule rows ordered Fail, Warning, Pass, with all shown; the schedule in a keyboard-scrollable named region with a sticky header and every line present. Verify:
   - the Scenarios "Section links jump to their sections", "Only present sections are linked", "Failing rules first, all rules shown", "Schedule in a scrollable area" and "Shorter page" (a before and after page height at 1280 px from the web-e2e screenshots);
   - the existing tests that count 12 rules and 24 or 36 schedule lines (`case.scenarios.test.tsx`, `disbursement.scenarios.test.tsx`, `loan-account-panel.test.tsx`) pass unchanged.
@@ -92,10 +91,12 @@ Frozen throughout (design.md, Context): the e2e strings, headings, regions, link
 
 Start only after AIM-10 part 2 is merged to main and the human has merged main into this branch, by about Sun 20:00. Otherwise do 6.4 only.
 
-- [ ] 6.1 Resolve the merge conflicts from the human's merge of main, and show the human the diff. Verify: lint, typecheck and unit tests are green after the merge.
-- [ ] 6.2 Add a `(console)/layout.tsx` per app (D14): a 248 px ink sidebar with a gold active indicator and role-filtered links that replace the header links, and a drawer below 860 px with a menu button and Escape handling. There is no search, bell, counts or simulation control. The sidebar leaves out links the page already shows, such as the landing page's "Available now" list (D14). Verify: the `console-ux` Scenarios "Loan officer's sidebar on a case page", "Landing page keeps its own list", "Approver's sidebar", "Drawer at phone width" and "No fake features"; and `sign-in.spec.ts:26` and `unauthorized.spec.ts:32` and `:36` pass unchanged.
-- [ ] 6.3 Integration: ask the human before starting the e2e stack. Then run the full e2e suite at desktop and phone width. Verify: every journey passes, and each link name occurs once per page.
-- [ ] 6.4 If the gate isn't met: remove the requirement "The console shell lists only the pages a role can use" from `specs/console-ux/spec.md`. Then list the sidebar as a deferral in BACKLOG.md (product-analyst) and in the AIM-21 design notes. Verify: `pnpm exec openspec validate aim-28-29-ui-ux-hardening --strict` passes.
+The gate was not met: AIM-10 part 2 has no branch. The product owner chose, on 2026-11-29, to defer the shell and archive this change. 6.1 to 6.3 move to a follow-up change, reconciled with AIM-10 part 2. Design D14 and the removed requirement's five Scenarios are the brief for it.
+
+- 6.1 Deferred: resolve conflicts from main once AIM-10 part 2 has merged.
+- 6.2 Deferred: the 248 px sidebar and its drawer, per D14.
+- 6.3 Deferred: the full e2e run with the shell.
+- [x] 6.4 If the gate isn't met: remove the requirement "The console shell lists only the pages a role can use" from `specs/console-ux/spec.md`. Then list the sidebar as a deferral in BACKLOG.md (product-analyst) and in the AIM-21 design notes. Verify: `pnpm exec openspec validate aim-28-29-ui-ux-hardening --strict` passes.
 
 ## 7. Verification across groups
 

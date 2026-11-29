@@ -174,7 +174,7 @@ See proposal.md for the reasons. The brief is `docs/product/ui-ux-hardening-plan
 - `NotAllowedView` gains `backHref` and `backLabel`. The staff console passes `/cases` and "Back to cases". The admin console keeps its current link.
 - In `problem-view.tsx`, a 404 on the case route renders "Case not found", with the API's detail and "Back to cases". Other statuses keep `ErrorView` with "Try again".
 
-### D14. Shell (group 5, gated)
+### D14. Shell (group 5): deferred, kept as the brief for the follow-up change
 - A `(console)/layout.tsx` per app renders a 248 px ink sidebar, with a gold active indicator on a role-filtered list of links.
 - The header links move into the sidebar. The sidebar takes a list of link names the page's own content already shows, and leaves those out. On the landing page that is the "Available now" list ("Case list", "New application"). On the case list, it is its own "New application" link, if present. So every link name is one link on the page.
   - This keeps `sign-in.spec.ts:26` (the "Available now" list), and the strict `getByRole('link', { name: 'Case list' })` in `unauthorized.spec.ts:32` and `:36`, passing unchanged.
