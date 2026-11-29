@@ -216,12 +216,12 @@ Start nothing new after about Sun 16:00. The UI/UX lane, already running, carrie
 - Change: openspec/changes/archive/2026-11-29-aim-28-29-ui-ux-hardening (branch `feat/AIM-28-29-ui-ux-hardening`, one PR with AIM-29: `[AIM-28][AIM-29] Harden the console UX and apply the prototype design system`)
 
 ## AIM-27 Re-check a case referred after a provider outage
-- Status: in-progress
+- Status: done
 - Priority: Should
 - Story: As a loan officer, I want to re-run the simulated service that was unavailable when a case was referred, once it is back, so that a case referred only because the bureau or KYC/AML was down can be assessed and approved on evidence instead of only declined.
 - Proves: capability 6 told end to end: an outage refers the case rather than declining it, and a person can carry it on when the service returns (closes G-30, where S3-1 made outage referrals decline-only and narrowed A-26). The re-check re-runs only the missing simulated service and appends a new decision record with its inputs, versions and outcome; the earlier record is never updated (standard 3). The case stays REFERRED and becomes approvable when the new record meets S3-1 (a grade, a verified identity, a completed sanctions screening). A re-check that finds a decline leaves the case decline-only (product owner, 2026-11-29, Q2). A re-check moves no status, so it appends no case history entry; its decision record carries who, role, when, the service and the outcome (product owner, 2026-11-29, Q1 option B, following the G-34 reading). Depends on AIM-9 (the runtime fault switch the demo uses). The case-page re-check action shipped in this change. Video: the failure step can show outage, referral, re-check, then review.
 - PRD: LND-NFR-005, LND-IH-003, LND-NFR-011
-- Change: openspec/changes/archive/2026-11-29-aim-27-outage-recheck (built, reviewed and archived on branch `feat/AIM-27-outage-recheck`, case-page UI included; PR not yet opened or merged, so status stays in-progress until it merges, then done)
+- Change: openspec/changes/archive/2026-11-29-aim-27-outage-recheck (merged in PR #23, case-page UI included)
 
 ## AIM-11 Disclosure statement before acceptance (slim)
 - Status: backlog
