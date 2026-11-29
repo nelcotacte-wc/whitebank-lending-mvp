@@ -451,6 +451,7 @@ describe('role-access: roles are checked on the server for every endpoint', () =
     });
 
     let caseId: string;
+    let caseVersion: number;
 
     beforeAll(async () => {
       // Joel Reyes' application is REFERRED: only the loan officer's view holds it.
@@ -472,6 +473,7 @@ describe('role-access: roles are checked on the server for every endpoint', () =
         throw new Error(`Set-up case was not created as REFERRED: ${created.status} ${JSON.stringify(created.body).slice(0, 200)}`);
       }
       caseId = created.body.id as string;
+      caseVersion = created.body.version as number;
     });
 
     function call(endpoint: string, token: string) {
@@ -495,6 +497,16 @@ describe('role-access: roles are checked on the server for every endpoint', () =
             .set(bearer(token))
             .set('Idempotency-Key', randomUUID())
             .send({ version: 1, decision: 'not-a-decision' });
+        case `POST ${v1('/applications/:id/recheck')}`:
+          // The shared case was referred with both services answering and is at its current version, so a loan
+          // officer passes the role check and is stopped by the record (409 RECHECK_NOT_AVAILABLE) before any
+          // service is called and nothing is stored. Every other role is refused first.
+          return testApp
+            .http()
+            .post(v1(`/applications/${caseId}/recheck`))
+            .set(bearer(token))
+            .set('Idempotency-Key', randomUUID())
+            .send({ service: 'credit_bureau', version: caseVersion });
         case `POST ${v1('/applications/:id/approval-decision')}`:
           // The shared case is REFERRED, outside the approver's view: an approver passes the role check and is
           // stopped by the record-level refusal, so no decision is ever stored. Every other role is refused first.
@@ -533,6 +545,7 @@ describe('role-access: roles are checked on the server for every endpoint', () =
       { endpoint: `GET ${v1('/applications/:id')}`, allowed: ANY_STAFF, status: 200, outsideView: true },
       { endpoint: `GET ${v1('/applications/:id/decision-record/replay')}`, allowed: ANY_STAFF, status: 200, outsideView: true },
       { endpoint: `POST ${v1('/applications/:id/recommendation')}`, allowed: LOAN_OFFICER_ONLY, status: 422, outsideView: false },
+      { endpoint: `POST ${v1('/applications/:id/recheck')}`, allowed: LOAN_OFFICER_ONLY, status: 409, outsideView: false },
       { endpoint: `POST ${v1('/applications/:id/approval-decision')}`, allowed: APPROVER_ONLY, status: 200, outsideView: true },
       { endpoint: `POST ${v1('/applications/:id/offer')}`, allowed: LOAN_OFFICER_ONLY, status: 409, outsideView: false },
       { endpoint: `POST ${v1('/applications/:id/offer-acceptance')}`, allowed: LOAN_OFFICER_ONLY, status: 422, outsideView: false },
@@ -566,8 +579,8 @@ describe('role-access: roles are checked on the server for every endpoint', () =
       },
     );
 
-    it('covers nine endpoints against the five staff users and the tenant administrator', () => {
-      expect(applicationCases).toHaveLength(54);
+    it('covers ten endpoints against the five staff users and the tenant administrator', () => {
+      expect(applicationCases).toHaveLength(60);
     });
 
     it.each(ANY_STAFF.map((role) => ALL_STAFF.find((user) => user.role === role)!))(

@@ -7,6 +7,7 @@ import type { FieldError } from '@whitebank-lending-mvp/core/api';
 /** The case actions that end with a status notice. A return redirects to the case list instead. */
 export type CaseActionKind =
   | 'recommend'
+  | 'recheck'
   | 'approve'
   | 'decline'
   | 'prepare-offer'
@@ -47,6 +48,8 @@ export const INITIAL_REVIEW_STATE: ReviewActionState = { fieldErrors: [], proble
 
 /** The fields the recommendation form shows; an error for any other field goes to the panel message. */
 export const RECOMMENDATION_FIELDS = ['decision', 'amount', 'tenorMonths', 'reasonCode', 'note'] as const;
+/** The re-check form shows no field: the service and the version are sent from the page, so any field error goes to the panel message. */
+export const RECHECK_FIELDS = [] as const;
 /** The fields the approver's decline and return forms show. */
 export const APPROVER_FIELDS = ['reasonCode', 'note'] as const;
 

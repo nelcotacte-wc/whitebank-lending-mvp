@@ -8,7 +8,9 @@ One status machine for loan applications. The closed set of 13 statuses is `Appl
 4. update the status conditionally on the status and version the caller started from;
 5. append a `case_events` entry with the next sequence, in the same transaction.
 
-Both use the caller's `EntityManager` and open no transaction of their own. When the conditional update changes nothing, the application is read again: if its version is no longer the one the caller started from, the answer is `409 CONCURRENT_UPDATE` ("reload the case"); if the version matches but the status does not, it is `409 INVALID_STATUS_TRANSITION`.
+`ApplicationLifecycle.raiseVersion` is the one write that is not a move: it raises an application's version, conditionally on its status and version, with no status change and no `case_events` entry. Only the decision re-check uses it (AIM-27, design D10, product owner's answer Q1-B), because a re-check changes what the case shows but not its status, and an open page must see the change as a conflict.
+
+Both `create` and `move` use the caller's `EntityManager` and open no transaction of their own. When the conditional update changes nothing, the application is read again: if its version is no longer the one the caller started from, the answer is `409 CONCURRENT_UPDATE` ("reload the case"); if the version matches but the status does not, it is `409 INVALID_STATUS_TRANSITION`.
 
 ## In the table now (AIM-2 to AIM-8)
 

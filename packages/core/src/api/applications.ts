@@ -1,6 +1,7 @@
 import type { ApplicationStatus } from './application-status';
 import { formatPercent, formatPesos } from './format';
 import type { BookingView, DisbursementView, LoanAccountView, RecordsAgreeView } from './booking';
+import type { CurrentDecisionView, DecisionRecordSummaryView } from './recheck';
 import type {
   AcceptanceView,
   ApproverDecisionView,
@@ -459,7 +460,18 @@ export interface ApplicationDetail {
   readonly declaredMonthlyIncome: string;
   readonly verifiedMonthlyIncome: string;
   readonly consents: readonly ConsentView[];
+  /**
+   * The automated decision, taken when the case was submitted. It never changes meaning: the outcome
+   * banner, the "Outcome" fact and the booking checklist's "Auto-approved" or "Approved" label read it.
+   */
   readonly decision: DecisionView;
+  /**
+   * The case's newest decision record: the same record as `decision` until a re-check (AIM-27), then
+   * the latest re-check. Score, grade, reasons, recommended terms and approvability come from it.
+   */
+  readonly currentDecision: CurrentDecisionView;
+  /** Every decision record, newest first. */
+  readonly decisionRecords: readonly DecisionRecordSummaryView[];
   /** Newest first. */
   readonly history: readonly CaseEventView[];
   /** ISO 8601 instant. */

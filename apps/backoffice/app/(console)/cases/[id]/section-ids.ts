@@ -2,6 +2,7 @@
 // holds only the strings, so a server component (the nav) and the client panels can both import it.
 
 export const SECTION_IDS = {
+  recheck: 'recheck-heading',
   recommendation: 'recommendation-heading',
   approver: 'approver-heading',
   review: 'review-heading',

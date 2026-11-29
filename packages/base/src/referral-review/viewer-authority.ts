@@ -5,8 +5,7 @@ import {
   RecommendDecision,
   type ViewerAuthorityView,
 } from '@whitebank-lending-mvp/core';
-import type { DecisionRecord } from '../decisioning/decision-record.entity';
-import { approvabilityOf } from './approvability';
+import { type ApprovabilityRecord, approvabilityOf } from './approvability';
 import { type AuthorityLimits, authorityCovers, sortedGrades } from './authority';
 import type { DecisionBasis } from './approver-decision-rules';
 
@@ -21,7 +20,8 @@ import type { DecisionBasis } from './approver-decision-rules';
 export function toViewerAuthority(
   authority: AuthorityLimits | null,
   recommendation: DecisionBasis['recommendation'] | null,
-  record: Pick<DecisionRecord, 'grade' | 'serviceResults'>,
+  /** The case's current decision. */
+  record: ApprovabilityRecord,
 ): ViewerAuthorityView {
   const shown = {
     maxAmount: formatAmountOrNull(authority?.maxAmount ?? null),

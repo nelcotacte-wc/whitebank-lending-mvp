@@ -19,11 +19,13 @@ export function caseSectionLinks(application: ApplicationDetail): readonly CaseS
   const shown = shownPanels(application);
   const review = shown.recommendation
     ? SECTION_IDS.recommendation
-    : shown.approver
-      ? SECTION_IDS.approver
-      : shown.reviewHistory
-        ? SECTION_IDS.review
-        : null;
+    : shown.recheck
+      ? SECTION_IDS.recheck
+      : shown.approver
+        ? SECTION_IDS.approver
+        : shown.reviewHistory
+          ? SECTION_IDS.review
+          : null;
   const booking = shown.booking
     ? SECTION_IDS.booking
     : shown.bookingCheck

@@ -15,6 +15,9 @@ import {
   type CaseEventView,
   type CasePricingView,
   type ConsentView,
+  type CurrentDecisionView,
+  type DecisionRecordMetaView,
+  type DecisionRecordSummaryView,
   type DecisionView,
   type DisbursementView,
   formatAmount,
@@ -39,8 +42,10 @@ import type { Applicant } from '../applicants/applicant.entity';
 import type { CaseEvent } from '../application-lifecycle/case-event.entity';
 import { type AttemptSummary, canRetryBooking, canRetryDisbursement } from '../booking/booking-read-rules';
 import { offerNetProceeds } from '../booking/net-proceeds';
+import { type RecheckableRecord, recheckableServices } from '../decision-recheck/recheck-rules';
 import type { DecisionRecord } from '../decisioning/decision-record.entity';
 import type { DecisionEvaluation, DecisionInput, StoredDecision, Unavailable } from '../decisioning/engine/types';
+import { storedParts } from '../decisioning/stored-parts';
 import type { OfferAcceptance } from '../offers/offer-acceptance.entity';
 import type { Offer } from '../offers/offer.entity';
 import type { ApprovalDecision } from '../referral-review/approval-decision.entity';
@@ -80,19 +85,6 @@ export function versionsOf(
   engineVersion: string,
 ): VersionsView {
   return { product: productLabel(product), ruleSet: ruleSet.version, scorecard: scorecard.version, engine: engineVersion };
-}
-
-/** The jsonb columns of a decision record, read as the shapes the engine wrote. */
-function storedParts(record: DecisionRecord): {
-  inputs: StoredDecision['inputs'];
-  services: DecisionInput['services'];
-  evaluation: DecisionEvaluation;
-} {
-  return {
-    inputs: record.inputs as unknown as StoredDecision['inputs'],
-    services: record.serviceResults as unknown as DecisionInput['services'],
-    evaluation: record.evaluation as unknown as DecisionEvaluation,
-  };
 }
 
 function bureauView(outcome: DecisionInput['services']['creditBureau']): ServiceResultView {
@@ -158,6 +150,33 @@ function unavailableView(service: ServiceResultView['service'], serviceName: str
   };
 }
 
+function reasonViews(evaluation: DecisionEvaluation): DecisionView['reasons'] {
+  return evaluation.reasons.map((reason: ReasonInstance) => ({ code: reason.code, text: renderReason(reason) }));
+}
+
+/** The label of a stored role. A role this build does not know is shown as stored, never invented. */
+function storedRoleLabel(role: string): string {
+  return Object.hasOwn(ROLE_LABELS, role) ? ROLE_LABELS[role as Role] : role;
+}
+
+/** What tells one record of a case's line from another: its kind, place in the line, and for a re-check, who asked. */
+function toRecordMeta(record: DecisionRecord, staffNames: ReadonlyMap<string, string>): DecisionRecordMetaView {
+  return {
+    id: record.id,
+    kind: record.kind,
+    sequence: record.sequence,
+    supersedesId: record.supersedesId,
+    recheckedService: record.recheckedService,
+    requestedBy:
+      record.requestedByUserId === null
+        ? null
+        : {
+            displayName: staffNames.get(record.requestedByUserId) ?? UNKNOWN_STAFF_NAME,
+            roleLabel: storedRoleLabel(record.requestedByRole ?? ''),
+          },
+  };
+}
+
 export function toDecisionView(
   record: DecisionRecord,
   product: Pick<LoanProduct, 'name' | 'version'>,
@@ -170,7 +189,7 @@ export function toDecisionView(
     outcome: record.outcome,
     score: record.score,
     grade: record.grade,
-    reasons: evaluation.reasons.map((reason: ReasonInstance) => ({ code: reason.code, text: renderReason(reason) })),
+    reasons: reasonViews(evaluation),
     recommendedTerms: evaluation.recommendedTerms,
     inputs,
     services: [bureauView(services.creditBureau), kycAmlView(services.kycAml)],
@@ -179,6 +198,34 @@ export function toDecisionView(
     scoreBreakdown: evaluation.scoreBreakdown,
     versions: versionsOf(product, ruleSet, scorecard, record.engineVersion),
     recordedAt,
+  };
+}
+
+/** The case's newest record in full: the automated view plus what marks the record (AIM-27, design D7). */
+export function toCurrentDecisionView(
+  record: DecisionRecord,
+  product: Pick<LoanProduct, 'name' | 'version'>,
+  ruleSet: Pick<RuleSet, 'version'>,
+  scorecard: Pick<Scorecard, 'version'>,
+  staffNames: ReadonlyMap<string, string>,
+): CurrentDecisionView {
+  return { ...toDecisionView(record, product, ruleSet, scorecard), ...toRecordMeta(record, staffNames) };
+}
+
+/** One record of the case's newest-first list. Every service result is labelled simulated with its service's name. */
+export function toDecisionRecordSummaryView(
+  record: DecisionRecord,
+  staffNames: ReadonlyMap<string, string>,
+): DecisionRecordSummaryView {
+  const { services, evaluation } = storedParts(record);
+  return {
+    ...toRecordMeta(record, staffNames),
+    outcome: record.outcome,
+    score: record.score,
+    grade: record.grade,
+    reasons: reasonViews(evaluation),
+    services: [bureauView(services.creditBureau), kycAmlView(services.kycAml)],
+    recordedAt: record.recordedAt.toISOString(),
   };
 }
 
@@ -345,6 +392,8 @@ export interface CaseActionsInput {
   /** The case's booking with the viewer; null (or absent) when no booking has been submitted. */
   readonly booking?: BookingActionState | null;
   readonly attempts?: readonly AttemptSummary[];
+  /** The case's current decision (its newest record); absent means no re-check is offered. */
+  readonly current?: RecheckableRecord | null;
 }
 
 /**
@@ -354,11 +403,12 @@ export interface CaseActionsInput {
  * APPROVED case with terms and no offer) and `acceptOffer` (the same statuses,
  * with an offer), and loan operations' `submitBooking` (an OFFER_ACCEPTED case with no booking
  * yet), the supervisor's `checkBooking` (a BOOKING_PENDING_CHECK case whose maker is someone else), and loan operations'
- * `retryBooking` and `retryDisbursement` (a latest attempt that got no answer). The record-level refusals (the recommender deciding, an
+ * `retryBooking` and `retryDisbursement` (a latest attempt that got no answer), and the loan officer's `recheck`
+ * (the services a REFERRED case's current decision recorded as unavailable). The record-level refusals (the recommender deciding, an
  * authority that does not cover the case) stay with the API and the viewer's
  * authority.
  */
-export function toCaseActions({ role, status, offer, booking = null, attempts = [] }: CaseActionsInput): CaseActions {
+export function toCaseActions({ role, status, offer, booking = null, attempts = [], current = null }: CaseActionsInput): CaseActions {
   const offerable =
     role === Role.LoanOfficer && (status === ApplicationStatus.AutoApproved || status === ApplicationStatus.Approved);
   return {
@@ -376,6 +426,8 @@ export function toCaseActions({ role, status, offer, booking = null, attempts = 
     // Only loan operations retries, and only an attempt that got no answer (`unavailable`); the retry endpoints decide the same.
     retryBooking: canRetryBooking(role, status, attempts),
     retryDisbursement: canRetryDisbursement(role, status, attempts),
+    // The services the re-check endpoint would accept from this viewer now: the one rule, in recheck-rules.
+    recheck: current === null ? [] : recheckableServices({ role, status, current }),
   };
 }
 
@@ -519,7 +571,12 @@ export function toBookingExceptionRow(
 export function toDetail(parts: {
   readonly application: Application;
   readonly applicant: Pick<Applicant, 'id' | 'fullName' | 'customerRef'>;
+  /** The automated decision: it never changes meaning, the banner and the booking checklist read it. */
   readonly decision: DecisionView;
+  /** The case's newest decision record; the same record as `decision` until a re-check. */
+  readonly currentDecision: CurrentDecisionView;
+  /** Every decision record, newest first. */
+  readonly decisionRecords: readonly DecisionRecordSummaryView[];
   readonly consents: readonly ConsentView[];
   /** Oldest first, as the repository returns them; the detail lists them newest first. */
   readonly events: readonly CaseEventView[];
@@ -566,6 +623,8 @@ export function toDetail(parts: {
     verifiedMonthlyIncome: formatAmount(application.verifiedMonthlyIncome),
     consents: parts.consents,
     decision: parts.decision,
+    currentDecision: parts.currentDecision,
+    decisionRecords: parts.decisionRecords,
     history: [...parts.events].sort((a, b) => b.sequence - a.sequence),
     createdAt: application.createdAt.toISOString(),
     recommendations: parts.recommendations,

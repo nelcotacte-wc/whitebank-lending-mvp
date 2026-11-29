@@ -22,7 +22,7 @@ function basis(overrides: Partial<DecisionBasis['recommendation']> = {}, authori
       amount: toDecimal('120000.00'),
       ...overrides,
     },
-    record: { grade: 'C', serviceResults: { creditBureau: BUREAU_OK, kycAml: KYC_OK } },
+    record: { kind: 'automated', outcome: 'REFERRED', grade: 'C', serviceResults: { creditBureau: BUREAU_OK, kycAml: KYC_OK } },
     authority,
   };
 }
@@ -140,7 +140,7 @@ describe('checkApproverDecision (credit-approval: order of checks after status a
   });
 
   it('refuses approving a case that is no longer approvable (no grade)', () => {
-    const noGrade: DecisionBasis = { ...basis({}, BEN_AUTHORITY), record: { grade: null, serviceResults: { creditBureau: {}, kycAml: KYC_OK } } };
+    const noGrade: DecisionBasis = { ...basis({}, BEN_AUTHORITY), record: { kind: 'automated', outcome: 'REFERRED', grade: null, serviceResults: { creditBureau: {}, kycAml: KYC_OK } } };
 
     expect(problem(() => checkApproverDecision(ApproverDecisionKind.Approve, noGrade, BEN)).code).toBe(ProblemCode.NotApprovable);
   });

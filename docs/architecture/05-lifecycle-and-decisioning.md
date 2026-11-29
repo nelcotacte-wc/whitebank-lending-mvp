@@ -40,15 +40,16 @@ stateDiagram-v2
   class INFO_REQUESTED,WITHDRAWN deferred
 ```
 
-Dotted states are designed but Deferred in the MVP (G-22). Withdrawal is drawn from three statuses for readability; the design allows it from every status before BOOKING_PENDING_CHECK.
+Dotted states are designed but Deferred in the MVP (G-22). A re-check after a provider outage keeps the case REFERRED, so it is not drawn; it is in the table below. Withdrawal is drawn from three statuses for readability; the design allows it from every status before BOOKING_PENDING_CHECK.
 
 | Move | Actor | Guard | PRD | MVP |
 |---|---|---|---|---|
 | capture, submit | loan officer | product limits; three consents; one open application per applicant and product; idempotency key | INT-005–007, CMP-001 | In scope; capture and submit in one request (A-29) |
 | SUBMITTED → outcome | system | knockouts, score, bands, triggers (§7); decision record in the same transaction | DEC-*, AIS-004 | In scope. The PRD's "checks" stage happens inside this one request (G-10) |
 | REFERRED ⇄ INFO_REQUESTED | loan officer; borrower answers | request recorded; answer recorded | WF-007, F2 | Deferred: the mechanics' review needs no borrower exchange |
-| REFERRED → RECOMMENDED | loan officer | approve, decline or counter-offer; reason code and note when the decision or terms differ from the automated recommendation | AIS-011, PRD 7.4 | In scope (cap. 4) |
-| RECOMMENDED → APPROVED | approver | approver id ≠ recommender id, compared in the transaction; the amount being approved and the grade within the approver's authority, else refused with `AUTHORITY_EXCEEDED`; the authority applied is stored | WF-004, WF-005, CMP-011 | In scope (cap. 1, 4). Escalation to committee Deferred (A-16) |
+| re-check on REFERRED (no status move) | loan officer | the current decision recorded the named service (credit bureau or KYC/AML) as unavailable, and that service now answers; version check; idempotency key. Appends a decision record of kind re-check (§5, §7), raises the version, writes no history (G-34). A service still down → 503 `DEPENDENCY_UNAVAILABLE`, nothing stored; not available → 409 `RECHECK_NOT_AVAILABLE` | IH-003, NFR-005, NFR-011 | In scope (cap. 6); manual, no automatic retry |
+| REFERRED → RECOMMENDED | loan officer | approve, decline or counter-offer; reason code and note when the decision or terms differ from the automated recommendation. Approve or counter-offer only when the current decision (the newest record) has a grade, a verified identity and a completed sanctions screening, and is not a re-check that found a decline (S3-1); otherwise 409 `NOT_APPROVABLE`, decline only | AIS-011, PRD 7.4 | In scope (cap. 4). The guard narrows A-26 (G-30, closed by the re-check) |
+| RECOMMENDED → APPROVED | approver | approver id ≠ recommender id, compared in the transaction; the amount being approved and the grade within the approver's authority, else refused with `AUTHORITY_EXCEEDED`; the authority applied is stored; the grade equals the current decision's, and a current decision that declined is refused, also in the database | WF-004, WF-005, CMP-011 | In scope (cap. 1, 4). Escalation to committee Deferred (A-16) |
 | RECOMMENDED → DECLINED or back to REFERRED | approver | reason | PRD 7.4 | In scope |
 | → OFFER_ACCEPTED | loan officer for the borrower | offer figures from a core quote; simulated e-signature; disclosure acknowledged (Deferred) | WF-009, DOC-005, CMP-002, SS-002 | In scope except disclosure (G-2); acceptance by staff is MVP-only (A-15) |
 | → BOOKING_PENDING_CHECK | loan operations | pre-booking checklist: approved, accepted, signed; idempotency key created and stored | BKG-001, BKG-004 | In scope |
@@ -105,7 +106,8 @@ flowchart LR
 | Outputs | Score, grade, reasons, recommended terms (AIS-001) | No probability of default |
 | Reason codes | Staff wording, plus borrower-safe wording for declines (DEC-007) | Staff wording only; borrower wording Deferred (no borrower channel) |
 | Recommended terms | Lower of the request and the income-supported amount (A-27) | In scope; an auto-approved offer carries the recommended terms and the case shows any difference from the request (ADR-004 R4; G-12, closed) |
-| Reproducibility | Stored inputs, service results, rule set, scorecard and engine versions; replay | In scope (NFR-011) |
+| Reproducibility | Stored inputs, service results, rule set, scorecard and engine versions; replay | In scope (NFR-011). Replay runs on the current decision |
+| Re-check after an outage | Re-run the one service that was unavailable, decide again with the same engine on the stored inputs, the other service's stored result and the versions of the record it re-checks; append a new record, the current decision from then on (§5, §6, §8d) | In scope, started by a loan officer; no automatic retry (IH-003 partial). The database cannot check that the result is what the engine computes; replay does (G-52) |
 | Kill switch, shadow mode, model registry, test harness | PRD 7.5, AIS-007/008, DEC-004 | Deferred (mechanics: no production ML model, not the whole platform) |
 
 **Case view (LND-WF-006):** staff see a decision where they look for it. The case page shows three things together at the top:
@@ -114,6 +116,8 @@ flowchart LR
 - once a person has decided, that decision in the case header: who, the terms or the reason, and whether it was a counter-offer.
 
 Below them come section links, then the rule results with failing and warning rules first and every rule shown, the score, the versions used, the service results labelled Simulated, the decision record with its replay, and the history.
+
+After a re-check, the decision section reads the current decision: the re-check's result line, who asked and when, the service result labelled Simulated, and the earlier records listed as "Automated decision" or "Re-check of <service>". The status stays "Referred for review", and the automated outcome keeps its label.
 
 The page only reflects what the API returns. It never derives an outcome, a reason, a grade or an authority of its own. The approver's next step on a case outside their authority comes from the API's answer about that approver's authority. The rules stay in the API and the database (§9).
 

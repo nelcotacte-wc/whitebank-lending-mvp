@@ -7,6 +7,7 @@ import {
   type ApplicationSummary,
   ApplicationStatus,
   ApproverDecisionKind,
+  DecisionRecordKind,
   type BookingExceptionRow,
   type CasePricingView,
   formatAmount,
@@ -55,6 +56,8 @@ import {
   toApproverDecisionView,
   toCaseEventView,
   toConsentView,
+  toCurrentDecisionView,
+  toDecisionRecordSummaryView,
   toDecisionView,
   toAcceptanceView,
   toCaseActions,
@@ -78,6 +81,19 @@ const EXCEPTION_STATUSES: readonly ApplicationStatus[] = [ApplicationStatus.Book
 /** A booking is made from the accepted offer, so a booking without one is a defect, not a user error. */
 function noOfferBehind(booking: { readonly id: string }): never {
   throw new Error(`The booking ${booking.id} has no offer`);
+}
+
+/**
+ * The automated decision (the one record of kind automated) and the current decision (the newest) of a case's
+ * records, given newest first. The same record until a re-check.
+ */
+function splitRecords(records: readonly DecisionRecord[]): { automated: DecisionRecord; current: DecisionRecord } {
+  const automated = records.find((record) => record.kind === DecisionRecordKind.Automated);
+  if (!automated) {
+    // The database holds exactly one automated record per application, so a case without one is a defect.
+    throw new Error('The case has no automated decision record');
+  }
+  return { automated, current: records[0] ?? automated };
 }
 
 /**
@@ -183,7 +199,7 @@ export class ApplicationReadService {
     }
     const [applicants, decisions] = await Promise.all([
       this.applicants.findBy({ tenantId: principal.tenantId, id: In([...new Set(rows.map((row) => row.applicantId))]) }),
-      this.decisions.findByApplicationIds(rows.map((row) => row.id)),
+      this.decisions.findCurrentByApplicationIds(rows.map((row) => row.id)),
     ]);
     const applicantById = new Map(applicants.map((applicant) => [applicant.id, applicant]));
     const decisionByApplication = new Map(decisions.map((decision) => [decision.applicationId, decision]));
@@ -253,8 +269,8 @@ export class ApplicationReadService {
   }
 
   private async detailOf(principal: Principal, application: Application): Promise<ApplicationDetail> {
-    const [decision, applicant, product, events, consents, recommendations, approverDecisions, offer, acceptance, booking] = await Promise.all([
-      this.requireDecision(application),
+    const [records, applicant, product, events, consents, recommendations, approverDecisions, offer, acceptance, booking] = await Promise.all([
+      this.requireRecords(application),
       this.applicants.findOneByOrFail({ id: application.applicantId, tenantId: application.tenantId }),
       this.products.getById(application.loanProductId),
       this.events.listForApplication(application.id),
@@ -268,9 +284,12 @@ export class ApplicationReadService {
     const [bookingCheck, bookingAttempts] = booking
       ? await Promise.all([this.bookingChecks.findByBookingId(booking.id), this.bookingAttempts.listForBooking(booking.id)])
       : [null, []];
+    // Newest first: the head is the current decision. Every record of a case carries the same product, rule set
+    // and scorecard versions (the database refuses a re-check that changes them), so the current one's are read.
+    const { automated, current } = splitRecords(records);
     const [ruleSet, scorecard] = await Promise.all([
-      this.ruleSets.findOneByOrFail({ id: decision.ruleSetId }),
-      this.scorecards.getById(decision.scorecardId),
+      this.ruleSets.findOneByOrFail({ id: current.ruleSetId }),
+      this.scorecards.getById(current.scorecardId),
     ]);
     const staffNames = await this.staff.displayNamesByIds(application.tenantId, [
       ...events.flatMap((event) => (event.actorUserId ? [event.actorUserId] : [])),
@@ -279,6 +298,7 @@ export class ApplicationReadService {
       ...approverDecisions.map((approverDecision) => approverDecision.approverId),
       ...(offer ? [offer.preparedBy] : []),
       ...(acceptance ? [acceptance.recordedBy] : []),
+      ...records.flatMap((record) => (record.requestedByUserId ? [record.requestedByUserId] : [])),
     ]);
     const bookingStaff = await this.staff.directoryByIds(application.tenantId, [
       ...(booking ? [booking.makerId] : []),
@@ -291,14 +311,16 @@ export class ApplicationReadService {
     // The same account read feeds the page and the comparison: the core is not asked twice.
     const recordsAgree =
       application.status === ApplicationStatus.Booked || application.status === ApplicationStatus.Disbursed
-        ? this.recordsAgree(offer, decision, approverDecisions, bookingAttempts, loanAccount)
+        ? this.recordsAgree(offer, current, approverDecisions, bookingAttempts, loanAccount)
         : null;
-    const viewerAuthority = await this.viewerAuthority(principal, decision, recommendations[0] ?? null);
-    const recommendedTerms = recommendedTermsOf(decision);
+    const viewerAuthority = await this.viewerAuthority(principal, current, recommendations[0] ?? null);
+    const recommendedTerms = recommendedTermsOf(current);
     return toDetail({
       application,
       applicant,
-      decision: toDecisionView(decision, product, ruleSet, scorecard),
+      decision: toDecisionView(automated, product, ruleSet, scorecard),
+      currentDecision: toCurrentDecisionView(current, product, ruleSet, scorecard, staffNames),
+      decisionRecords: records.map((record) => toDecisionRecordSummaryView(record, staffNames)),
       consents: consents.map((consent) => toConsentView(consent, staffNames)),
       events: events.map((event) => toCaseEventView(event, staffNames)),
       productLabel: productLabel(product),
@@ -308,11 +330,12 @@ export class ApplicationReadService {
       actions: toCaseActions({
         role: principal.role,
         status: application.status,
-        offer: { offerPrepared: offer !== null, hasTermsToOffer: hasTermsToOffer(application.status, decision) },
+        offer: { offerPrepared: offer !== null, hasTermsToOffer: hasTermsToOffer(application.status, current) },
         booking: booking ? { makerId: booking.makerId, viewerId: principal.userId } : null,
         attempts: bookingAttempts,
+        current,
       }),
-      pricing: await this.pricing(product, decision),
+      pricing: await this.pricing(product, current),
       offer: offer ? toOfferView(offer, offerDifference(offer, application, recommendedTerms), staffNames) : null,
       acceptance: acceptance ? toAcceptanceView(acceptance, applicant.fullName, staffNames) : null,
       booking: booking ? toBookingView(booking, bookingStaff, bookingCheck, bookingAttempts, offer ?? noOfferBehind(booking), principal.userId) : null,
@@ -373,7 +396,8 @@ export class ApplicationReadService {
    */
   async replay(principal: Principal, id: string): Promise<ReplayResult> {
     const application = await this.loadVisible(principal, id);
-    const decision = await this.requireDecision(application);
+    // The current decision: after a re-check, the replay reproduces the re-check record, not the automated one.
+    const decision = await this.requireCurrentDecision(application);
     const [product, ruleSet, scorecard] = await Promise.all([
       this.products.getById(decision.loanProductId),
       this.ruleSets.findOneByOrFail({ id: decision.ruleSetId }),
@@ -394,8 +418,18 @@ export class ApplicationReadService {
     return application;
   }
 
-  private async requireDecision(application: Application): Promise<DecisionRecord> {
-    const decision = await this.decisions.findByApplicationId(application.id);
+  /** Every decision record of the case, newest first. */
+  private async requireRecords(application: Application): Promise<DecisionRecord[]> {
+    const records = await this.decisions.findAllByApplicationId(application.id);
+    if (records.length === 0) {
+      // A case is created and decided in one transaction, so a case without a record is a defect, not a user error.
+      throw new Error('The case has no decision record');
+    }
+    return records;
+  }
+
+  private async requireCurrentDecision(application: Application): Promise<DecisionRecord> {
+    const decision = await this.decisions.findCurrentByApplicationId(application.id);
     if (!decision) {
       // A case is created and decided in one transaction, so a case without a record is a defect, not a user error.
       throw new Error('The case has no decision record');

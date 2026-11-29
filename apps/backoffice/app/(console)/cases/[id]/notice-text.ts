@@ -6,6 +6,8 @@ import {
   type ApproverDecisionView,
   type RecommendationView,
 } from '@whitebank-lending-mvp/core/api';
+import type { RecheckNoticeSource } from './recheck-notice-source';
+import { recheckNoticeText } from './recheck-text';
 import type { CaseActionKind } from './review-state';
 
 // The sentences of the status notices and of the case header's "Decision by a person" line (design D6, D8).
@@ -54,10 +56,13 @@ function bookingResultNotice(detail: NoticeCase): string | null {
  * the case is not in the state the action leads to. A payout retry that leaves the case BOOKED is a refusal
  * in the console, so it has no notice.
  */
-export function noticeFor(kind: CaseActionKind, detail: NoticeCase): string | null {
+export function noticeFor(kind: CaseActionKind, detail: NoticeCase, current: RecheckNoticeSource | null = null): string | null {
   switch (kind) {
     case 'recommend':
       return detail.status === ApplicationStatus.Recommended ? 'Recommendation sent. An approver decides next.' : null;
+    case 'recheck':
+      // A re-check moves no status, so its sentence reads the current decision, which `current` carries.
+      return current === null ? null : recheckNoticeText(current);
     case 'approve':
       return approvedNotice(detail);
     case 'decline':

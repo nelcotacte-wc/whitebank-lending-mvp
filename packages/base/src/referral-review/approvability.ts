@@ -1,5 +1,7 @@
 import {
   AMOUNT_PATTERN,
+  DecisionOutcome,
+  DecisionRecordKind,
   type FieldError,
   formatAmount,
   INPUT_MESSAGES,
@@ -26,14 +28,22 @@ export type Approvability =
   | { readonly approvable: true }
   | { readonly approvable: false; readonly reason: NotApprovableReason; readonly detail: string };
 
+/** The parts of a decision record that decide whether the case can be approved: the current decision's. */
+export type ApprovabilityRecord = Pick<DecisionRecord, 'kind' | 'outcome' | 'grade' | 'serviceResults'>;
+
 /**
- * Whether a case can be recommended or approved for an offer (S3-1). Not when
- * it has no grade (no rate to price with), when the sanctions screening did not
- * run, or when the identity was not verified. The first failure answers, so a
- * bureau outage reads as "no grade" even when KYC/AML was also down. A decline
- * is always allowed and never asks this.
+ * Whether a case can be recommended or approved for an offer (S3-1), read from
+ * its current decision. Not when that is a re-check that found a decline (a
+ * knockout also leaves the grade empty, so this is asked first, design D8),
+ * when it has no grade (no rate to price with), when the sanctions screening
+ * did not run, or when the identity was not verified. The first failure
+ * answers, so a bureau outage reads as "no grade" even when KYC/AML was also
+ * down. A decline is always allowed and never asks this.
  */
-export function approvabilityOf(record: Pick<DecisionRecord, 'grade' | 'serviceResults'>): Approvability {
+export function approvabilityOf(record: ApprovabilityRecord): Approvability {
+  if (record.kind === DecisionRecordKind.Recheck && record.outcome === DecisionOutcome.AutoDeclined) {
+    return notApprovable(NotApprovableReason.RecheckDeclined);
+  }
   if (record.grade === null) {
     return notApprovable(NotApprovableReason.NoGrade);
   }
@@ -51,7 +61,7 @@ function notApprovable(reason: NotApprovableReason): Approvability {
   return { approvable: false, reason, detail: NOT_APPROVABLE_TEXT[reason] };
 }
 
-/** The recommended terms the automated decision stored, or null for a decision with none. */
+/** The recommended terms the (current) decision stored, or null for a decision with none. */
 export function recommendedTermsOf(record: Pick<DecisionRecord, 'evaluation'>): RecommendedTermsView | null {
   return (record.evaluation as unknown as Partial<DecisionEvaluation>).recommendedTerms ?? null;
 }
@@ -78,7 +88,7 @@ export interface RecommendationContext {
   readonly product: RecommendationProductLimits;
   /** The amount the applicant asked for. */
   readonly requestedAmount: MoneyDecimal;
-  /** The automated decision's recommended terms; null for none. */
+  /** The current decision's recommended terms; null for none. */
   readonly recommendedTerms: Pick<RecommendedTermsView, 'amount' | 'tenorMonths'> | null;
 }
 

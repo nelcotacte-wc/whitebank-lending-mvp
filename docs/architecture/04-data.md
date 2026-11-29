@@ -8,6 +8,8 @@ Part of the [solution architecture](README.md). Section numbers (§n) are the sa
 
 **Design:** the application is the central entity. Lending owns origination records; the core owns accounts, schedules and payments, and lending keeps only references to them. Every row carries a tenant id. Decision records and history are append-only.
 
+A case has one automated decision record, made at submit, and then at most one re-check record per service the automated decision found unavailable, in one line: each re-check supersedes the newest record before it. The **current decision** is the newest record. Every reader, in the API and in the database guards, takes the score, grade, reasons, recommended terms and approvability from it; the automated record stays as it was.
+
 Lending side:
 
 ```mermaid
@@ -22,7 +24,8 @@ erDiagram
   RuleSetVersion ||--o{ Application : "pinned"
   ScorecardVersion ||--o{ Application : "pinned"
   Application ||--|{ ConsentRecord : "three consents"
-  Application ||--o| DecisionRecord : "one, immutable"
+  Application ||--o{ DecisionRecord : "one automated, then re-checks; newest is current"
+  DecisionRecord |o--o| DecisionRecord : "re-check supersedes"
   Application ||--o{ Recommendation : "loan officer"
   Application ||--o{ ApprovalDecision : "approver"
   Application ||--o| Offer : "terms quoted by core"
@@ -32,6 +35,12 @@ erDiagram
   Application ||--|{ CaseEvent : "append-only history"
 
   DecisionRecord {
+    text kind "automated or recheck"
+    int sequence "1 for automated, then +1"
+    uuid supersedes_id "re-check only, unique"
+    text rechecked_service "credit_bureau or kyc_aml"
+    uuid requested_by "loan officer, with role"
+    uuid idempotency_key "re-check only"
     text outcome
     jsonb inputs "application and service results, labelled simulated"
     text versions "product, rule set, scorecard, engine"
@@ -92,7 +101,7 @@ erDiagram
 | Configuration version (product, rule set, scorecard) | Lending | Seeded, immutable | `loan_products`, `loan_product_grade_rates`, `rule_sets`, `scorecards` |
 | Application, ConsentRecord | Lending | In scope | `applications`, `application_consents` |
 | Check result | Lending | Kept inside the decision record, not its own entity | `decision_records.service_results` |
-| DecisionRecord | Lending | In scope | `decision_records` |
+| DecisionRecord | Lending | In scope | `decision_records`: one automated record per application (partial unique index), then re-check records with kind, sequence, `supersedes_id`, `rechecked_service`, requester and role, and an idempotency key; unique `(application_id, sequence)` and `supersedes_id`; an insert guard ties a re-check to the record it supersedes (§9). No case history entry for a re-check (G-34) |
 | Recommendation, ApprovalDecision, Offer | Lending | In scope | `recommendations`, `approval_decisions`, `offers`, plus `offer_acceptances` for the acceptance (§13; the entity is missing above, G-36) |
 | BookingRequest | Lending | In scope | not delivered yet (§13) |
 | LoanReference, DisbursementReference | Lending, pointing at the core | In scope | not delivered yet |

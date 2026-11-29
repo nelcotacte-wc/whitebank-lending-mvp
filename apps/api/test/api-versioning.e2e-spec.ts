@@ -273,6 +273,7 @@ const ROLE_ACCESS_TABLE = [
   { method: 'get', path: v1('/applications/:id') },
   { method: 'get', path: v1('/applications/:id/decision-record/replay') },
   { method: 'post', path: v1('/applications/:id/recommendation') },
+  { method: 'post', path: v1('/applications/:id/recheck') },
   { method: 'post', path: v1('/applications/:id/approval-decision') },
   { method: 'post', path: v1('/applications/:id/offer') },
   { method: 'post', path: v1('/applications/:id/offer-acceptance') },
@@ -283,8 +284,8 @@ const ROLE_ACCESS_TABLE = [
 ] as const;
 
 describe('role-access: the table matches the endpoints the API documents', () => {
-  it('the table has 20 rows', () => {
-    expect(ROLE_ACCESS_TABLE).toHaveLength(20);
+  it('the table has 21 rows', () => {
+    expect(ROLE_ACCESS_TABLE).toHaveLength(21);
   });
 
   it('the OpenAPI document lists exactly the table rows: no endpoint missing and none unlisted', async () => {

@@ -6,6 +6,7 @@ import { ApiProblem, getApplication, getDecisionReplay } from '@/lib/api-client'
 import { loadOrProblem } from '@/lib/load-or-problem';
 import { problemView } from '../../problem-view';
 import { CaseDetailView } from './case-detail-view';
+import { currentFigures } from './current-decision';
 import { ReplayResult } from './replay-result';
 
 interface CasePageProps {
@@ -42,7 +43,8 @@ export default async function CasePage({ params, searchParams }: CasePageProps) 
         </Alert>
       );
     } else {
-      replay = <ReplayResult result={outcome} storedReasons={application.decision.reasons} />;
+      // The replay re-runs the current decision (the re-check, once there is one), so it is read against that record's reasons.
+      replay = <ReplayResult result={outcome} storedReasons={currentFigures(application).reasons} />;
     }
   }
 

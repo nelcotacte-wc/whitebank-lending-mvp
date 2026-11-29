@@ -21,9 +21,11 @@ import {
   ApproverDecisionService,
   BookingActionDto,
   CheckBookingService,
+  DecisionRecheckService,
   ListApplicationsQueryDto,
   OfferAcceptanceService,
   OfferService,
+  RecheckDto,
   RecommendationService,
   RecommendDto,
   RetryBookingService,
@@ -55,6 +57,7 @@ import {
   IdempotencyKey,
   MAX_MONTHLY_INCOME,
   type Principal,
+  RECHECK_SERVICES,
   RECOMMEND_DECISIONS,
   REVIEW_REASON_CODES,
   type ReplayResult,
@@ -97,6 +100,19 @@ const RECOMMEND_BODY: ApiBodyOptions = {
       tenorMonths: { type: 'integer', example: 36, description: 'Counter-offer only.' },
       reasonCode: { type: 'string', enum: [...REVIEW_REASON_CODES], description: 'Required with a counter-offer or a decline.' },
       note: { type: 'string', maxLength: MAX_REVIEW_NOTE_LENGTH, description: 'Required with a counter-offer or a decline.' },
+    },
+  },
+};
+
+/** OpenAPI description of the re-check body. The DTO lives in packages/base, which carries no Swagger metadata. */
+const RECHECK_BODY: ApiBodyOptions = {
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['service', 'version'],
+    properties: {
+      service: { type: 'string', enum: [...RECHECK_SERVICES], description: 'The one simulated service to call again.' },
+      version: { type: 'integer', minimum: 1, description: 'The case version the page was rendered from.' },
     },
   },
 };
@@ -177,6 +193,7 @@ export class ApplicationsController {
     private readonly submission: SubmitApplicationService,
     private readonly reads: ApplicationReadService,
     private readonly recommendation: RecommendationService,
+    private readonly rechecks: DecisionRecheckService,
     private readonly approverDecision: ApproverDecisionService,
     private readonly offers: OfferService,
     private readonly offerAcceptance: OfferAcceptanceService,
@@ -268,6 +285,49 @@ export class ApplicationsController {
     @Res({ passthrough: true }) response: HeaderResponse,
   ): Promise<CaseResponse> {
     const { applicationId, replayed } = await this.recommendation.recommend(principal, id, body, idempotencyKey);
+    if (replayed) {
+      response.setHeader(IDEMPOTENT_REPLAYED_HEADER, 'true');
+    }
+    return { case: await this.reads.getDetail(principal, applicationId) };
+  }
+
+  /**
+   * A loan officer's re-check of the one simulated service that was unavailable when the case was referred.
+   * 200 with the case, which stays REFERRED at the next version, also for a replay of the same key (then with
+   * `Idempotent-Replayed: true`). Only the named service is called; while it is still down, nothing is stored.
+   */
+  @Post(':id/recheck')
+  @HttpCode(HttpStatus.OK)
+  @Access({ console: Console.Backoffice, roles: [Role.LoanOfficer] })
+  @ApiBody(RECHECK_BODY)
+  @ApiHeader({
+    name: IDEMPOTENCY_KEY_HEADER,
+    required: true,
+    description: 'A UUID that identifies this re-check. Sending the same key and body again returns the same result.',
+  })
+  @ApiOkResponse({
+    description: `{ "case": ... }: the case, still REFERRED, with a new decision record. A repeat of the same request answers the same way with header ${IDEMPOTENT_REPLAYED_HEADER}: true.`,
+  })
+  @ApiForbiddenResponse({ description: 'ROLE_NOT_ALLOWED: only the loan officer re-checks.' })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND: no case with this id in your tenant.' })
+  @ApiConflictResponse({
+    description:
+      'RECHECK_NOT_AVAILABLE: the case is not REFERRED, or its current decision did not record this service as unavailable. CONCURRENT_UPDATE: the case changed since the version sent. IDEMPOTENCY_KEY_REUSED: the key was used for a different request.',
+  })
+  @ApiUnprocessableEntityResponse({
+    description: 'VALIDATION_FAILED: an unknown, missing or malformed field, or a missing or invalid Idempotency-Key.',
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'DEPENDENCY_UNAVAILABLE: the simulated service is still in outage or timed out. Nothing was changed; try again when it is back.',
+  })
+  async recheck(
+    @CurrentPrincipal() principal: Principal,
+    @Param('id', UuidParamPipe) id: string,
+    @Body() body: RecheckDto,
+    @IdempotencyKey() idempotencyKey: string,
+    @Res({ passthrough: true }) response: HeaderResponse,
+  ): Promise<CaseResponse> {
+    const { applicationId, replayed } = await this.rechecks.recheck(principal, id, body, idempotencyKey);
     if (replayed) {
       response.setHeader(IDEMPOTENT_REPLAYED_HEADER, 'true');
     }

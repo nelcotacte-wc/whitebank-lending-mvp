@@ -15,4 +15,9 @@ export class RuleSetsRepository {
       .orderBy('CAST(substring(rule_set.version FROM 2) AS integer)', 'DESC')
       .getOne();
   }
+
+  /** One stored rule set version by id. Throws when it does not exist (a record that points at it is then broken). */
+  getById(id: string): Promise<RuleSet> {
+    return this.ruleSets.findOneByOrFail({ id });
+  }
 }

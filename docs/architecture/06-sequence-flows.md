@@ -126,7 +126,7 @@ sequenceDiagram
 
 Two independent protections: the core's key ledger replays the first result, and the unique external reference refuses a second account for the same application.
 
-### 8d. Credit bureau outage routes to referral
+### 8d. Credit bureau outage routes to referral, then a re-check
 
 ```mermaid
 sequenceDiagram
@@ -155,6 +155,19 @@ sequenceDiagram
   else Bureau in timeout mode
     API->>API: Deadline aborts the call, cause timeout, same referral
   end
+  Note over API,CB: Bureau fault switch back to normal
+  LO->>API: Re-check credit bureau, from version 3, idempotency key, after a confirmation
+  API->>API: REFERRED, version matches, current decision has the bureau unavailable
+  API->>CB: get report, no lock held
+  alt Bureau answers
+    CB-->>API: report, simulated
+    API->>API: Decide again on the stored inputs, KYC/AML result and versions
+    API->>DB: Lock case, check again, append re-check record, version 4, no history
+    API-->>LO: Still Referred. Re-check result; approvable if the newest record meets S3-1
+  else Still down
+    CB-->>API: unavailable
+    API-->>LO: 503, nothing changed, try again when it is back
+  end
 ```
 
-A case is decided once. When the bureau returns, a person reviews the referred case with the outage visible in its record.
+The automated decision is made once and never changed. When the bureau returns, the loan officer re-checks it: only the bureau is called, and a new decision record of kind re-check is appended and becomes the current decision. The case stays REFERRED and keeps the outage visible in its earlier record. A person then reviews it as any referral: approve or counter-offer only if the newest record has a grade, a verified identity and a completed screening (S3-1), and only a decline if the re-check found one. KYC/AML outages are re-checked the same way; with both down, each is re-checked on its own.

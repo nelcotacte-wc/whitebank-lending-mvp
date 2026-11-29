@@ -4,6 +4,7 @@ import { BOOKING_MESSAGES, type RetryBlockingCause } from '../api/booking';
 import type { FieldError } from '../api/contracts';
 import { INPUT_MESSAGES } from '../api/limits';
 import { ProblemCode } from '../api/problem-codes';
+import { RECHECK_MESSAGES, recheckUnavailableText } from '../api/recheck';
 import { REVIEW_MESSAGES } from '../api/review';
 import { ROLE_LABELS, type Role } from '../api/roles';
 import { SIMULATED_SERVICE_MODE_MESSAGES } from '../api/simulated-service-modes';
@@ -88,6 +89,26 @@ export class SimulatedServiceUnavailableError extends DomainError {
     consequence: string,
   ) {
     super(`${serviceLabel} (simulated) is unavailable (${unavailableCause}). ${consequence} Try again shortly.`);
+  }
+}
+
+/**
+ * 503: the simulated service a loan officer asked to re-check is still down (outage, or no answer in time).
+ * Same code as {@link SimulatedServiceUnavailableError}, but the detail says the re-check changed nothing:
+ * "Credit bureau (simulated) is still unavailable (outage). Nothing was changed. Try again when it is back."
+ */
+export class RecheckServiceUnavailableError extends DomainError {
+  readonly code = ProblemCode.DependencyUnavailable;
+
+  /**
+   * @param serviceLabel How staff call the service, for example "Credit bureau".
+   * @param unavailableCause Why it gave no answer.
+   */
+  constructor(
+    serviceLabel: string,
+    readonly unavailableCause: ServiceUnavailableCause,
+  ) {
+    super(recheckUnavailableText(serviceLabel, unavailableCause));
   }
 }
 
@@ -184,6 +205,18 @@ export class RetryNotAvailableError extends DomainError {
 
   constructor(readonly blockingCause: RetryBlockingCause) {
     super(BOOKING_MESSAGES.retryNotAvailable(blockingCause));
+  }
+}
+
+/**
+ * 409: the case is not REFERRED, or its current decision did not record the named service as unavailable
+ * (decision-recheck: "Only a loan officer re-checks, only an outage referral, from the current version").
+ */
+export class RecheckNotAvailableError extends DomainError {
+  readonly code = ProblemCode.RecheckNotAvailable;
+
+  constructor() {
+    super(RECHECK_MESSAGES.notAvailable);
   }
 }
 

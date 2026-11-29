@@ -28,9 +28,9 @@ const accept = vi.mocked(acceptOfferAction);
 
 const KEY = '33333333-3333-4333-8333-333333333333';
 
-const CAN_PREPARE = { recommend: false, decide: false, prepareOffer: true, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false };
-const CAN_ACCEPT = { recommend: false, decide: false, prepareOffer: false, acceptOffer: true, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false };
-const READ_ONLY = { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false };
+const CAN_PREPARE = { recommend: false, decide: false, prepareOffer: true, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false, recheck: [] };
+const CAN_ACCEPT = { recommend: false, decide: false, prepareOffer: false, acceptOffer: true, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false, recheck: [] };
+const READ_ONLY = { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false, recheck: [] };
 
 function mariaNoOffer(overrides: Partial<ApplicationDetail> = {}): ApplicationDetail {
   return mariaApprovedCase({ actions: CAN_PREPARE, ...overrides });

@@ -83,6 +83,7 @@ The system SHALL let a user call an endpoint only when the user's role is one th
 | `GET /api/v1/applications/:id` | no | staff console | loan officer, approver, loan operations, loan operations supervisor |
 | `GET /api/v1/applications/:id/decision-record/replay` | no | staff console | loan officer, approver, loan operations, loan operations supervisor |
 | `POST /api/v1/applications/:id/recommendation` | no | staff console | loan officer |
+| `POST /api/v1/applications/:id/recheck` | no | staff console | loan officer |
 | `POST /api/v1/applications/:id/approval-decision` | no | staff console | approver |
 | `POST /api/v1/applications/:id/offer` | no | staff console | loan officer |
 | `POST /api/v1/applications/:id/offer-acceptance` | no | staff console | loan officer |

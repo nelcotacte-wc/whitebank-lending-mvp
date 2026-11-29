@@ -3,6 +3,7 @@
 import { cn } from '@whitebank-lending-mvp/ui';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { accountNumberOf, type NoticeCase, noticeFor } from './notice-text';
+import { useRecheckNoticeSource } from './recheck-notice-source';
 import type { CaseActionKind, ReviewActionState } from './review-state';
 
 // The status notice at the top of the case panels (design D6). The provider sits above the panels at a fixed
@@ -34,12 +35,14 @@ interface Reported {
  * The parts of the case a notice is worded from, as one string. Two cases with the same signature read the same, so
  * a notice stays only while the case still has the signature it was first shown against.
  */
-function signatureOf(detail: NoticeCase): string {
+function signatureOf(detail: NoticeCase, currentDecisionId: string | null): string {
   return JSON.stringify([
     detail.status,
     detail.offer !== null,
     detail.approverDecisions.map(({ id }) => id),
     accountNumberOf(detail),
+    // A re-check moves no status: the new current decision is what tells the refreshed case from the old one.
+    currentDecisionId,
   ]);
 }
 
@@ -62,7 +65,8 @@ export interface CaseNoticesProps {
  */
 export function CaseNotices({ detail, children }: CaseNoticesProps) {
   const [reported, setReported] = useState<Reported | null>(null);
-  const signature = signatureOf(detail);
+  const current = useRecheckNoticeSource();
+  const signature = signatureOf(detail, current?.id ?? null);
   const latest = useRef(signature);
   const baseline = useRef(signature);
   useEffect(() => {
@@ -85,7 +89,7 @@ export function CaseNotices({ detail, children }: CaseNoticesProps) {
 
   const text =
     reported !== null && signature !== reported.baseline && (reported.pin === null || reported.pin === signature)
-      ? noticeFor(reported.kind, detail)
+      ? noticeFor(reported.kind, detail, current)
       : null;
 
   return (

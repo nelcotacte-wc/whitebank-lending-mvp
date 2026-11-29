@@ -77,7 +77,7 @@ const RAFAEL_APPROVAL: RecommendationView = {
   createdAt: '2026-03-02T03:00:00.000Z',
 };
 
-const NO_ACTIONS = { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false };
+const NO_ACTIONS = { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false, recheck: [] };
 const BEN: ViewerAuthorityView = { maxAmount: '250000.00', grades: ['A', 'B', 'C'], covers: true, reason: null };
 const RINA: ViewerAuthorityView = { maxAmount: '1000000.00', grades: ['A', 'B', 'C'], covers: true, reason: null };
 const PRICING = { monthlyAddOnRatePercent: '1.6000', processingFeeRatePercent: '2.0000' };
