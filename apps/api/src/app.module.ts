@@ -43,6 +43,8 @@ export class AppModule {
       e_signature: config.simulatedServices.eSignatureMode,
     });
     const corePorts = SimulatedCoreModule.register({ servicePorts });
+    // With the controls off the controller is not registered, so its routes answer the standard 404 (design D2).
+    const simulationControls = config.simulationControls.enabled ? [SimulatedServiceModesController] : [];
     return {
       module: AppModule,
       imports: [
@@ -70,7 +72,7 @@ export class AppModule {
         BookingFlowModule.register({ serviceTimeoutMs: config.simulatedServices.timeoutMs, corePorts }),
         SimulatedServiceModesModule.register({ switchModule: servicePorts }),
       ],
-      controllers: [HealthController, SignInController, BackofficeHomeController, AdminHomeController, ApplicationsController, SimulatedServiceModesController],
+      controllers: [HealthController, SignInController, BackofficeHomeController, AdminHomeController, ApplicationsController, ...simulationControls],
       providers: [
         SignInThrottlerGuard,
         ModeChangeThrottlerGuard,
