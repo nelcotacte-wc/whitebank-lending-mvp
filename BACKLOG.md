@@ -4,7 +4,7 @@ Acceptance lives in each item's OpenSpec change as GIVEN/WHEN/THEN Scenarios, wr
 
 Sources: `docs/product/mvp-definition.md` (scope; "capability n" and "standard n" mean its §1 lists), `prd-analysis.md`, `prototype-analysis.md`, `brief.md`. PRD ids use the PRD's own `LND-` form. Users are seeded staff only; applicants are seeded synthetic data. Web only. The Must order splits the five slices in mvp-definition §8 into ten thinner items (see `decisions.md`, 2026-11-27), so the keys here replace the §8 keys.
 
-**Slices** (one OpenSpec change and one PR each; commits keep one ticket key each, see `decisions.md`): AIM-1 · AIM-2 + AIM-3 · AIM-4 + AIM-5 + AIM-6 · AIM-7 + AIM-8 4a (simulated core and disbursement) · AIM-7 + AIM-8 4b (booking and disbursement on the lending side) · AIM-9 · AIM-10 (part 1 merged, part 2 in progress) · AIM-25 · AIM-26 (`aim-26-strict-routing`) · AIM-27 (`aim-27-outage-recheck`) · AIM-28 + AIM-29 (UI and UX hardening, `aim-28-29-ui-ux-hardening`) · AIM-30 (simulation controls, `aim-30-simulation-controls`). Each item's "Change:" names its slice's change once proposed.
+**Slices** (one OpenSpec change and one PR each; commits keep one ticket key each, see `decisions.md`): AIM-1 · AIM-2 + AIM-3 · AIM-4 + AIM-5 + AIM-6 · AIM-7 + AIM-8 4a (simulated core and disbursement) · AIM-7 + AIM-8 4b (booking and disbursement on the lending side) · AIM-9 · AIM-10 (parts 1 and 2 merged) · AIM-25 · AIM-26 (`aim-26-strict-routing`) · AIM-27 (`aim-27-outage-recheck`) · AIM-28 + AIM-29 (UI and UX hardening, `aim-28-29-ui-ux-hardening`) · AIM-30 (simulation controls, `aim-30-simulation-controls`). Each item's "Change:" names its slice's change once proposed.
 
 ## Definition of done (every item)
 An item is done only when all of these hold, on top of its own Scenarios:
@@ -102,12 +102,12 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Change: aim-9-simulated-service-modes (in progress)
 
 ## AIM-10 End-to-end journeys in the browser
-- Status: in-progress
+- Status: done
 - Priority: Must
 - Story: As a loan officer, approver or loan operations user, I want the F1, F2 and failure-and-retry journeys proven by repeatable browser tests, so that I can trust the system with real lending decisions.
 - Proves: capability 6 and deliverable 1's test list end to end (rule outcomes approve/refer/decline, out-of-limit amount, unauthorized action, authority breach, duplicate booking or safe retry); the video order F1, F2, failure or retry, then decision record, loan account and case history; a browser pass of F1 and F2 through disbursement at 360 px and 1280 px (closes G-29, and G-28 in part: the clean-clone run of the default stack stays with AIM-24). The failure journeys and the above-authority and decline-recommendation refusals run at one width (design D1, accepted by the product owner on 2026-11-29). Unit and integration tests ship with each item (definition of done); this item adds the browser journeys only. Playwright (new dependency) approved by the product owner on 2026-11-28.
 - PRD: none beyond the items it exercises
-- Change: part 1 openspec/changes/archive/2026-11-28-aim-10-browser-harness (merged, PR #11); part 2 openspec/changes/aim-10-loan-journeys on branch test/AIM-10-loan-journeys (in progress)
+- Change: part 1 openspec/changes/archive/2026-11-28-aim-10-browser-harness (merged, PR #11); part 2 openspec/changes/archive/2026-11-29-aim-10-loan-journeys (merged, PR #20)
 
 ## AIM-25 Version the staff API under /api/v1
 - Status: done
@@ -319,6 +319,14 @@ Start nothing new after about Sun 16:00. The UI/UX lane, already running, carrie
 - Story: As an approver, I want a simple count of auto-approved, referred and declined cases, so that I can see how the rules are behaving.
 - Proves: product understanding; small reporting slice. Deferred (2026-11-28): little scoring value against the build-if-time items, and it adds a route and role-access rows near the freeze.
 - PRD: LND-RPT-003
+- Change:
+
+## AIM-31 Give the e2e stack its own host ports
+- Status: backlog
+- Priority: Could (post-freeze)
+- Story: As the product engineer, I want the browser suite's Compose project to use host ports of its own and a name per worktree, so that it can never run against the demo's default stack or share a project and volume with another worktree's run.
+- Proves: closes G-49, a low finding of the AIM-10 part 2 security review, recorded as a limitation by the product owner on 2026-11-29. Today `apps/e2e/compose.e2e.yaml` keeps `compose.yaml`'s host ports (API 3000, consoles 3001 and 3002, database 5433) and the preflight defaults point at them, so a freshly reset default stack passes the fresh-stack check and the suite switches its fault modes and writes into its append-only tables; every worktree's e2e project also has the same name. Fix: own e2e host ports with `ports: !override` in the override, preflight defaults pointing at them, a harness check that they never equal `compose.yaml`'s, and possibly a project name per worktree. Until then: one stack at a time, and never run the browser suite while the demo's default stack is up (AIM-24); the AIM-21 design notes list the overlap as a limitation. Delivery tooling only, no behaviour change.
+- PRD: none (engineering standard)
 - Change:
 
 ## Won't (this release)
