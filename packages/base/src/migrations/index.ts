@@ -9,6 +9,8 @@ import { AddBookings1796342400000 } from './1796342400000-AddBookings';
 import { ScopeBookingRequestKeysByTenant1796428800000 } from './1796428800000-ScopeBookingRequestKeysByTenant';
 import { AddSimulatedServiceModeChanges1796515200000 } from './1796515200000-AddSimulatedServiceModeChanges';
 import { TieModeChangeActorToTenant1796601600000 } from './1796601600000-TieModeChangeActorToTenant';
+import { AddDecisionRechecks1796688000000 } from './1796688000000-AddDecisionRechecks';
+
 
 /** Every migration, in order. */
 export const MIGRATIONS = [
@@ -23,4 +25,5 @@ export const MIGRATIONS = [
   ScopeBookingRequestKeysByTenant1796428800000,
   AddSimulatedServiceModeChanges1796515200000,
   TieModeChangeActorToTenant1796601600000,
+  AddDecisionRechecks1796688000000,
 ];
