@@ -5,7 +5,7 @@ Every requirement ID in the WhiteBank Lending PRD (Draft v0.1, 139 IDs), mapped 
 Columns:
 - **Coverage** (design scope for this release): **MVP** the design covers it within the mechanics' scope; **Partial** some of it, the rest deferred; **Deferred** not in this release, with the reason.
 - **Design element**: the architecture section (§n) that answers it; the [README](README.md) maps each section to its file.
-- **Delivery or reason**: the AIM item and its state, or why it is deferred. States: Built (`main`, at 2f07ce2, including slice 4a, slice 3 and AIM-25); Built (branch AIM-9, not merged), for AIM-9's change archived on its branch (§13); Planned. Slice 4b has since merged (PR #12), but its rows still read Planned until they are reviewed (G-42). "No item" means the design covers it but no ticket does yet (a gap in §14).
+- **Delivery or reason**: the AIM item and its state, or why it is deferred. States: Built (`main`, at 2f07ce2, including slice 4a, slice 3 and AIM-25); Built (main, PR #15) for AIM-9, merged at 97107a3; Built (branch AIM-30, not merged), for AIM-30's change archived on its branch (§13); Planned. Slice 4b has since merged (PR #12), but its rows still read Planned until they are reviewed (G-42). "No item" means the design covers it but no ticket does yet (a gap in §14).
 
 Deferral reasons:
 - *Mechanics scope*: one personal loan from application to booking, staff only, web only; no borrower-facing app, rest of the platform, production ML model, production infrastructure, real providers, real money or regulatory reports.
@@ -112,7 +112,7 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 | LND-BKG-002 | Core account created, reference kept | MVP | §4, §5, §8 | Core side AIM-7, Built (main); lending side slice 4b, Planned. |
 | LND-BKG-003 | Disbursement, incl. third party and split | Partial | §4 DisbursementPort, §6 | One payout per account: AIM-8, Built (main) and slice 4b, Planned. Destination missing (G-24); split Deferred. |
 | LND-BKG-004 | Idempotent booking | MVP | §6, §8c, §9 | Core key ledger AIM-7/AIM-8, Built (main); maker key slice 4b, Planned. |
-| LND-BKG-005 | Failure handling and exception queue | Partial | §6 BOOKING_FAILED, §8c | BOOKING_FAILED with a cause, the exceptions list and the same-key retry: slice 4b (ADR-003 R4), merged, not yet reviewed (G-42). Runtime trigger and failure demo through the admin switch: AIM-9, Built (branch AIM-9, not merged). No reconciliation report. |
+| LND-BKG-005 | Failure handling and exception queue | Partial | §6 BOOKING_FAILED, §8c | BOOKING_FAILED with a cause, the exceptions list and the same-key retry: slice 4b (ADR-003 R4), merged, not yet reviewed (G-42). Runtime trigger and failure demo through the admin switch: AIM-9, Built (main, PR #15). No reconciliation report. |
 | LND-BKG-006 | Staged disbursement | Deferred | — | Phase 2. |
 
 ## 6.7 Borrower self-service (SS)
@@ -168,9 +168,9 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 | LND-PLT-001 | Reuse backoffice identity, SSO, MFA | Partial | §2 (MVP-only identity), §9 | Seeded staff sign-in: AIM-1, Built (ADR-002). SSO and MFA Won't. |
 | LND-PLT-002 | Multi-tenant isolation | Deferred | §5 tenant id | Phase 2. |
 | LND-PLT-003 | Branding and localisation | Deferred | — | One bank, PHP and en-PH. |
-| LND-PLT-004 | Immutable, searchable audit log | Partial | §5 CaseEvent, §9 | Case history AIM-2, Built (main). Simulated service mode changes recorded append-only, including start-up resets: AIM-9, Built (branch AIM-9, not merged; ADR-006 R3, R4). Audit view AIM-12 (Should); sign-ins, reads and other actions not audited (G-27). |
+| LND-PLT-004 | Immutable, searchable audit log | Partial | §5 CaseEvent, §9 | Case history AIM-2, Built (main). Simulated service mode changes recorded append-only, including start-up resets: AIM-9, Built (main, PR #15; ADR-006 R3, R4). Audit view AIM-12 (Should); sign-ins, reads and other actions not audited (G-27). |
 | LND-PLT-005 | Holiday calendars | Deferred | — | Won't. |
-| LND-PLT-006 | Feature flags | Deferred | — | One fixed module set. |
+| LND-PLT-006 | Feature flags | Deferred | §9 | One fixed module set. The one exception: the simulator controls are switched on or off by a start-up setting, `SIM_CONTROLS_ENABLED`, and are off in production, AIM-30, Built (branch AIM-30, not merged; ADR-006 AIM-30 amendment). No general feature flags. |
 
 ## 7.2 Rules engine (DEC)
 
@@ -209,12 +209,12 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 |---|---|---|---|---|
 | LND-IH-001 | Standard contract per category | MVP | §4, §12 | Bureau, KYC/AML AIM-3 and core, disbursement AIM-7/AIM-8, Built (main); e-signature AIM-6, Built (main). |
 | LND-IH-002 | Per-tenant providers, vaulted credentials | Deferred | §12 | Mechanics scope: no real providers. |
-| LND-IH-003 | Timeouts, retries, breakers, fallback | Partial | §8c, §8d, §12 | Deadline and referral AIM-3; core key ledger for a safe retry AIM-7, Built (main); offer quote and e-signature retried by the officer, AIM-6, Built (main); booking retry with the same key slice 4b, merged, not yet reviewed (G-42); outages and timeouts triggered at runtime AIM-9, Built (branch AIM-9, not merged). No automatic retry with backoff, no circuit breaker (ADR-006). |
+| LND-IH-003 | Timeouts, retries, breakers, fallback | Partial | §8c, §8d, §12 | Deadline and referral AIM-3; core key ledger for a safe retry AIM-7, Built (main); offer quote and e-signature retried by the officer, AIM-6, Built (main); booking retry with the same key slice 4b, merged, not yet reviewed (G-42); outages and timeouts triggered at runtime AIM-9, Built (main, PR #15). No automatic retry with backoff, no circuit breaker (ADR-006). |
 | LND-IH-004 | Raw call log | Partial | §7 decision record, §12 | Results in the record: AIM-3. No raw log. |
 | LND-IH-005 | Result caching | Deferred | §12 | Deterministic simulations. |
 | LND-IH-006 | Cost tracking | Deferred | §12 | No paid provider. |
-| LND-IH-007 | Simulated provider per adapter | Partial | §4, §12 | AIM-3, AIM-7/AIM-8 Built (main); e-signature AIM-6, Built (main). Outage and timeout switchable at runtime for all five services from the admin console: AIM-9, Built (branch AIM-9, not merged; ADR-006). No malformed replies or delays. |
-| LND-IH-008 | Provider mode and labels | Partial | §4, §12 | Labels: AIM-3, AIM-7/AIM-8, AIM-6; the admin page labels each service Simulated and its mode changes are recorded, AIM-9, Built (branch AIM-9, not merged). Simulated is the only provider mode; no sandbox or live (ADR-006 R1). |
+| LND-IH-007 | Simulated provider per adapter | Partial | §4, §12 | AIM-3, AIM-7/AIM-8 Built (main); e-signature AIM-6, Built (main). Outage and timeout switchable at runtime for all five services from the admin console: AIM-9, Built (main, PR #15; ADR-006). The controls can be switched off by configuration and cannot run in production, AIM-30, Built (branch AIM-30, not merged). No malformed replies or delays. |
+| LND-IH-008 | Provider mode and labels | Partial | §4, §12 | Labels: AIM-3, AIM-7/AIM-8, AIM-6; the admin page labels each service Simulated and its mode changes are recorded, AIM-9, Built (main, PR #15). Simulator controls switched by configuration and off in production (`SIM_CONTROLS_ENABLED`), AIM-30, Built (branch AIM-30, not merged; ADR-006 AIM-30 amendment). Simulated is the only provider mode; no sandbox or live, and no provider-mode setting (ADR-006 R1, G-45). |
 | LND-IH-009 | Conformance suite | Partial | §12 | Port and adapter tests in AIM-3, AIM-6, AIM-7/AIM-8; not reusable. |
 
 ## 11. Non-functional requirements (NFR)
@@ -227,7 +227,7 @@ Detail in [§11](08-deployment-and-nfr.md#11-non-functional-targets).
 | LND-NFR-002 | API latency | Deferred | §11 | Not measured. |
 | LND-NFR-003 | Decision time | Partial | §7, §8d, §11 | Deadlines: AIM-3, Built (main). Not load-tested (G-10). |
 | LND-NFR-004 | Volume and concurrency | Deferred | §10 | One instance. |
-| LND-NFR-005 | No lost applications; outage → referral | Partial | §6, §8c, §8d | AIM-3; AIM-7 core side, Built (main); offer and acceptance store nothing while a service is down, AIM-6, Built (main); outage and timeout triggered at runtime for the failure demo, AIM-9, Built (branch AIM-9, not merged). No HA. |
+| LND-NFR-005 | No lost applications; outage → referral | Partial | §6, §8c, §8d | AIM-3; AIM-7 core side, Built (main); offer and acceptance store nothing while a service is down, AIM-6, Built (main); outage and timeout triggered at runtime for the failure demo, AIM-9, Built (main, PR #15). No HA. |
 | LND-NFR-006 | RPO and RTO | Deferred | §10 | No backups. |
 | LND-NFR-007 | Tenant id on every record | MVP | §5 | AIM-1, Built, and every later table. |
 | LND-NFR-008 | Encryption and vault | Deferred | §10 | Loopback only; synthetic data. |
