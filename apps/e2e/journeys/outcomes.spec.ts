@@ -6,47 +6,11 @@ import { screenshotEvidence } from '../helpers/evidence';
 import { expectNoHorizontalScroll } from '../helpers/layout';
 import { paolo } from '../helpers/users';
 
-// "Each outcome at desktop width" and "Each outcome at phone width" are covered across two files.
-// Here: the referred and auto-declined rows. scored-case.spec.ts has the auto-approved row.
+// "Each outcome at desktop width" and "Each outcome at phone width" are covered across three files.
+// Here: the auto-declined row. scored-case.spec.ts has the auto-approved row, and referred-case.spec.ts
+// has the referred rows (Joel Reyes and Liza Navarro), as the first step of their F2 journeys.
 //
-// Joel Reyes and Liza Navarro stay open (REFERRED), so each is submitted once per stack. Ramon
-// Cruz is auto-declined, which is not open, so his journey repeats and runs at both widths.
-
-test('each outcome at desktop width: Joel Reyes is referred for review with two reasons @desktop-only', async ({ as }) => {
-  const { page } = await as(paolo);
-
-  await submitApplication(page, allocation.referred.desktop);
-
-  await expectCasePage(page, {
-    applicant: 'Joel Reyes',
-    request: '₱200,000.00 over 24 months',
-    declaredIncome: '₱40,000.00',
-    verifiedIncome: '₱40,000.00',
-    banner: 'Referred for review',
-    scoreLine: 'Score 612, grade C',
-    reasons: ['Thin credit bureau file: 1 trade line.', 'Score 612 is in the referral band (600–699).'],
-  });
-  await expectNoHorizontalScroll(page);
-  await screenshotEvidence(page, 'outcome-referred-joel-reyes');
-});
-
-test('each outcome at phone width: Liza Navarro is referred for review for an income difference @phone-only', async ({ as }) => {
-  const { page } = await as(paolo);
-
-  await submitApplication(page, allocation.referred.phone);
-
-  await expectCasePage(page, {
-    applicant: 'Liza Navarro',
-    request: '₱180,000.00 over 24 months',
-    declaredIncome: '₱60,000.00',
-    verifiedIncome: '₱50,000.00',
-    banner: 'Referred for review',
-    scoreLine: 'Score 732, grade B',
-    reasons: [/^Declared income ₱60,000\.00 differs from verified income ₱50,000\.00/],
-  });
-  await expectNoHorizontalScroll(page);
-  await screenshotEvidence(page, 'outcome-referred-liza-navarro');
-});
+// Ramon Cruz is auto-declined, which is not open, so his journey repeats and runs at both widths.
 
 test('each outcome at each width: Ramon Cruz is auto-declined and not scored', async ({ as }) => {
   const { page } = await as(paolo);

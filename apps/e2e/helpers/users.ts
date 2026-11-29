@@ -55,5 +55,5 @@ export const leo: SeededUser = {
   console: 'admin',
 };
 
-/** The users `setup-auth` signs in and saves a session for. No other user has a saved session. */
-export const SAVED_SESSION_USERS = [paolo, rina, marco] as const;
+/** The users `setup-auth` signs in and saves a session for: all six seeded users (design D5). */
+export const SAVED_SESSION_USERS = [paolo, rina, ben, marco, ella, leo] as const;

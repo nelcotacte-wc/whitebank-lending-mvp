@@ -68,7 +68,6 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
 - **Corrected or rejected**:
   - The first draft took specs, open changes and tickets as sources ranked above the PRD, so every diagram was labelled by slice and the PRD was only a comparison view. I pointed out that the architecture should come from the requirements, not the tickets; the agent's source order was changed (mechanics for scope, PRD for requirements, then ADRs; specs and tickets are delivery) and the documents were restructured.
   - The PRD-first pass put requirements no ticket covered back into the design: a core quote so the offer matches what is booked, one supervisor check covering booking and disbursement, a defined meaning for a failed booking, and the authority applied stored with each approval. Each is listed as a gap for me to decide.
-  - <!-- for me: anything I changed after reading it -->
 - **What I decided myself**: write the architecture before slice 2 merges; add a solutions-architect agent; keep the work under AIM-21.
 - **Ownership check (me)**:
 
@@ -724,3 +723,71 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - Left as a follow-up: the env and `process.exit` harness in `main-routing.e2e-spec.ts` duplicates `config-secret.e2e-spec.ts`; sharing it means editing an existing test, which the scope forbade.
 - **What I decided myself**: AIM-26 as a Should with the Sun 18:00 cut-off; the scope list; the review gates; the go-ahead to accept all review recommendations within the PRD, mechanics and design; whether to approve `express` as a direct dependency (open); I make every commit myself.
 - **Ownership check (me)**: *(to write)*
+
+### AIM-10 (part 2) The loan journeys end to end in the browser — 2026-11-29 (draft by Claude, decisions and ownership check included; for me to review)
+- **Asked Claude to**: propose and build AIM-10 part 2, the browser journeys the video depends on, in this order:
+  - A: F1 end to end
+  - B: F2 end to end
+  - C: failure and safe retry through the admin console's simulation controls
+  - D: unhappy paths
+  - E: the records at the end of F1 and F2, in the video's order
+
+  Each runs at desktop (1280 px) and phone (360 px) width. The rules carried over from part 1: journeys assert the specs' wording, not the app's labels; synthetic data only; no password in any evidence; never skip or weaken a test. The e2e stack could change only in `apps/e2e/compose.e2e.yaml`, never `compose.yaml`. Claude had to ask before starting Docker, and A and B came first because of the freeze.
+- **Context given**:
+  - part 1's archived change and the `browser-journeys` spec;
+  - the archived changes and specs for slice 3, slice 4b, AIM-9 and AIM-30;
+  - the merged but not yet archived `aim-28-29-ui-ux-hardening` deltas (status notices, the header decision line);
+  - `docs/product/` and the mechanics, read only;
+  - AGENTS.md.
+- **Claude produced**:
+  - The change `aim-10-loan-journeys`:
+    - a `browser-journeys` delta with 12 new requirements and the unauthorized requirement modified;
+    - design D1 to D13, including width coverage, the applicant timeline across files, the mode resets and the as-built departures;
+    - 31 tasks.
+  - In `apps/e2e`:
+    - The new journeys: F1 extends `scored-case.spec.ts`. F2 is the new `referred-case.spec.ts`, which takes over part 1's referred tests. The failure journeys are in `simulated-failures.spec.ts`, and the unhappy paths in `unhappy-paths.spec.ts`. Loan operations' refusal is added to `unauthorized.spec.ts`.
+    - Helpers for the offer, booking, booking failure, loan records, review, simulation controls and notices.
+    - A selfcheck proving that every mode is reset after a deliberate failure, and a stack-free check of the screenshot order.
+    - The e2e override now pins the simulation settings, and every seeded user has a saved session.
+  - The README, and AIM-10's backlog block.
+- **How it was verified**:
+  - The proposal-verifier approved. It recalculated the phone-width schedules from ADR-001's rules (Rafael Gomez: 35 × ₱10,444.44, then ₱10,444.60; Liza Navarro: 24 × ₱8,350.00).
+  - The full suite passes on a freshly reset e2e stack: **95 of 95 in 82 s**. That covers part 1 and part 2 at both widths, well within the 25-minute session limit.
+  - The selfcheck passes, including the deliberate failure after which every simulated service read Normal.
+  - `check-evidence.mjs` found 0 password matches in both runs' evidence. The 66 key-step screenshots sort in the video's order.
+  - A one-word change to an F1 notice made its test fail, so the assertions bite.
+  - The 50 harness tests, root lint and typecheck, and `openspec validate --strict` pass.
+  - `/spec-review`, the reviewer and the security-reviewer ran in fresh context. The security review passed. The other two found issues; all are fixed and the full suite was rerun after the fixes.
+- **Corrected or rejected**:
+  - **The first run found six failures, all in the tests.** Each fix kept the assertion as strict or made it stricter:
+    - The approver's reason matched twice, because it is also a dropdown option. The check now looks only at the paragraph.
+    - Part 1's sign-in check found Leo Santiago's name anywhere on the page. Once a failure journey has run, the admin console also names him in its recent mode changes. The check now matches "Signed in as …" and "Role …" in full.
+    - The booking exceptions row says "Booking failed" as both the status and the exception. Each column is now checked by position.
+    - The "one entry into Booked" check never matched. It now checks the two possible moves exactly.
+    - The approval history reason was checked only for having some text. It now matches the full sentence.
+    - The evidence check still required only three saved sessions. It now requires six.
+  - **The proposal-verifier** found a wrong authority figure in the UI/UX lane's delta: Rina at ₱250,000 instead of ₱1,000,000. That is for that lane to fix.
+  - **The spec-review** found one THEN clause never asserted: the disbursed phone F2 case's header line. It is fixed.
+  - **The code review:**
+    - The failure journeys had copied helpers that skipped the no-alert check on status notices. They now reuse the shared steps.
+    - One order assertion could never fail. It is replaced.
+    - It also asked for one applicant guard instead of three, one mode-reset pattern that never hides the original error, and the "Records agree" labels matched in full. All are done.
+  - **Wording no spec gives** is matched from the app in full and listed as spec gaps in design D13: history reasons, admin confirmations, and the phone confirmation sentences.
+- **What I decided myself**:
+  - **Width coverage.** Not every journey runs at both widths: the failure journeys, the above-authority refusal and the decline-recommendation refusal run at one width. There aren't enough seeded applicants, and fault modes apply to the whole stack. I accepted that limitation for this release.
+  - **The self-check refusal.** The browser proves the maker gets no check action. The role-change refusal stays covered by the API tests, because the browser suite never gets the database owner login.
+  - **The stacks.** I stopped the other lane's stack, keeping its data, so the e2e stack could run, and allowed e2e-only resets for this item.
+  - **Parallel agents.** I asked for parallel agents to save time before the freeze.
+  - **The port overlap.** The security review found the e2e stack shares host ports with the default stack. I chose to record it as a known limitation, with separate ports as a follow-up, rather than change the stack on freeze day.
+  - **Commits and the rebase** are mine.
+- **Ownership check (me)**: *What it does:* one command proves, in a real browser at phone and desktop width, that the loan journeys the video shows work end to end on a freshly seeded stack.
+  - **F1 and F2 to disbursement.** Each case is carried through every hand-off: the loan officer's offer and acceptance, loan operations' booking, and a different supervisor's check. The figures, notices, records and history are checked against the specs' wording.
+  - **The failure the mechanics ask for.** A core banking timeout after commit lands in "Booking failed" and the exceptions list. The retry with the same key books exactly one loan account. A bureau outage refers the case instead of declining it, and the fault switches are always reset.
+  - **The refusals hold in the browser:** authority limits, maker-checker, the stale-page conflict and role views.
+
+  *Why this way:*
+  - **The specs' wording, not the app's labels.** A wrong label in the app fails the journey instead of passing with it.
+  - **The admin switch, not a restart.** The failure journeys use the same switch the video uses, so the demo path itself is what's tested.
+  - **Records last.** The records step closes each journey, so the evidence screenshots line up with the video's order.
+
+  I'll rebase onto main, rerun the full suite and the evidence check, and walk F1 and F2 once in the browser before I open the PR.

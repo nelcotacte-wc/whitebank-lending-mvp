@@ -9,3 +9,16 @@ services:
 
   api:
     image: whitebank-lending-e2e-api
+    # AIM-10 part 2 (aim-10-loan-journeys, design D6). Pin the simulation settings for this
+    # project only. compose.yaml passes the shell's values through, so a developer whose shell
+    # exports SIM_CONTROLS_ENABLED=false or a fault mode would get a stack where the failure
+    # journeys cannot switch a mode, or where every journey meets a fault. Compose merges
+    # `environment` by key, so these win over the pass-through here and compose.yaml is unchanged.
+    environment:
+      SIM_CONTROLS_ENABLED: "true"
+      SIM_CREDIT_BUREAU_MODE: normal
+      SIM_KYC_AML_MODE: normal
+      SIM_E_SIGNATURE_MODE: normal
+      SIM_CORE_BANKING_MODE: normal
+      SIM_DISBURSEMENT_MODE: normal
+      SIM_SERVICE_TIMEOUT_MS: "3000"

@@ -52,11 +52,12 @@ const ZIP_MAGIC = Buffer.from('PK\u0003\u0004', 'latin1');
 // bookkeeping, not evidence kept for a test. It is still searched for the password.
 const PLAYWRIGHT_RUN_STATE = '.last-run.json';
 
-// A full `e2e` run: every project, the three saved sessions, and the sign-in journeys at both widths.
+// A full `e2e` run: every project, the six saved sessions, and the sign-in journeys at both widths.
 const REQUIRED_PROJECTS = ['setup-preflight', 'setup-auth', 'setup', 'desktop', 'phone'];
 // Kept in step with SAVED_SESSION_USERS in helpers/users.ts, as EVIDENCE_DIR is with
-// helpers/evidence.ts: this is plain Node and cannot import the TypeScript helper.
-const REQUIRED_SESSIONS = ['Paolo Tan', 'Rina Aquino', 'Marco Bautista'];
+// helpers/evidence.ts: this is plain Node and cannot import the TypeScript helper. Every seeded user has a
+// saved session since AIM-10 part 2 (design D5).
+const REQUIRED_SESSIONS = ['Paolo Tan', 'Rina Aquino', 'Ben Castro', 'Marco Bautista', 'Ella Reyes', 'Leo Santiago'];
 const SIGN_IN_JOURNEYS = 'journeys/sign-in.spec.ts';
 const JOURNEY_PROJECTS = ['desktop', 'phone'];
 const JOURNEYS_DIR = join(E2E_ROOT, 'journeys');
@@ -294,7 +295,7 @@ function missingJourneyFiles(tests) {
  * A single-file, filtered or `--no-deps` run passes its own tests, so being clean is not enough.
  * The report must hold, from the same run:
  * - a test in each of the five projects (`setup-preflight`, `setup-auth`, `setup`, `desktop`, `phone`)
- * - a `setup-auth` test for each of the three saved sessions
+ * - a `setup-auth` test for each of the six saved sessions
  * - a `journeys/sign-in.spec.ts` test in both `desktop` and `phone`
  * - a `desktop` or `phone` test from every `*.spec.ts` file under `journeys/` on disk
  * @param {Run} run
@@ -438,13 +439,15 @@ function isTrace(attachment) {
 }
 
 /**
- * Deliberate failure (a) keeps a screenshot and a trace, and the report names both.
+ * A deliberate failure on an `as()` context keeps a screenshot and a trace, and the report names both. The check is
+ * the same for failure (a) and failure (d) (the fault-reset journey); `label` only names which one a result is for.
  * @param {Found} entry
  * @param {string | undefined} folder
+ * @param {string} [label] the failure's name in the result, "deliberate failure (a)" by default
  * @returns {Check}
  */
-function checkFailureEvidenceA(entry, folder) {
-  const name = 'deliberate failure (a) evidence';
+function checkFailureEvidenceA(entry, folder, label = 'deliberate failure (a)') {
+  const name = `${label} evidence`;
   const attachments = fileAttachments(entry);
   const onDisk = folder === undefined ? [] : listFiles(folder);
   const missing = [];
@@ -499,8 +502,8 @@ function checkPassingKeepsNothing(entry) {
 }
 
 /**
- * Every top-level entry in the output folder belongs to one of the two deliberate failures.
- * A folder for a passing test (c, the key-step test or the fresh-stack check) is a leftover.
+ * Every top-level entry in the output folder belongs to one of the three deliberate failures.
+ * A folder for a passing test (c, e, the key-step test or the fresh-stack check) is a leftover.
  * @param {string} output
  * @param {(string | undefined)[]} ownedFolders
  * @returns {Check}
@@ -515,14 +518,15 @@ function checkNoStrayOutput(output, ownedFolders) {
     : [];
   const reason =
     stray.length === 0
-      ? 'the output folder holds only the two deliberate failures'
+      ? 'the output folder holds only the three deliberate failures'
       : `${stray.length} unexpected entry(ies) in test-results/selfcheck: ${stray.map((path) => relative(output, path)).join(', ')}`;
   return check(stray.length === 0, 'no output for passing tests', reason);
 }
 
 /**
- * The five planned self-check tests, each found once by its title marker or file.
- * @typedef {{ fresh?: Found | undefined, failA?: Found | undefined, failB?: Found | undefined, passC?: Found | undefined, keySteps?: Found | undefined }} Planned
+ * The seven planned self-check tests, each found once by its title marker or file. Failure (d) switches core banking
+ * and fails a step on purpose; (e) follows it and passes only if the group's reset left every service Normal.
+ * @typedef {{ fresh?: Found | undefined, failA?: Found | undefined, failB?: Found | undefined, passC?: Found | undefined, keySteps?: Found | undefined, failD?: Found | undefined, passE?: Found | undefined }} Planned
  */
 
 /**
@@ -535,14 +539,24 @@ function findPlanned(tests) {
   const failB = findOne(tests, 'deliberate failure (b)', (entry) => entry.title.includes('deliberate failure (b)'));
   const passC = findOne(tests, 'passing journey (c)', (entry) => entry.title.includes('passing journey (c)'));
   const keySteps = findOne(tests, 'key-step self-check', (entry) => entry.title.includes('key-step screenshots only on request'));
+  const failD = findOne(tests, 'deliberate failure (d)', (entry) => entry.title.includes('deliberate failure (d)'));
+  const passE = findOne(tests, 'fault-reset self-check (e)', (entry) => entry.title.includes('failure journey leaves every service normal (e)'));
   return {
-    planned: { fresh: fresh.entry, failA: failA.entry, failB: failB.entry, passC: passC.entry, keySteps: keySteps.entry },
-    lines: [fresh.line, failA.line, failB.line, passC.line, keySteps.line],
+    planned: {
+      fresh: fresh.entry,
+      failA: failA.entry,
+      failB: failB.entry,
+      passC: passC.entry,
+      keySteps: keySteps.entry,
+      failD: failD.entry,
+      passE: passE.entry,
+    },
+    lines: [fresh.line, failA.line, failB.line, passC.line, keySteps.line, failD.line, passE.line],
   };
 }
 
 /**
- * Nothing besides the planned tests ran, and nothing but the two deliberate failures failed.
+ * Nothing besides the planned tests ran, and nothing but the three deliberate failures failed.
  * @param {Found[]} tests
  * @param {Planned} planned
  * @returns {Check[]}
@@ -550,11 +564,13 @@ function findPlanned(tests) {
 function checkNothingUnplanned(tests, planned) {
   const plannedTests = new Set(Object.values(planned).filter((entry) => entry !== undefined));
   const unplanned = tests.filter((entry) => !plannedTests.has(entry));
-  const unplannedReason = unplanned.length === 0 ? 'only the five planned tests ran' : `${unplanned.length} test(s) other than the planned ones ran`;
-  const notPassed = tests.filter((entry) => entry !== planned.failA && entry !== planned.failB && !passedAsExpected(entry));
+  const unplannedReason = unplanned.length === 0 ? 'only the seven planned tests ran' : `${unplanned.length} test(s) other than the planned ones ran`;
+  const notPassed = tests.filter(
+    (entry) => entry !== planned.failA && entry !== planned.failB && entry !== planned.failD && !passedAsExpected(entry),
+  );
   const notPassedReason =
     notPassed.length === 0
-      ? 'no test besides the two deliberate failures failed, timed out or was skipped'
+      ? 'no test besides the three deliberate failures failed, timed out or was skipped'
       : `${notPassed.length} test(s) did not pass: ${notPassed.map(describeOutcome).join('; ')}`;
   return [
     check(unplanned.length === 0, 'no unplanned tests', unplannedReason),
@@ -565,11 +581,11 @@ function checkNothingUnplanned(tests, planned) {
 /**
  * The outcome of each planned test, and the evidence the failing ones kept.
  * @param {Planned} planned
- * @param {{ folderA?: string | undefined, folderB?: string | undefined }} folders the output folders of the two deliberate failures
+ * @param {{ folderA?: string | undefined, folderB?: string | undefined, folderD?: string | undefined }} folders the output folders of the three deliberate failures
  * @returns {Check[]}
  */
 function checkPlannedOutcomes(planned, folders) {
-  const { fresh, failA, failB, passC, keySteps } = planned;
+  const { fresh, failA, failB, passC, keySteps, failD, passE } = planned;
   const checks = [];
   if (fresh !== undefined) {
     checks.push(checkPassed('fresh-stack self-check', fresh, 'passed: the used stack was refused with the reset command and the case count stayed the same'));
@@ -586,6 +602,14 @@ function checkPlannedOutcomes(planned, folders) {
   if (passC !== undefined) {
     checks.push(checkPassingKeepsNothing(passC));
   }
+  if (failD !== undefined) {
+    checks.push(checkFailedOnPurpose('deliberate failure (d)', failD), checkFailureEvidenceA(failD, folders.folderD, 'deliberate failure (d)'));
+  }
+  if (passE !== undefined) {
+    checks.push(
+      checkPassed('fault-reset self-check (e)', passE, 'passed: the admin console showed every simulated service Normal after the failed journey'),
+    );
+  }
   return checks;
 }
 
@@ -598,11 +622,12 @@ function checkSelfcheck(run) {
   const { planned, lines } = findPlanned(run.tests);
   const folderA = planned.failA === undefined ? undefined : ownFolder(run.paths.output, planned.failA);
   const folderB = planned.failB === undefined ? undefined : ownFolder(run.paths.output, planned.failB);
+  const folderD = planned.failD === undefined ? undefined : ownFolder(run.paths.output, planned.failD);
   const checks = [
     ...lines,
     ...checkNothingUnplanned(run.tests, planned),
-    ...checkPlannedOutcomes(planned, { folderA, folderB }),
-    checkNoStrayOutput(run.paths.output, [folderA, folderB]),
+    ...checkPlannedOutcomes(planned, { folderA, folderB, folderD }),
+    checkNoStrayOutput(run.paths.output, [folderA, folderB, folderD]),
   ];
   return { checks, folderB };
 }

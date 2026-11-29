@@ -81,6 +81,24 @@ test('approver opens a case outside her view by its address and sees "not allowe
   await screenshotEvidence(approver.page, 'unauthorized-approver-case-outside-view');
 });
 
+test('loan operations opens a case outside his view by its address and sees "not allowed"', async ({ as }) => {
+  const ramon = forProject(allocation.autoDeclined, test.info());
+  const officer = await as(paolo);
+  const operator = await as(marco);
+
+  // Paolo creates the case in this test: Ramon Cruz's application is auto-declined, so it is
+  // outside loan operations' view. The test runs at desktop and at phone width, one per project.
+  const { caseUrl, reference } = await submitApplication(officer.page, ramon);
+  await expect(section(officer.page, 'Decision outcome').getByRole('heading', { level: 2 })).toHaveText('Auto-declined');
+
+  await operator.page.goto(caseUrl);
+
+  await expectNotAllowed(operator.page, "Your role (Loan operations) can't open this case at its current stage.");
+  await expect(operator.page.locator('body')).not.toContainText(reference);
+  await expect(operator.page.locator('body')).not.toContainText(ramon.applicant);
+  await screenshotEvidence(operator.page, 'unauthorized-loan-operations-case-outside-view');
+});
+
 test('signed-out browser opens a console page and is shown the sign-in page', async ({ page }) => {
   await page.goto('/cases');
 
