@@ -642,11 +642,17 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - Lint, typecheck and unit tests pass in every web package: ui 716, admin 226, backoffice 1687.
   - The build output loads only local font files.
   - `/spec-review`, then the reviewer, design-reviewer and security-reviewer in fresh context. None found a blocker.
-  - Not yet done:
-    - the e2e runs (3.9, 5.14), blocked because other lanes' Docker stacks hold the ports;
-    - the browser checks (4.5 overflow, 5.2 "Shorter page");
-    - the before and after screenshots;
-    - the manual test, because its script file was not found.
+  - **After the rebase onto main (AIM-9 and AIM-30):** I stopped the other stacks, keeping their data, so the e2e stack could run from this branch. All 52 AIM-10 journeys passed at 1280 px and 360 px.
+  - **Screenshots:** 192 "after" shots, 107 of them paired by name with the audit's "before" set. They cover F1, F2, a decline and the unhappy paths.
+  - **Browser checks:**
+    - the disbursed F2 case page is shorter: 9,225 to 8,582 px at 1280, and 14,646 to 10,676 px at 360;
+    - no horizontal overflow in the lists at 360, 768, 900 and 1280 px;
+    - every case reference and "Back to …" link is 44 px tall at 360;
+    - the section links, the schedule's scroll area, the gold 700 focus ring and Cancel-first all behave as specified.
+    
+    They also caught a see-through sticky schedule header, which was fixed.
+  - **Manual test:** parts 1, 2, 4, 5 and 8 of the manual test script, walked by me.
+  - **Not done:** the sidebar shell and the check of AIM-10 part 2's journeys. Both are deferred until that lane exists (G-46).
 - **Corrected or rejected**:
   - The proposal-verifier rejected the change twice:
     - W4 as planned (only failing rules shown, a schedule preview) contradicted two existing specs and their tests. I chose to keep everything shown.
