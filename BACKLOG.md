@@ -162,7 +162,7 @@ An item is done only when all of these hold, on top of its own Scenarios:
 Start nothing new after about Sun 16:00. The UI/UX lane, already running, carries on, but its sidebar group (the AIM-28 shell) is dropped and listed as a deferral if the AIM-10 part 2 gate isn't met by about Sun 20:00. Code freezes Sun 29 Nov 23:59. Every other Should and Could is deferred and goes into the AIM-21 design notes as a deliberate deferral.
 
 ## AIM-29 Harden the console UX
-- Status: backlog
+- Status: done
 - Priority: Should
 - Story: As a loan officer, approver or loan operations user, I want each action to tell me what happened and what comes next, errors I can find and fix on the field, and a case page that puts the outcome, its reasons and the final decision where I look, so that I can work my cases without guessing.
 - Proves:
@@ -193,10 +193,10 @@ Start nothing new after about Sun 16:00. The UI/UX lane, already running, carrie
   - Minimum (plan group 4a): items 1 to 4, W2 and W3. W4 next, because it decides how the video reads.
   - Limits: frontend only, with no change to business rules, API wording or error codes. Server rules stay where they are. The wording and roles the e2e journeys assert are frozen unless the spec changes first. W1 (the empty admin console) belongs to AIM-9.
 - PRD: LND-WF-006 (the case view shows rule results, score and reasons and the history: W2, W3, W4); LND-PLT-003 in part (currency and date formats: W6)
-- Change: aim-28-29-ui-ux-hardening (to be proposed), on branch `feat/AIM-28-29-ui-ux-hardening`, one PR with AIM-28: `[AIM-28][AIM-29] Harden the console UX and apply the prototype design system`
+- Change: openspec/changes/archive/2026-11-29-aim-28-29-ui-ux-hardening (branch `feat/AIM-28-29-ui-ux-hardening`, one PR with AIM-28: `[AIM-28][AIM-29] Harden the console UX and apply the prototype design system`)
 
 ## AIM-28 Apply the prototype design system
-- Status: backlog
+- Status: done (the sidebar shell is deferred, see below)
 - Priority: Should
 - Story: As a staff user, I want both consoles to follow the reference prototype's design system, so that states, main actions and money read the same way on every screen, and the product looks like the bank's intended screens.
 - Proves:
@@ -205,7 +205,7 @@ Start nothing new after about Sun 16:00. The UI/UX lane, already running, carrie
     - Tokens in `packages/ui/src/styles.css`: colours, radius, shadow and focus ring.
     - Fonts: self-hosted open-licensed fonts, only if the product owner approves the download (each file named with its source and size). Otherwise system fonts. Nothing is fetched from a font service at build or run time.
     - Primitives, then components: status pills, outcome and rule rows, grade badge, money and IDs, tables, page titles.
-    - The 248 px sidebar shell, gated on AIM-10 part 2 merging. It can be dropped, and becomes a deferral if the gate isn't met by about Sun 20:00.
+    - The 248 px sidebar shell: deferred (product owner, 2026-11-29). AIM-10 part 2 had no branch, so its gate was not met. It moves to a follow-up change reconciled with AIM-10 part 2, with design D14 of `aim-28-29-ui-ux-hardening` as its brief.
   - Rules:
     - Gold is for accents, never for text or focus rings on white.
     - Every text pair passes WCAG AA.
@@ -213,7 +213,7 @@ Start nothing new after about Sun 16:00. The UI/UX lane, already running, carrie
     - Nothing in the prototype without a feature behind it is mocked (search, notifications, KPI grid).
     - Frontend only, no new dependency without asking, and e2e wording frozen.
 - PRD: none (LND-PLT-003 theming at most)
-- Change: aim-28-29-ui-ux-hardening (to be proposed), on branch `feat/AIM-28-29-ui-ux-hardening`, one PR with AIM-29: `[AIM-28][AIM-29] Harden the console UX and apply the prototype design system`
+- Change: openspec/changes/archive/2026-11-29-aim-28-29-ui-ux-hardening (branch `feat/AIM-28-29-ui-ux-hardening`, one PR with AIM-29: `[AIM-28][AIM-29] Harden the console UX and apply the prototype design system`)
 
 ## AIM-27 Re-check a case referred after a provider outage
 - Status: backlog
