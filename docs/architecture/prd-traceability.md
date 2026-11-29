@@ -5,7 +5,7 @@ Every requirement ID in the WhiteBank Lending PRD (Draft v0.1, 139 IDs), mapped 
 Columns:
 - **Coverage** (design scope for this release): **MVP** the design covers it within the mechanics' scope; **Partial** some of it, the rest deferred; **Deferred** not in this release, with the reason.
 - **Design element**: the architecture section (§n) that answers it; the [README](README.md) maps each section to its file.
-- **Delivery or reason**: the AIM item and its state, or why it is deferred. States: Built (`main`, at 2f07ce2, including slice 4a, slice 3 and AIM-25); Built (main, PR #15) for AIM-9, merged at 97107a3; Built (branch AIM-30, not merged), for AIM-30's change archived on its branch (§13); Planned. Slice 4b has since merged (PR #12), but its rows still read Planned until they are reviewed (G-42). "No item" means the design covers it but no ticket does yet (a gap in §14).
+- **Delivery or reason**: the AIM item and its state, or why it is deferred. States: Built (`main`, at 2f07ce2, including slice 4a, slice 3 and AIM-25); Built (main, PR #15) for AIM-9, merged at 97107a3; Built (main, PR #16) for AIM-30; Built (main, PR #17) for AIM-28 and AIM-29, whose archive is still on its branch (§13, G-47); Planned. Slice 4b has since merged (PR #12), but its rows still read Planned until they are reviewed (G-42). "No item" means the design covers it but no ticket does yet (a gap in §14).
 
 Deferral reasons:
 - *Mechanics scope*: one personal loan from application to booking, staff only, web only; no borrower-facing app, rest of the platform, production ML model, production infrastructure, real providers, real money or regulatory reports.
@@ -26,13 +26,13 @@ Deferral reasons:
 | Collections (CLX) | 8 | 0 | 0 | 8 |
 | Reporting (RPT) | 7 | 0 | 1 | 6 |
 | Notifications (NTF) | 3 | 0 | 0 | 3 |
-| Platform (PLT) | 6 | 0 | 2 | 4 |
+| Platform (PLT) | 6 | 0 | 3 | 3 |
 | Rules engine (DEC) | 9 | 1 | 4 | 4 |
 | AI scoring (AIS) | 12 | 2 | 3 | 7 |
 | Integration hub (IH) | 9 | 1 | 5 | 3 |
 | Non-functional (NFR) | 16 | 2 | 8 | 6 |
 | Compliance (CMP) | 12 | 1 | 4 | 7 |
-| **Total** | **139** | **15** | **48** | **76** |
+| **Total** | **139** | **15** | **49** | **75** |
 
 The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 
@@ -73,7 +73,7 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 | LND-WF-003 | SLA timers and escalation | Partial | — | SLA chips AIM-17 (Should), Planned. Escalation and calendars Won't. |
 | LND-WF-004 | Approval matrix with delegated authority | Partial | §6 approve guard | Amount being approved and grade, authority applied stored: AIM-5, Built (main); authority rows AIM-1, Built. Product and exception dimensions Deferred. |
 | LND-WF-005 | Maker-checker on approval, override, booking, disbursement | MVP | §6, §9 | Override and approval, recommender ≠ approver in the service and the database: AIM-4/AIM-5, Built (main); booking and payout under one check AIM-7/AIM-8 (slice 4b), Planned (G-5). |
-| LND-WF-006 | Unified case view | Partial | §7, §9 | Case page: AIM-2/AIM-3, Built (main); review, approver and offer panels AIM-4 to AIM-6, Built (main). No documents, relationship data or notes. |
+| LND-WF-006 | Unified case view | Partial | §7 case view, §9 | Case page: AIM-2/AIM-3, Built (main); review, approver and offer panels AIM-4 to AIM-6, Built (main). The outcome with its reasons, labelled as the automated decision; the decision a person made in the header; section links, failing rules first with all shown, the schedule in a scroll region: AIM-29, Built (main, PR #17). The page reflects the API and decides nothing. No documents, relationship data or notes. |
 | LND-WF-007 | Information requests to the borrower | Partial | §6 INFO_REQUESTED (Deferred) | AIM-14 (Should), Planned; status missing from delivery (G-22). |
 | LND-WF-008 | Credit memo | Deferred | — | Not needed for the mechanics' review. |
 | LND-WF-009 | Counter-offer accepted or rejected | Partial | §6, §8b | Counter-offer AIM-4 and its acceptance AIM-6, Built (main). Rejection Deferred (no borrower channel). |
@@ -167,10 +167,10 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 |---|---|---|---|---|
 | LND-PLT-001 | Reuse backoffice identity, SSO, MFA | Partial | §2 (MVP-only identity), §9 | Seeded staff sign-in: AIM-1, Built (ADR-002). SSO and MFA Won't. |
 | LND-PLT-002 | Multi-tenant isolation | Deferred | §5 tenant id | Phase 2. |
-| LND-PLT-003 | Branding and localisation | Deferred | — | One bank, PHP and en-PH. |
+| LND-PLT-003 | Branding and localisation | Partial | §3, §11 (NFR-014) | One bank, PHP and en-PH. Within that locale: one money format (₱12,000.00) and one date format (day first, times in Manila) on every console page, and one set of design tokens for both consoles: AIM-28/AIM-29, Built (main, PR #17). Per-bank branding, other languages and other currencies Deferred. |
 | LND-PLT-004 | Immutable, searchable audit log | Partial | §5 CaseEvent, §9 | Case history AIM-2, Built (main). Simulated service mode changes recorded append-only, including start-up resets: AIM-9, Built (main, PR #15; ADR-006 R3, R4). Audit view AIM-12 (Should); sign-ins, reads and other actions not audited (G-27). |
 | LND-PLT-005 | Holiday calendars | Deferred | — | Won't. |
-| LND-PLT-006 | Feature flags | Deferred | §9 | One fixed module set. The one exception: the simulator controls are switched on or off by a start-up setting, `SIM_CONTROLS_ENABLED`, and are off in production, AIM-30, Built (branch AIM-30, not merged; ADR-006 AIM-30 amendment). No general feature flags. |
+| LND-PLT-006 | Feature flags | Deferred | §9 | One fixed module set. The one exception: the simulator controls are switched on or off by a start-up setting, `SIM_CONTROLS_ENABLED`, and are off in production, AIM-30, Built (main, PR #16; ADR-006 AIM-30 amendment). No general feature flags. |
 
 ## 7.2 Rules engine (DEC)
 
@@ -213,8 +213,8 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 | LND-IH-004 | Raw call log | Partial | §7 decision record, §12 | Results in the record: AIM-3. No raw log. |
 | LND-IH-005 | Result caching | Deferred | §12 | Deterministic simulations. |
 | LND-IH-006 | Cost tracking | Deferred | §12 | No paid provider. |
-| LND-IH-007 | Simulated provider per adapter | Partial | §4, §12 | AIM-3, AIM-7/AIM-8 Built (main); e-signature AIM-6, Built (main). Outage and timeout switchable at runtime for all five services from the admin console: AIM-9, Built (main, PR #15; ADR-006). The controls can be switched off by configuration and cannot run in production, AIM-30, Built (branch AIM-30, not merged). No malformed replies or delays. |
-| LND-IH-008 | Provider mode and labels | Partial | §4, §12 | Labels: AIM-3, AIM-7/AIM-8, AIM-6; the admin page labels each service Simulated and its mode changes are recorded, AIM-9, Built (main, PR #15). Simulator controls switched by configuration and off in production (`SIM_CONTROLS_ENABLED`), AIM-30, Built (branch AIM-30, not merged; ADR-006 AIM-30 amendment). Simulated is the only provider mode; no sandbox or live, and no provider-mode setting (ADR-006 R1, G-45). |
+| LND-IH-007 | Simulated provider per adapter | Partial | §4, §12 | AIM-3, AIM-7/AIM-8 Built (main); e-signature AIM-6, Built (main). Outage and timeout switchable at runtime for all five services from the admin console: AIM-9, Built (main, PR #15; ADR-006). The controls can be switched off by configuration and cannot run in production, AIM-30, Built (main, PR #16). No malformed replies or delays. |
+| LND-IH-008 | Provider mode and labels | Partial | §4, §12 | Labels: AIM-3, AIM-7/AIM-8, AIM-6; the admin page labels each service Simulated and its mode changes are recorded, AIM-9, Built (main, PR #15). Simulator controls switched by configuration and off in production (`SIM_CONTROLS_ENABLED`), AIM-30, Built (main, PR #16; ADR-006 AIM-30 amendment). Simulated is the only provider mode; no sandbox or live, and no provider-mode setting (ADR-006 R1, G-45). |
 | LND-IH-009 | Conformance suite | Partial | §12 | Port and adapter tests in AIM-3, AIM-6, AIM-7/AIM-8; not reusable. |
 
 ## 11. Non-functional requirements (NFR)
@@ -235,7 +235,7 @@ Detail in [§11](08-deployment-and-nfr.md#11-non-functional-targets).
 | LND-NFR-010 | Pen test, ASVS | Partial | §9, §11 | Security review per sensitive change; secrets scan in CI (AIM-1). |
 | LND-NFR-011 | Reproducible decisions | MVP | §7 | AIM-3, Built (main). |
 | LND-NFR-012 | Observability | Partial | §11 | Request ids: AIM-1, Built. No metrics or tracing. |
-| LND-NFR-013 | Accessibility, 10-minute application | Partial | §11 | Responsive staff screens (every UI item); no borrower journey. |
+| LND-NFR-013 | Accessibility, 10-minute application | Partial | §11 | Responsive staff screens (every UI item). AA contrast on every token pair, checked by a test; announced form errors; visible focus; 44 px tap targets at 360 px: AIM-28/AIM-29, Built (main, PR #17). Not a formal audit; no borrower journey; the 10-minute application not measured. |
 | LND-NFR-014 | Localisation | Deferred | — | PHP and en-PH only. |
 | LND-NFR-015 | Containerised deployment | Partial | §3, §10 | Compose: AIM-1, Built. No cloud. |
 | LND-NFR-016 | API-first, modular | Partial | §3, §4 | AIM-1, Built; versioned REST contract under `/api/v1` (ADR-005): AIM-25, Built (main). One deployable API. |

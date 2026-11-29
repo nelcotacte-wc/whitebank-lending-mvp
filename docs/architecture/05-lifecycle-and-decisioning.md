@@ -69,7 +69,7 @@ One checker approval covers booking and disbursement: the supervisor checks one 
 
 ## 7. Decision pipeline
 
-**Answers:** PRD §7.1 pipeline, LND-DEC-002, DEC-005, DEC-006, DEC-007, LND-AIS-001, AIS-003, AIS-004, LND-NFR-005, NFR-011; mechanics cap. 3, std. 3.
+**Answers:** PRD §7.1 pipeline, LND-DEC-002, DEC-005, DEC-006, DEC-007, LND-AIS-001, AIS-003, AIS-004, LND-NFR-005, NFR-011, LND-WF-006 (the case view); mechanics cap. 3, std. 3.
 
 **Design:** gather data, then deterministic knockouts that nothing overrides, then a score, then bands and referral triggers. The engine is pure (no I/O), so the live decision and the replay run the same code. A missing input can refer a case, or decline it on the knockouts it can still evaluate; it never approves it.
 
@@ -107,3 +107,18 @@ flowchart LR
 | Recommended terms | Lower of the request and the income-supported amount (A-27) | In scope; an auto-approved offer carries the recommended terms and the case shows any difference from the request (ADR-004 R4; G-12, closed) |
 | Reproducibility | Stored inputs, service results, rule set, scorecard and engine versions; replay | In scope (NFR-011) |
 | Kill switch, shadow mode, model registry, test harness | PRD 7.5, AIS-007/008, DEC-004 | Deferred (mechanics: no production ML model, not the whole platform) |
+
+**Case view (LND-WF-006):** staff see a decision where they look for it. The case page shows three things together at the top:
+- the automated outcome, labelled "Automated decision";
+- its reasons and referral trigger, beside that outcome;
+- once a person has decided, that decision in the case header: who, the terms or the reason, and whether it was a counter-offer.
+
+Below them come section links, then the rule results with failing and warning rules first and every rule shown, the score, the versions used, the service results labelled Simulated, the decision record with its replay, and the history.
+
+The page only reflects what the API returns. It never derives an outcome, a reason, a grade or an authority of its own. The approver's next step on a case outside their authority comes from the API's answer about that approver's authority. The rules stay in the API and the database (§9).
+
+| Element | PRD target | MVP |
+|---|---|---|
+| Outcome, reasons and the decision a person made, together | One case view with the decision, its rationale and the history (WF-006) | In scope |
+| Rule results, score, versions, decision record, replay | Same | In scope; every rule and every schedule line kept on the page, none hidden |
+| Documents, relationship data, notes, credit memo | Same view | Deferred: no documents or relationship data in scope; credit memo not needed for the mechanics' review |
