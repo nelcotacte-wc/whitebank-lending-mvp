@@ -4,7 +4,7 @@ Acceptance lives in each item's OpenSpec change as GIVEN/WHEN/THEN Scenarios, wr
 
 Sources: `docs/product/mvp-definition.md` (scope; "capability n" and "standard n" mean its §1 lists), `prd-analysis.md`, `prototype-analysis.md`, `brief.md`. PRD ids use the PRD's own `LND-` form. Users are seeded staff only; applicants are seeded synthetic data. Web only. The Must order splits the five slices in mvp-definition §8 into ten thinner items (see `decisions.md`, 2026-11-27), so the keys here replace the §8 keys.
 
-**Slices** (one OpenSpec change and one PR each; commits keep one ticket key each, see `decisions.md`): AIM-1 · AIM-2 + AIM-3 · AIM-4 + AIM-5 + AIM-6 · AIM-7 + AIM-8 4a (simulated core and disbursement) · AIM-7 + AIM-8 4b (booking and disbursement on the lending side) · AIM-9 · AIM-10 (part 1 merged, part 2 in progress) · AIM-25 · AIM-26 (`aim-26-strict-routing`) · AIM-28 + AIM-29 (UI and UX hardening, `aim-28-29-ui-ux-hardening`) · AIM-30 (simulation controls, `aim-30-simulation-controls`). Each item's "Change:" names its slice's change once proposed.
+**Slices** (one OpenSpec change and one PR each; commits keep one ticket key each, see `decisions.md`): AIM-1 · AIM-2 + AIM-3 · AIM-4 + AIM-5 + AIM-6 · AIM-7 + AIM-8 4a (simulated core and disbursement) · AIM-7 + AIM-8 4b (booking and disbursement on the lending side) · AIM-9 · AIM-10 (part 1 merged, part 2 in progress) · AIM-25 · AIM-26 (`aim-26-strict-routing`) · AIM-27 (`aim-27-outage-recheck`) · AIM-28 + AIM-29 (UI and UX hardening, `aim-28-29-ui-ux-hardening`) · AIM-30 (simulation controls, `aim-30-simulation-controls`). Each item's "Change:" names its slice's change once proposed.
 
 ## Definition of done (every item)
 An item is done only when all of these hold, on top of its own Scenarios:
@@ -216,12 +216,12 @@ Start nothing new after about Sun 16:00. The UI/UX lane, already running, carrie
 - Change: openspec/changes/archive/2026-11-29-aim-28-29-ui-ux-hardening (branch `feat/AIM-28-29-ui-ux-hardening`, one PR with AIM-29: `[AIM-28][AIM-29] Harden the console UX and apply the prototype design system`)
 
 ## AIM-27 Re-check a case referred after a provider outage
-- Status: backlog
+- Status: in-progress
 - Priority: Should
 - Story: As a loan officer, I want to re-run the simulated service that was unavailable when a case was referred, once it is back, so that a case referred only because the bureau or KYC/AML was down can be assessed and approved on evidence instead of only declined.
-- Proves: capability 6 told end to end: an outage refers the case rather than declining it, and a person can carry it on when the service returns (closes G-30, where S3-1 made outage referrals decline-only and narrowed A-26). The re-check re-runs only the missing simulated service and appends a new decision record with its inputs, versions and outcome; the earlier record is never updated (standard 3). The case stays REFERRED and becomes approvable when the new record meets S3-1 (a grade, a verified identity, a completed sanctions screening). Depends on AIM-9 (the runtime fault switch the demo uses). Video: the failure step can show outage, referral, re-check, then review. Open for the product owner: does the re-check append a case history entry when no status moves (G-34 reads history as status moves only)?
+- Proves: capability 6 told end to end: an outage refers the case rather than declining it, and a person can carry it on when the service returns (closes G-30, where S3-1 made outage referrals decline-only and narrowed A-26). The re-check re-runs only the missing simulated service and appends a new decision record with its inputs, versions and outcome; the earlier record is never updated (standard 3). The case stays REFERRED and becomes approvable when the new record meets S3-1 (a grade, a verified identity, a completed sanctions screening). A re-check that finds a decline leaves the case decline-only (product owner, 2026-11-29, Q2). A re-check moves no status, so it appends no case history entry; its decision record carries who, role, when, the service and the outcome (product owner, 2026-11-29, Q1 option B, following the G-34 reading). Depends on AIM-9 (the runtime fault switch the demo uses). The case-page re-check action shipped in this change. Video: the failure step can show outage, referral, re-check, then review.
 - PRD: LND-NFR-005, LND-IH-003, LND-NFR-011
-- Change:
+- Change: openspec/changes/archive/2026-11-29-aim-27-outage-recheck (built, reviewed and archived on branch `feat/AIM-27-outage-recheck`, case-page UI included; PR not yet opened or merged, so status stays in-progress until it merges, then done)
 
 ## AIM-11 Disclosure statement before acceptance (slim)
 - Status: backlog

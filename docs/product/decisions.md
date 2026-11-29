@@ -4,6 +4,18 @@ One entry per product or technical decision. Newest first. Binding technical dec
 
 The five entries from "Deploy to dev by pushing a version tag" downwards were made before the challenge materials were released; their detail notes (`engineering-setup.md`) stayed in the planning folder and are not in this repository. They stand unless the dev environment's deploy method or the mechanics say otherwise. The deploy and CI entries are superseded below; the Claude PR review and test-result snapshot entries are not set up.
 
+## 2026-11-29 AIM-27 re-check: no case history entry, and a re-check that finds a decline stays decline-only
+- Options considered: for the history, write a case history entry for each re-check, as a literal reading of AGENTS.md's "every state change appends history", or write none and let the re-check's decision record carry who, role, when, service and outcome. For the outcome, let an approver approve or counter-offer after a re-check that declined, or keep the case decline-only as S3-1 already does for an unchecked outage referral.
+- Chosen because: the history question takes the G-34 reading the product owner accepted on 2026-11-28. A re-check moves no status, and its record already carries who, role, when, service and outcome. The outcome question keeps the case decline-only: a re-check that declines has found a sanctions match, an existing default or a decline-band score, so an approval would contradict the decision just recorded. (A re-check that finds the identity not verified refers, and S3-1 already keeps that case from approval.) Product owner decisions, 2026-11-29 (Q1 and Q2 of AIM-27).
+- What changes:
+  - A re-check appends a decision record of kind re-check, with the requester, role, time, service and outcome. The case history is not written to.
+  - S3-1 is tightened for re-check records only: when the current decision is a re-check that declined, the case cannot be recommended for approval or a counter-offer, and a decline is still accepted. A knockout also leaves no grade, so the earlier checks would refuse most of these already; the rule makes the refusal explicit and gives it its own wording.
+  - S3-1 now reads the case's current decision, the newest decision record, instead of the automated one. A re-check reuses the product, rule set, scorecard and engine versions of the record it re-checks, so a later scorecard change does not alter its result.
+  - Change folder: `openspec/changes/aim-27-outage-recheck/` (design D5, D6 and D8; `specs/decision-recheck/spec.md`).
+- Trade-off accepted:
+  - A reader of the case history will not see a re-check. The decision records on the case page are where it shows. The security-reviewer confirmed the G-34 reading for re-checks on 2026-11-29, once the database checked the requester's real role, active status and tenant.
+  - An approver cannot approve a case on a re-check that declined, even with other evidence to hand. A sanctions match or an unverified identity stays decline-only.
+
 ## 2026-11-29 Self-hosted prototype fonts (AIM-28)
 - Options considered: the system font stack only; load the prototype's fonts from a font service at runtime; self-host the open-licensed font files in the repository.
 - Chosen because: the prototype's type (a display face for titles, a body face, a monospaced face for references and timestamps) is part of how its design system reads. All three families are under the SIL Open Font License 1.1, which allows bundling and redistribution. Self-hosting means nothing is fetched from a font service at build or run time. Product owner decision, 2026-11-29 ("Yes, approve download"), for exactly these six files from `google/fonts` (`ofl/`), unmodified:
@@ -71,8 +83,7 @@ These were decided in earlier changes or documents but had no entry here (archit
 
 ## 2026-11-28 Open: calls still to make
 - **Review reason codes fixed in code (G-37).** Built as assumption S3-7 in the slice 3 change, with the five codes shared by recommendations and approver declines. No product owner confirmation that this is MVP-only (PRD principle P1 deferred for them) was found. Confirm, or move the codes into a versioned configuration row.
-- **G-34 follow-up.** The security-reviewer's confirmation of the history reading is still to be checked in `docs/ai-evidence/log.md`.
-- **AIM-27.** Does a re-check append a case history entry when no status moves?
+- **G-34 follow-up.** Closed 2026-11-29: the security-reviewer confirmed the history reading (status moves only) for re-checks during AIM-27, once the database checked the requester's real role, active status and tenant. See the AIM-27 entry above and `docs/ai-evidence/log.md`.
 - **AIM-11.** Is the borrower's acknowledgement of the disclosure stored, or only confirmed on screen?
 
 ## 2026-11-28 F1 and F2 through offer acceptance stay in AIM-10 part 2
