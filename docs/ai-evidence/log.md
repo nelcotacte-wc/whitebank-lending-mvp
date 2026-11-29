@@ -563,3 +563,41 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
     - an e2e test claimed a separation it could not prove, so unit specs now prove it;
     - a stray whitespace edit to `test-app.ts` was restored.
 - **Ownership check (me)**:
+
+### AIM-30 Make the simulation controls removable — 2026-11-29 (draft by Claude; ownership check and manual test still open)
+- **Asked Claude to**:
+  - After AIM-9 merged, I asked whether simulation is test behaviour, and whether its controls should live in one place so they can be removed easily.
+  - Then I asked for the improvement in a new worktree, as AIM-30, with the settings gate, the folder move and a removal guide.
+  - While I was away, I asked it to accept its recommendations but follow the original PRD, mechanics and design, and to run the spec review and code review.
+- **Context given**: AIM-9's archived change, ADR-006 with its amendments, AGENTS.md, the PRD and mechanics references (LND-IH-007, IH-008, PLT-006; "isolate simulated services"), and the parallel AIM-28/29 worktree changing `apps/admin`.
+- **Claude produced**:
+  - The AIM-30 backlog entry (product-analyst).
+  - The change `openspec/changes/aim-30-simulation-controls`: proposal, design D1–D6, two ADDED requirements with ten scenarios, and 20 tasks.
+  - An ADR-006 amendment, accepted 2026-11-29: R1's premise, that the switch exists only outside production, becomes an enforced rule.
+  - The code:
+    - `SIM_CONTROLS_ENABLED`, read at start-up. Blank means on outside production and off in production; `true` in production is refused, and so is any other value. The error names the setting and never prints its value.
+    - The mode-switch controller is registered only when the controls are on, so its three routes answer the standard 404 when off.
+    - The admin console says "Simulation controls are off in this environment." and that each service still runs in the mode it was started with.
+    - The admin simulation files moved into a private `_simulation/` folder.
+    - The setting in `.env.example` and `compose.yaml`; the test helper pins it.
+    - A removal guide in `docs/simulated-core.md`, and README notes.
+  - Agent routing: product-analyst; proposal-verifier; backend-dev, frontend-dev and documenter in parallel on separate files; qa-tester; spec review, reviewer, security-reviewer and design-reviewer in fresh context, two rounds.
+- **How it was verified**:
+  - The baseline on unchanged main was green apart from a pre-existing flaky AIM-9 restart test, which passed 80/80 when run alone.
+  - Final run: build, typecheck and lint pass; base 1,494, api 2,744 (+61), admin 296 (+9), backoffice 1,047, ui 296, core 467, contracts 70, web 6.
+  - `openspec validate --strict` passes, and gitleaks found no leaks.
+  - Every scenario has a named test: unit specs for the five config cases, an e2e test that compares the "off" 404 with an unknown path's answer for admin, staff and no session, an e2e test showing a start-up outage still labelled in the decision record, and admin tests for both states.
+  - Not yet: my manual run with the setting off and on (6.3).
+- **Corrected or rejected**:
+  - The documenter found that design D5 was wrong to delete the whole contracts file: the adapters use `FaultMode` and the mode lists. D5 was corrected.
+  - frontend-dev reported an existing AIM-9 test failing about one run in six. Claude traced it to a test race, not a product bug: the refusal can render a moment before the React transition ends. Two tests now wait for the settled status line, with the same assertion, and the change is recorded in D4.
+  - Spec review: the spec didn't say the 403-for-staff rules apply only while the controls are on; ADR-006 overstated IH-008 ("by analogy" now); one e2e row labelled "unset" was really "blank"; and the removal guide would have broken the build if followed (missing tests, wiring and a names-check spec). All fixed and re-checked by grepping every removed symbol.
+  - Design review: the "off" note hid that services still start in their configured fault mode. A second sentence was added, in both the spec and the UI.
+  - Code review: a duplicate e2e file was folded in and removed; there was dead cleanup and a magic number in tests; the section markup was duplicated (a shared frame now); and doc wrapping was fixed.
+  - Security review: pass. Its low note, that a production host must set `NODE_ENV=production`, is now in the docs.
+- **What I decided myself**: making the controls removable and creating AIM-30; the scope (setting, folder and guide); accepting the ADR-006 amendment; working in a new worktree beside the AIM-28/29 work.
+- **Left for me**:
+  - the manual test (6.3) and the commits and PR (6.6);
+  - where AIM-30 sits in the backlog's Should order;
+  - follow-ups: the flaky AIM-9 restart test (raise its timeout and stop one failure cascading into the next tests), the design reviewer's optional `attention` variant for the "off" note, and the gitleaks command in the code-review skill, which fails on a branch that deletes files.
+- **Ownership check (me)**: *to write after my manual test.*

@@ -11,7 +11,8 @@ The services and their ports are built in slice 4a (AIM-7 and AIM-8). The lendin
 them from the booking flow in slice 4b: booking submit and check, booking and payout retries,
 the case page and the booking exceptions list (see the booking section of the README).
 The tenant administrator switches the fault modes from the admin console while the API
-runs (see [Fault modes](#fault-modes)).
+runs, unless the simulation controls are off (see [Fault modes](#fault-modes) and
+[Removing the simulation controls](#removing-the-simulation-controls)).
 
 ## What the services do and do not do
 
@@ -225,8 +226,8 @@ Due dates (assumption 4a-2):
 
 Each service has one fault mode, held in memory. It starts as the value of its `SIM_*_MODE`
 variable (see below). The mode applies to every call that starts while it is set. The
-tenant administrator can change it while the API runs, and a restart returns it to the
-variable's value.
+tenant administrator can change it while the API runs (unless the simulation controls are
+off), and a restart returns it to the variable's value.
 
 | Mode | Core banking | Disbursement | What the caller gets |
 |---|---|---|---|
@@ -255,9 +256,11 @@ The start-up modes come from two variables, read by `loadAppConfig` in `apps/api
   For example, `SIM_DISBURSEMENT_MODE=outage docker compose up -d api` starts the API with
   disbursement in outage, and running the same command without the variable sets it back to `normal`.
 - The tenant administrator changes a mode with `PUT /api/v1/admin/simulated-services/:service/mode`,
-  from the admin console. The change applies to calls that start after it is answered,
-  and it is recorded with who made it, when, from and to, and the tenant. A mode can be
-  changed only to one the service offers: `timeout_after_commit` is core banking's alone.
+  from the admin console, only while the simulation controls are on (see
+  [Removing the simulation controls](#removing-the-simulation-controls)). The change applies
+  to calls that start after it is answered, and it is recorded with who made it, when, from
+  and to, and the tenant. A mode can be changed only to one the service offers:
+  `timeout_after_commit` is core banking's alone.
 - The endpoint accepts at most 10 change requests per administrator within 60 seconds.
   Every change request from the tenant administrator counts, including one refused as
   invalid (404 or 422) and one that sets the mode already set. A request without a session
@@ -287,6 +290,120 @@ second account or schedule is written. A retry made while the mode is still
 
 The disbursement's `timeout` stores nothing, so a retry after it is a first call. Its
 safe retry is the same key again, as for any call.
+
+## Removing the simulation controls
+
+The admin console's mode switch and its record are simulation controls. Turn them off with
+a setting, or remove them with the steps below. The simulated services stay either way.
+
+### Switch them off without code
+
+Set `SIM_CONTROLS_ENABLED=false` in `.env` (or in the shell) and restart the API. The setting
+is read when the API starts.
+
+- Blank or unset means on outside production, and off when `NODE_ENV=production`.
+- `true` is refused when `NODE_ENV=production`. Any other value is refused in every
+  environment. The error names the setting and never prints its value.
+- A production host must set `NODE_ENV=production`. An unset `NODE_ENV` counts as
+  development, which leaves the controls on. Setting `SIM_CONTROLS_ENABLED=false` as well is a
+  second guard that does not depend on `NODE_ENV`.
+- While the controls are off:
+  - `GET /api/v1/admin/simulated-services`, `PUT /api/v1/admin/simulated-services/:service/mode`
+    and `GET /api/v1/admin/simulated-services/mode-changes` answer 404 `NOT_FOUND` for every
+    caller, staff included. That is the answer for any unknown path.
+  - The admin console says "Simulation controls are off in this environment." in place of the
+    service cards, and says that each simulated service still runs in the mode it was started
+    with. It shows no top warning and no recent changes.
+  - The simulated services keep running with their `SIM_*_MODE` start-up modes and their
+    "Simulated" labels.
+  - The mode-change record and its reset at start-up are unchanged.
+
+### Remove the code
+
+Do this as one change, once the setting has been off for as long as the demo needs. Grep for
+each name before deleting it, because a later change may have moved it.
+
+1. Delete these folders:
+   - `apps/api/src/simulated-services/`: the admin controller and the mode-change throttler guard.
+   - `packages/base/src/simulated-service-modes/`: the record module, service, entity,
+     repository and DTO.
+   - `apps/admin/app/(console)/_simulation/`: the admin section, its text and its scenario tests.
+2. Remove the wiring:
+   - `apps/api/src/app.module.ts`: the `SimulatedServiceModesModule` registration, the controller
+     list entry and the `simulationControls` check, the `mode_change` throttler and the
+     `ModeChangeThrottlerGuard` provider, and their imports.
+   - `packages/base/src/index.ts`: the export of `./simulated-service-modes`.
+   - `packages/base/src/database/database-config.ts`: the `SimulatedServiceModeChange` import and
+     its entry in the entity list.
+   - `packages/base/src/testing/test-database.ts`: `simulated_service_mode_changes` in the list of
+     tables the tests empty.
+   - `packages/core/src/api/simulated-service-modes.ts` and its export in
+     `packages/core/src/api/index.ts`: the view types and the messages.
+   - `packages/core/src/api/problem-codes.ts`: the `TooManyModeChanges` code and its
+     `TOO_MANY_MODE_CHANGES` entry.
+   - `packages/core/src/errors/domain-error.ts`: `TooManyModeChangesError` and its import of the
+     messages.
+   - `packages/contracts/src/simulated-service-modes.ts`: `SIMULATED_SERVICE_MODE_SWITCH` and
+     `SimulatedServiceModeSwitch`. The file stays, because `FaultMode` and
+     `SIMULATED_SERVICE_FAULT_MODES` are used by the adapters.
+   - `apps/api/src/adapters/simulated-services.module.ts`: the switch provider and its export.
+     `apps/api/src/adapters/simulated-service-faults.ts`: the `implements SimulatedServiceModeSwitch`
+     clause. `apps/api/src/adapters/simulated-service-mode-switch.spec.ts`: delete.
+   - `apps/api/src/config/app-config.ts`: `MODE_CHANGE_THROTTLE`, `SimulationControlsConfig`,
+     the `simulationControls` field of `AppConfig` and its reading of `SIM_CONTROLS_ENABLED`.
+     Remove `SIM_CONTROLS_ENABLED` from `.env.example` and `compose.yaml` as well.
+   - `apps/admin/app/(console)/page.tsx`: the `_simulation` import, the two loaders and the section.
+   - `apps/admin/lib/api-client.ts` and `apps/admin/lib/api-client.test.ts`: the three
+     simulated-service calls and their schemas.
+   - `apps/api/src/auth/sign-in-throttler.guard.spec.ts`: the `MODE_CHANGE_THROTTLE` import and
+     the `mode_change` cases. In `apps/api/src/auth/sign-in-throttler.guard.ts`, reword the comment
+     that uses `mode_change` as its example of another throttler.
+   - `apps/admin/app/(console)/page.test.tsx`: the mocks and imports of `getSimulatedServices` and
+     `getSimulatedServiceModeChanges`, and the `beforeEach` resets that use them.
+   - AIM-30's own tests and wiring: delete `apps/api/src/config/simulation-controls-config.scenarios.spec.ts`
+     and `apps/api/test/simulation-controls-scenarios.e2e-spec.ts`.
+   - `apps/api/src/adapters/simulated-service-names.spec.ts`: delete it. It checks that the core
+     view types and the base provider names agree with contracts, and both go with this removal.
+   - `apps/admin/app/api-unavailable.test.tsx` and `apps/admin/app/session-flow.test.tsx`: remove
+     the queued responses for the simulated services and mode-changes calls. Remove the `SIM_CONTROLS_ENABLED`
+     pin in `apps/api/test/support/test-app.ts` and the `SIM_CONTROLS_ENABLED: ''` entries in
+     `apps/api/test/route-access.e2e-spec.ts`.
+   - Tests: delete `apps/api/test/simulated-service-modes.e2e-spec.ts`,
+     `apps/api/test/simulated-service-modes-failure-demo.e2e-spec.ts`,
+     `apps/api/test/simulated-service-modes-rate-limit.e2e-spec.ts` and
+     `packages/core/src/api/simulated-service-modes.spec.ts`. Remove the three admin rows in
+     `apps/api/test/api-versioning.e2e-spec.ts`, the simulated-service block in
+     `apps/api/test/access.e2e-spec.ts`, the cases that name the code in
+     `packages/core/src/api/api.spec.ts`, `packages/core/src/errors/domain-error.spec.ts` and
+     `packages/core/src/http/problem-details.filter.spec.ts`, and the switch block in
+     `packages/contracts/src/simulated-service-modes.spec.ts`.
+   - `openspec/specs/role-access/spec.md`: the three admin rows of the table. Change it through a
+     spec change, not by hand.
+   - `openspec/specs/simulated-service-modes/spec.md`: remove the capability through an OpenSpec
+     change, not by hand.
+   - `README.md`: the three `/admin/simulated-services` rows of the API table and the paragraph
+     after it, the `SIM_CONTROLS_ENABLED` row of the variables table, the "Switching a mode while
+     the API runs" section, and the failure demo's sentence that it needs the controls on.
+3. Drop the table with a new migration. Add a migration in `packages/base/src/migrations/` that
+   runs `DROP TABLE simulated_service_mode_changes` and then
+   `ALTER TABLE staff_users DROP CONSTRAINT staff_users_id_tenant_key`, and list it in
+   `packages/base/src/migrations/index.ts`. The table goes first, because its composite foreign
+   key depends on that constraint. Dropping the table deletes its rows, so export them first if a
+   demo needs them. Keep the two applied migrations, `1796515200000-AddSimulatedServiceModeChanges.ts`
+   and `1796601600000-TieModeChangeActorToTenant.ts`. An applied migration is never edited or deleted.
+   Their database specs, `packages/base/src/migrations/simulated-service-mode-changes.db.spec.ts` and
+   `packages/base/src/migrations/tie-mode-change-actor-to-tenant.db.spec.ts`, query the table on the
+   fully migrated test database, so they fail once the drop migration lands. Delete them, or rewrite
+   them to assert that the table is gone, in the same change as the drop migration.
+
+### What stays, and why
+
+- The simulated services in `apps/api/src/adapters/` (credit bureau, KYC/AML, e-signature, core
+  banking and disbursement) stay. The lending flow still needs simulated providers, and each one
+  sits behind its own interface with a failure trigger.
+- The `SIM_*_MODE` variables, `SimulatedServiceFaults` and `simulated-fault.ts` stay. They set
+  each service's start-up fault mode, which is that failure trigger.
+- The `forbid_update_delete` function stays. Other tables use it.
 
 ## Idempotency
 
