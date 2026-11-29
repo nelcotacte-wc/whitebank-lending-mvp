@@ -15,6 +15,7 @@ export * from './referral-review';
 export * from './rule-sets';
 export * from './scorecards';
 export * from './seed';
+export * from './simulated-service-modes';
 export * from './staff';
 export * from './staff-auth';
 export * from './tenancy';

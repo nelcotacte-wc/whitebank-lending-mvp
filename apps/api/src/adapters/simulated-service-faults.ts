@@ -1,10 +1,16 @@
-import type { ServiceName } from '@whitebank-lending-mvp/contracts';
+import {
+  type FaultMode,
+  type ServiceName,
+  SIMULATED_SERVICE_FAULT_MODES,
+  type SimulatedServiceModeSwitch,
+} from '@whitebank-lending-mvp/contracts';
 
-/** What a simulated service does when called: answer, fail at once, or never answer. */
-export const FAULT_MODES = ['normal', 'outage', 'timeout'] as const;
+export type { FaultMode };
+
+/** What every simulated service does when called: answer, fail at once, or never answer. Taken from the contracts lists. */
+export const FAULT_MODES = SIMULATED_SERVICE_FAULT_MODES.credit_bureau;
 /** Core banking also has a mode that commits the work and then never answers (simulated-core-banking spec). */
-export const CORE_BANKING_FAULT_MODES = [...FAULT_MODES, 'timeout_after_commit'] as const;
-export type FaultMode = (typeof CORE_BANKING_FAULT_MODES)[number];
+export const CORE_BANKING_FAULT_MODES = SIMULATED_SERVICE_FAULT_MODES.core_banking;
 
 export function isFaultMode(value: string): value is FaultMode {
   return (FAULT_MODES as readonly string[]).includes(value);
@@ -30,14 +36,14 @@ export class FaultModeNotAllowedError extends Error {
     readonly service: ServiceName,
     readonly mode: FaultMode,
   ) {
-    super(`Fault mode ${mode} is only available for core_banking, not ${service}`);
+    super(`Fault mode ${mode} is not offered by ${service}`);
     this.name = 'FaultModeNotAllowedError';
   }
 }
 
-/** timeout_after_commit means "the work is stored, then no answer": only core banking has stored work to report. */
+/** A service offers only the modes the contracts list for it (timeout_after_commit is core banking only: it alone has stored work to report). */
 function assertModeAllowed(service: ServiceName, mode: FaultMode): void {
-  if (mode === 'timeout_after_commit' && service !== 'core_banking') {
+  if (!SIMULATED_SERVICE_FAULT_MODES[service].includes(mode)) {
     throw new FaultModeNotAllowedError(service, mode);
   }
 }
@@ -47,11 +53,15 @@ function assertModeAllowed(service: ServiceName, mode: FaultMode): void {
  * config at start-up (SIM_CREDIT_BUREAU_MODE, SIM_KYC_AML_MODE,
  * SIM_CORE_BANKING_MODE, SIM_DISBURSEMENT_MODE, SIM_E_SIGNATURE_MODE) and provided by
  * SimulatedServicesModule, so e2e tests take it from the Nest container. A
- * service left out of the seed starts in `normal`. The test hook is `setMode`;
- * no HTTP endpoint changes it yet (AIM-9 adds the admin control).
+ * service left out of the seed starts in `normal`. It is also the
+ * SimulatedServiceModeSwitch (ADR-006): the admin control changes the live mode
+ * through `setMode`, and `startUpMode` keeps the seed so a restart can be
+ * compared with the last recorded mode.
  */
-export class SimulatedServiceFaults {
+export class SimulatedServiceFaults implements SimulatedServiceModeSwitch {
   private readonly modes: Record<ServiceName, FaultMode>;
+  /** The seed, never changed by setMode. */
+  private readonly seed: Record<ServiceName, FaultMode>;
 
   constructor(seed: FaultModes = {}) {
     this.modes = { ...ALL_NORMAL };
@@ -61,10 +71,20 @@ export class SimulatedServiceFaults {
         this.modes[service] = mode;
       }
     }
+    this.seed = { ...this.modes };
   }
 
   getMode(service: ServiceName): FaultMode {
     return this.modes[service];
+  }
+
+  // getMode is the adapters' read; currentMode is the SimulatedServiceModeSwitch port's name for the same read.
+  currentMode(service: ServiceName): FaultMode {
+    return this.getMode(service);
+  }
+
+  startUpMode(service: ServiceName): FaultMode {
+    return this.seed[service];
   }
 
   setMode(service: ServiceName, mode: FaultMode): void {

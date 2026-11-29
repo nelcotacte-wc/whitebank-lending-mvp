@@ -1,12 +1,14 @@
 import type { INestApplication, LoggerService } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import { ThrottlerStorage } from '@nestjs/throttler';
 import { runSeed } from '@whitebank-lending-mvp/base';
 import { connectTestDatabase, loadExampleEnv, truncateAll } from '@whitebank-lending-mvp/base/testing';
 import { type Clock, CLOCK, type Console, type SignInResponse } from '@whitebank-lending-mvp/core';
 import request from 'supertest';
 import { type DataSource } from 'typeorm';
 import { AppModule } from '../../src/app.module';
+import { type ClockThrottlerStorage } from '../../src/auth/clock-throttler.storage';
 import { APP_CREATE_OPTIONS, configureApp } from '../../src/bootstrap';
 import { type AppConfig, loadAppConfig } from '../../src/config/app-config';
 import { v1 } from './api-paths';
@@ -82,6 +84,15 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   configureApp(app, config);
   await app.init();
   return { app, clock, config, http: () => request(app.getHttpServer()) };
+}
+
+/**
+ * Clears every rate-limit window (sign-in and mode change) without moving the clock, which would also age the
+ * sessions a test holds. For suites that send many requests across many tests; a test of the limit itself moves
+ * the clock instead.
+ */
+export function resetThrottles(app: INestApplication): void {
+  app.get<ClockThrottlerStorage>(ThrottlerStorage).reset();
 }
 
 export const DEMO_PASSWORD = (): string => {

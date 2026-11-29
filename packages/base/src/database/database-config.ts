@@ -17,6 +17,7 @@ import { ApprovalDecision } from '../referral-review/approval-decision.entity';
 import { Recommendation } from '../referral-review/recommendation.entity';
 import { RuleSet } from '../rule-sets/rule-set.entity';
 import { Scorecard } from '../scorecards/scorecard.entity';
+import { SimulatedServiceModeChange } from '../simulated-service-modes/simulated-service-mode-change.entity';
 import { ApprovalAuthority } from '../staff/approval-authority.entity';
 import { StaffUser } from '../staff/staff-user.entity';
 import { Tenant } from '../tenancy/tenant.entity';
@@ -50,6 +51,7 @@ export const ENTITIES = [
   BookingCheck,
   BookingRequestOutcome,
   BookingAttempt,
+  SimulatedServiceModeChange,
 ];
 
 /** TypeORM options shared by the API and the prepare-database command. */

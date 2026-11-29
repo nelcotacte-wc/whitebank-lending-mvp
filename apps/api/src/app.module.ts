@@ -12,6 +12,7 @@ import {
   HealthModule,
   OfferFlowModule,
   ReferralReviewModule,
+  SimulatedServiceModesModule,
   StaffAuthModule,
   StaffModule,
   SubmitApplicationModule,
@@ -23,9 +24,11 @@ import { ApplicationsController } from './applications/applications.controller';
 import { ClockThrottlerStorage } from './auth/clock-throttler.storage';
 import { SignInController } from './auth/sign-in.controller';
 import { SignInThrottlerGuard } from './auth/sign-in-throttler.guard';
-import { type AppConfig, SIGN_IN_THROTTLE } from './config/app-config';
+import { type AppConfig, MODE_CHANGE_THROTTLE, SIGN_IN_THROTTLE } from './config/app-config';
 import { AdminHomeController, BackofficeHomeController } from './consoles/console-home.controllers';
 import { HealthController } from './health/health.controller';
+import { ModeChangeThrottlerGuard } from './simulated-services/mode-change-throttler.guard';
+import { SimulatedServiceModesController } from './simulated-services/simulated-service-modes.controller';
 
 /** Composition root. Guards run in order: authentication, then access (design D3). */
 @Module({})
@@ -48,8 +51,9 @@ export class AppModule {
         ThrottlerModule.forRootAsync({
           inject: [CLOCK],
           useFactory: (clock: Clock) => ({
+            // Each named throttler is applied by its own route guard (sign-in or mode change) and skipped by the other.
             // The address ceiling is listed first, so it counts before the per-account limit.
-            throttlers: [SIGN_IN_THROTTLE.address, SIGN_IN_THROTTLE.email].map(({ name, limit, ttlMs }) => ({ name, limit, ttl: ttlMs })),
+            throttlers: [SIGN_IN_THROTTLE.address, SIGN_IN_THROTTLE.email, MODE_CHANGE_THROTTLE].map(({ name, limit, ttlMs }) => ({ name, limit, ttl: ttlMs })),
             storage: new ClockThrottlerStorage(clock),
           }),
         }),
@@ -64,10 +68,12 @@ export class AppModule {
         OfferFlowModule.register({ serviceTimeoutMs: config.simulatedServices.timeoutMs, corePorts, servicePorts }),
         ReferralReviewModule,
         BookingFlowModule.register({ serviceTimeoutMs: config.simulatedServices.timeoutMs, corePorts }),
+        SimulatedServiceModesModule.register({ switchModule: servicePorts }),
       ],
-      controllers: [HealthController, SignInController, BackofficeHomeController, AdminHomeController, ApplicationsController],
+      controllers: [HealthController, SignInController, BackofficeHomeController, AdminHomeController, ApplicationsController, SimulatedServiceModesController],
       providers: [
         SignInThrottlerGuard,
+        ModeChangeThrottlerGuard,
         { provide: APP_GUARD, useExisting: AuthenticationGuard },
         { provide: APP_GUARD, useClass: AccessGuard },
         { provide: APP_FILTER, useClass: ProblemDetailsFilter },

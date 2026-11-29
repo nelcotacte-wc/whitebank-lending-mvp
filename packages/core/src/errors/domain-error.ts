@@ -6,6 +6,7 @@ import { INPUT_MESSAGES } from '../api/limits';
 import { ProblemCode } from '../api/problem-codes';
 import { REVIEW_MESSAGES } from '../api/review';
 import { ROLE_LABELS, type Role } from '../api/roles';
+import { SIMULATED_SERVICE_MODE_MESSAGES } from '../api/simulated-service-modes';
 
 /**
  * Base for every error the API reports on purpose. The problem-details filter
@@ -183,5 +184,17 @@ export class RetryNotAvailableError extends DomainError {
 
   constructor(readonly blockingCause: RetryBlockingCause) {
     super(BOOKING_MESSAGES.retryNotAvailable(blockingCause));
+  }
+}
+
+/**
+ * 429: the administrator sent more mode changes than the limit allows (simulated-service-modes spec).
+ * Nothing was changed or recorded. `retryAfterSeconds` is sent as the `Retry-After` header.
+ */
+export class TooManyModeChangesError extends DomainError {
+  readonly code = ProblemCode.TooManyModeChanges;
+
+  constructor(readonly retryAfterSeconds: number) {
+    super(SIMULATED_SERVICE_MODE_MESSAGES.tooManyChanges(retryAfterSeconds));
   }
 }

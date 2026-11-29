@@ -11,6 +11,15 @@ import {
   type Role,
   type SignInRequest,
   type SignInResponse,
+  type ChangeSimulatedServiceModeRequest,
+  SIMULATED_SERVICE_MODE_CHANGE_SOURCES,
+  SIMULATED_SERVICE_MODE_NAMES,
+  SIMULATED_SERVICE_MODE_SERVICE_NAMES,
+  type SimulatedServiceModeChangeView,
+  type SimulatedServiceModeName,
+  type SimulatedServiceModeServiceName,
+  type SimulatedServiceModesView,
+  type SimulatedServiceModeView,
 } from '@whitebank-lending-mvp/core/api';
 import { z } from 'zod';
 import { readSessionToken } from './session-cookie';
@@ -60,6 +69,31 @@ const consoleHomeSchema = z.object({
   upcoming: z.array(z.object({ key: z.string(), label: z.string(), item: z.string() })),
 });
 
+const modeChangeSchema = z.object({
+  id: z.string(),
+  service: z.enum(SIMULATED_SERVICE_MODE_SERVICE_NAMES),
+  fromMode: z.enum(SIMULATED_SERVICE_MODE_NAMES),
+  toMode: z.enum(SIMULATED_SERVICE_MODE_NAMES),
+  source: z.enum(SIMULATED_SERVICE_MODE_CHANGE_SOURCES),
+  changedAt: z.iso.datetime({ offset: true }),
+  changedBy: z.object({ userId: z.string(), displayName: z.string(), role: z.custom<Role>(isRole) }).nullable(),
+});
+
+const serviceModeSchema = z.object({
+  service: z.enum(SIMULATED_SERVICE_MODE_SERVICE_NAMES),
+  name: z.string(),
+  simulated: z.literal(true),
+  mode: z.enum(SIMULATED_SERVICE_MODE_NAMES),
+  startUpMode: z.enum(SIMULATED_SERVICE_MODE_NAMES),
+  allowedModes: z.array(z.enum(SIMULATED_SERVICE_MODE_NAMES)),
+  lastChange: modeChangeSchema.nullable(),
+});
+
+const serviceModesSchema = z.object({ services: z.array(serviceModeSchema) });
+
+// The API answers `{ changes: [...] }` (design D4); the console works with the list itself.
+const modeChangesSchema = z.object({ changes: z.array(modeChangeSchema) }).transform((body) => body.changes);
+
 const problemSchema = z.object({
   status: z.number(),
   detail: z.string(),
@@ -69,7 +103,7 @@ const problemSchema = z.object({
 });
 
 interface ApiRequest {
-  readonly method: 'GET' | 'POST';
+  readonly method: 'GET' | 'POST' | 'PUT';
   readonly path: string;
   readonly token?: string;
   readonly body?: unknown;
@@ -133,11 +167,40 @@ export function signIn(credentials: Pick<SignInRequest, 'email' | 'password'>): 
   return call({ method: 'POST', path: `${API_V1_BASE_PATH}/auth/sign-in`, body }, signInResponseSchema);
 }
 
-/** GET /api/v1/admin/home with the session cookie's token as the bearer. */
-export async function getConsoleHome(): Promise<ConsoleHome> {
+/** The session cookie's token, or a 401 problem without calling the API when the browser has none. */
+async function requireToken(): Promise<string> {
   const token = await readSessionToken();
   if (token === undefined) {
     throw new ApiProblem(HTTP_STATUS.Unauthorized, ProblemCode.AuthenticationRequired, SIGN_IN_REQUIRED_DETAIL);
   }
+  return token;
+}
+
+/** GET /api/v1/admin/home with the session cookie's token as the bearer. */
+export async function getConsoleHome(): Promise<ConsoleHome> {
+  const token = await requireToken();
   return call({ method: 'GET', path: `${API_V1_BASE_PATH}/admin/home`, token }, consoleHomeSchema);
+}
+
+const SIMULATED_SERVICES_PATH = `${API_V1_BASE_PATH}/admin/simulated-services`;
+
+/** GET /api/v1/admin/simulated-services: each simulated service with its live mode, start-up mode and allowed modes. */
+export async function getSimulatedServices(): Promise<SimulatedServiceModesView> {
+  const token = await requireToken();
+  return call({ method: 'GET', path: SIMULATED_SERVICES_PATH, token }, serviceModesSchema);
+}
+
+/** PUT /api/v1/admin/simulated-services/:service/mode: sets one service's mode and answers with its row. */
+export async function setSimulatedServiceMode(service: SimulatedServiceModeServiceName, mode: SimulatedServiceModeName): Promise<SimulatedServiceModeView> {
+  const token = await requireToken();
+  return call(
+    { method: 'PUT', path: `${SIMULATED_SERVICES_PATH}/${encodeURIComponent(service)}/mode`, token, body: { mode } satisfies ChangeSimulatedServiceModeRequest },
+    serviceModeSchema,
+  );
+}
+
+/** GET /api/v1/admin/simulated-services/mode-changes: the recorded mode changes, newest first. */
+export async function getSimulatedServiceModeChanges(): Promise<readonly SimulatedServiceModeChangeView[]> {
+  const token = await requireToken();
+  return call({ method: 'GET', path: `${SIMULATED_SERVICES_PATH}/mode-changes`, token }, modeChangesSchema);
 }

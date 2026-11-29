@@ -7,6 +7,7 @@ import {
   InvalidStatusTransitionError,
   NotFoundError,
   RoleNotAllowedError,
+  TooManyModeChangesError,
   ValidationFailedError,
 } from '../errors/domain-error';
 import { ProblemDetailsFilter } from './problem-details.filter';
@@ -111,6 +112,16 @@ describe('ProblemDetailsFilter', () => {
 
     expect(captured.status).toBe(429);
     expect(captured.body?.code).toBe('TOO_MANY_SIGN_IN_ATTEMPTS');
+  });
+
+  it('writes a mode-change limit error as TOO_MANY_MODE_CHANGES, not as a sign-in limit', () => {
+    const { host, captured } = hostFor('/api/v1/admin/simulated-services/credit_bureau/mode');
+    filter.catch(new TooManyModeChangesError(30), host);
+
+    expect(captured.status).toBe(429);
+    expect(captured.body?.code).toBe('TOO_MANY_MODE_CHANGES');
+    expect(captured.body?.type).toBe('/problems/too-many-mode-changes');
+    expect(captured.body?.detail).toBe('Too many mode changes. Wait 30 seconds before trying again.');
   });
 
   it('hides everything about an unexpected error and logs only name, message and stack', () => {

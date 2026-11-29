@@ -454,3 +454,112 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - **Failed payout leaves the case Booked (R8):** the account really exists. A new status would cost a migration and say less.
   - **Accepted limits:** a rejected or mismatched booking has no way forward in this release, and third-party payout is deferred.
   - **Tenant scoping:** it came as a new migration because an applied migration is never edited.
+
+### AIM-9 Switch simulated service modes from the admin console — 2026-11-29 (draft by Claude; ownership check, manual test and wording approval still open)
+- **Asked Claude to**:
+  - Run AIM-9 from the brief I pasted: an admin-console control for each simulated service's fault mode at runtime, with the env vars kept as the start-up default.
+  - An admin-only endpoint under `/api/v1` (staff 403, unknown mode 422, covered by the route audit).
+  - A record of every change (who, when, from, to), the current mode visible on the admin page, and a short demo path in the README.
+  - Decide in the proposal where the mode lives and whether it survives a restart, and whether ADR-003 needs an amendment.
+  - Gate anything touching the booking-exception screens, `packages/base/src/booking` or console-home until slice 4b was on main.
+  - Later I asked it to read the original challenge materials before I decided on ADR-006. Then overnight I asked it to finish every code task, run spec-review and code-review, and fix what they found, without doing anything destructive.
+- **Context given**: BACKLOG.md, AGENTS.md, ADR-003 (then only on lane A's branch), `docs/simulated-core.md`, the `docs/product/` summaries and, on request, the PRD, mechanics, kit and a keyword search of the prototype in `docs/challenge-materials/` (read-only, paraphrased).
+- **Claude produced**:
+  - ADR-006 (Accepted by me), grounded PRD first, then the prototype, then the mechanics:
+    - R1: a fault mode is a simulator control (LND-IH-007), not tenant configuration, so it has no maker-checker. The prototype's "Simulate outage" switch works the same way.
+    - R2: the live mode is in memory and the env var is the start-up default.
+    - R3: an append-only record.
+    - R4: a restart reset is recorded.
+    - R5: a tenant on every entry (LND-NFR-007).
+    - R6: ADR-003 is unchanged.
+  - The change `openspec/changes/aim-9-simulated-service-modes`:
+    - proposal and design D1–D9;
+    - a new `simulated-service-modes` spec, plus MODIFIED deltas for `simulated-services` and `role-access` (the latter rebuilt from lane A's merged spec);
+    - 44 tasks in 9 groups.
+  - The code:
+    - Contracts: the allowed modes per service and a `SimulatedServiceModeSwitch` port.
+    - Core: as-const name lists and the view types.
+    - Migration `1796515200000`: an append-only `simulated_service_mode_changes` table with checks, a trigger and SELECT/INSERT grants.
+    - `packages/base/src/simulated-service-modes`: records a change before applying it, one change at a time per service, plus the start-up reset per tenant.
+    - API: the controller with three routes (GET list, PUT `:service/mode`, GET `mode-changes`).
+    - Admin page: a top-of-page warning, a card per service with a confirmation before any non-normal mode, live status lines and recent changes.
+    - `packages/ui`: `LandingView` slots, an attention `Alert`, `CardTitle as`, `TonePill`, and shared pill styles.
+    - README demo for both halves; `docs/simulated-core.md`; the console-home "Not built yet" entry removed (G-41).
+  - Agent routing:
+    - explorer and proposal-verifier (three passes: escalated, then approved twice);
+    - backend-dev, frontend-dev and qa-tester per group, documenter and product-analyst;
+    - spec review in a fresh agent;
+    - reviewer, security-reviewer and design-reviewer in fresh context, four rounds.
+- **How it was verified**:
+  - Baseline before code, twice: on b78aec9, then again on 2867e20 once lane A was merged (base 1,419, api 2,548).
+  - Final run on 2794c2d plus the change:
+    - build 9/9, typecheck and lint 22/22;
+    - base 1,485, api 2,665, admin 281, backoffice 1,047, ui 295, core 463, contracts 70, web 6.
+  - Every Scenario has a named test. That includes an API e2e that drives "timeout after commit → BOOKING_FAILED → switch back → retry → one account" only through the admin endpoint.
+  - `openspec validate --strict` passes; gitleaks clean on the working files.
+  - Not yet: my manual browser test (9.2) and the browser e2e (9.4). The 360 px layout is checked only by markup in jsdom.
+- **Corrected or rejected**:
+  - The proposal-verifier escalated: the admin landing page would list the control as "Not built yet" next to the working control (G-41). I chose a gated fix (task 8.4).
+  - Reading the challenge materials changed ADR-006:
+    - a no-maker-checker rule with its basis;
+    - a tenant on every record instead of a nullable one;
+    - partial PRD coverage stated.
+  - A scenario I wrote first expected 403 after a role change; `role-access` gives 401 `SESSION_INVALID`. Fixed before review.
+  - Lane A's last migration took the timestamp planned for AIM-9; moved to `1796515200000`.
+  - `git apply --3way` was blocked by the auto-mode classifier during the rebase; the three small edits were re-applied by hand and diffed against the saved patch.
+  - The API returned the changes list as a bare array where the design said `{ changes }`; aligned to the design.
+  - qa-tester showed the failure-demo scenario was wrong: after the retry the case ends DISBURSED, not BOOKED, because the payout runs in the same request (ADR-003). The spec was corrected.
+  - Spec review: an API lint error, and a negative access check whose new strings could never appear; both fixed.
+  - Code review, round 1 rejected, then approved in round 3:
+    - the Server Action swallowed unexpected errors;
+    - the warning was not at the top of the page;
+    - name lists were duplicated;
+    - no Zod check on the action;
+    - no real-database test of the `lastChange` query;
+    - test cleanup outside `finally`;
+    - dead code and comment fixes.
+  - Design review, four rounds:
+    - focus and live announcements, and the section outside `<main>`;
+    - a destructive tone for a state warning, and heading order;
+    - an empty live region hidden from screen readers;
+    - my own round-2 fix that wiped the "is now" line after a successful switch (caught in round 3);
+    - copy.
+  - Security review: pass, with four low items left for me (below).
+- **What I decided myself**: the brief and gate; accepting ADR-006 after reading the materials; the gated console-home fix; rebasing instead of merging once lane A was on main; running overnight with no commits, pushes or Docker stacks.
+- **Left for me**:
+  - the backlog wording (task 7.2);
+  - the manual run of both demo halves (8.3, 9.2), and the browser e2e (9.4);
+  - archive and the architecture update (9.6), and the commits and PR (9.7);
+  - ADR-006's own "setMode is test-only" sentence (the code and docs now say only direct calls are test-only);
+  - the security lows: one tenant's switch affects all tenants (accepted by R5); no production guard on the switch; no rate limit; no composite foreign key from the actor to the tenant;
+  - follow-ups: a generic `HistoryTimeline` item, a destructive confirm button, and `RuleResultList` on the shared pill styles.
+- **Added on 2026-11-29 (group 10), after I reviewed the overnight work**:
+  - My decisions:
+    - a rate limit on the switch is a must;
+    - harden the database so an entry's administrator must belong to its tenant;
+    - no production guard, because this release has only the dev environment;
+    - keep modes global, because PRD phase 1 is one bank per deployment (§13, §14). Claude checked this against the PRD and mechanics when I asked.
+  - Claude produced:
+    - an ADR-006 amendment (2026-11-29);
+    - a spec requirement with five scenarios, plus a scenario for the actor and tenant;
+    - design D10–D11 and tasks 10.1–10.9;
+    - the code:
+      - a `mode_change` throttler on the PUT route only: 10 per administrator per 60 s, keyed by user id, checked after the role check and before validation;
+      - a typed `TooManyModeChangesError` giving 429 `TOO_MANY_MODE_CHANGES` with a plain `Retry-After`;
+      - the sign-in guard now skips other throttlers;
+      - migration `1796601600000` with `UNIQUE (id, tenant_id)` on `staff_users` and a composite foreign key from each entry's administrator and tenant;
+    - a rate-limit e2e file, guard unit specs, a db spec and admin 429 tests.
+  - Verified:
+    - the proposal-verifier approved the additions after three wording notes were fixed;
+    - security review passed, code review approved, spec review had no blocking findings;
+    - final counts: base 1,494, api 2,683.
+  - Corrected:
+    - a guard hook blocked edits to `migrations/index.ts`. Claude stopped and did not work around it, and I added the two lines myself;
+    - the db spec looked the new key up by name, but Postgres truncates identifiers to 63 bytes. It now finds the key by its columns, which is stricter;
+    - the spec first promised a sliding window, but the storage counts fixed windows. The wording now matches staff-sign-in;
+    - the card would have said "not changed" twice, so the API sentence was shortened;
+    - the admin fixtures used invented wording and now use the real message;
+    - the docs overstated which requests count (401 and 403 do not);
+    - an e2e test claimed a separation it could not prove, so unit specs now prove it;
+    - a stray whitespace edit to `test-app.ts` was restored.
+- **Ownership check (me)**:

@@ -19,6 +19,7 @@ describe('problem codes', () => {
     expect(PROBLEMS.ROLE_NOT_ALLOWED.status).toBe(403);
     expect(PROBLEMS.CONSOLE_NOT_ALLOWED.status).toBe(403);
     expect(PROBLEMS.TOO_MANY_SIGN_IN_ATTEMPTS.status).toBe(429);
+    expect(PROBLEMS.TOO_MANY_MODE_CHANGES).toEqual({ status: 429, title: 'Too many mode changes' });
     expect(PROBLEMS.DEPENDENCY_UNAVAILABLE.status).toBe(503);
     expect(problemType('ROLE_NOT_ALLOWED')).toBe('/problems/role-not-allowed');
   });

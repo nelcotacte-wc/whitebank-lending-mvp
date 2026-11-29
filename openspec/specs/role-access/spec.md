@@ -74,6 +74,9 @@ The system SHALL let a user call an endpoint only when the user's role is one th
 | `GET /api/health` | yes | — | — |
 | `GET /api/v1/backoffice/home` | no | staff console | loan officer, approver, loan operations, loan operations supervisor |
 | `GET /api/v1/admin/home` | no | admin console | tenant administrator |
+| `GET /api/v1/admin/simulated-services` | no | admin console | tenant administrator |
+| `PUT /api/v1/admin/simulated-services/:service/mode` | no | admin console | tenant administrator |
+| `GET /api/v1/admin/simulated-services/mode-changes` | no | admin console | tenant administrator |
 | `GET /api/v1/applications/form-options` | no | staff console | loan officer |
 | `POST /api/v1/applications` | no | staff console | loan officer |
 | `GET /api/v1/applications` | no | staff console | loan officer, approver, loan operations, loan operations supervisor |

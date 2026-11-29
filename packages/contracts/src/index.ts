@@ -10,3 +10,4 @@ export * from './kyc-aml.port';
 export * from './service-rejected.error';
 export * from './service-unavailable.error';
 export * from './simulated-result';
+export * from './simulated-service-modes';

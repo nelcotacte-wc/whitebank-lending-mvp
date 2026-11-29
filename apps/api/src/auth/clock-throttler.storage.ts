@@ -43,6 +43,14 @@ export class ClockThrottlerStorage implements ThrottlerStorage {
     });
   }
 
+  /**
+   * Forgets every window. A seam for tests that send many requests in one run and must not move the clock to
+   * clear the limits (moving it also ages the sessions they hold). Nothing in the API calls it.
+   */
+  reset(): void {
+    this.windows.clear();
+  }
+
   private pruneExpired(now: number): void {
     if (this.windows.size < PRUNE_ABOVE_KEYS) {
       return;

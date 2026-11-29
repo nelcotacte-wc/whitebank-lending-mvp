@@ -1,4 +1,5 @@
 import type { ConsoleHome } from '@whitebank-lending-mvp/core/api';
+import type { ReactNode } from 'react';
 import { consoleTitle } from '../console-title';
 import { Button } from '../primitives/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../primitives/card';
@@ -9,6 +10,10 @@ export interface LandingViewProps {
   readonly home: ConsoleHome;
   /** A Server Action that ends the session and redirects to the sign-in page. */
   readonly signOutAction: () => Promise<void>;
+  /** Shown at the top of the main landmark, before the heading: a state the person must see first. */
+  readonly notice?: ReactNode;
+  /** Shown at the end of the main landmark, after the built-in cards. */
+  readonly children?: ReactNode;
 }
 
 /** Only same-console paths are links; anything else (another site, a protocol-relative URL) is dropped. */
@@ -16,11 +21,12 @@ function isConsolePath(href: string): boolean {
   return href.startsWith('/') && !href.startsWith('//') && !href.includes('\\');
 }
 
-export function LandingView({ home, signOutAction }: LandingViewProps) {
+export function LandingView({ home, signOutAction, notice, children }: LandingViewProps) {
   const title = consoleTitle(home.console);
   const available = home.available.filter((feature) => isConsolePath(feature.href));
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 sm:p-8">
+      {notice}
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold">{title}</h1>
@@ -63,16 +69,15 @@ export function LandingView({ home, signOutAction }: LandingViewProps) {
         </Card>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle id="upcoming-heading">Coming in later items</CardTitle>
-          <CardDescription>These features are planned. None of them can be used yet.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {home.upcoming.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nothing is planned for this console yet.</p>
-          ) : (
-            // role="list" keeps the list semantics that Safari drops when list styling is removed.
+      {/* Shown only while something is planned: an empty "Coming in later items" card says nothing useful. */}
+      {home.upcoming.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle id="upcoming-heading">Coming in later items</CardTitle>
+            <CardDescription>These features are planned. None of them can be used yet.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {/* role="list" keeps the list semantics that Safari drops when list styling is removed. */}
             <ul role="list" aria-labelledby="upcoming-heading" className="flex flex-col divide-y divide-border">
               {home.upcoming.map((feature) => (
                 <li key={feature.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
@@ -85,14 +90,15 @@ export function LandingView({ home, signOutAction }: LandingViewProps) {
                 </li>
               ))}
             </ul>
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <p className="text-sm text-muted-foreground">
-        Prototype. The credit bureau, KYC/AML, core banking, e-signature and disbursement services will be simulated;
+        Prototype. The credit bureau, KYC/AML, core banking, e-signature and disbursement services are simulated;
         nothing here connects to a real provider.
       </p>
+      {children}
     </main>
   );
 }

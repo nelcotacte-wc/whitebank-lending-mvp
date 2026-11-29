@@ -21,6 +21,7 @@ export const ProblemCode = {
   SelfCheckNotAllowed: 'SELF_CHECK_NOT_ALLOWED',
   RetryNotAvailable: 'RETRY_NOT_AVAILABLE',
   TooManySignInAttempts: 'TOO_MANY_SIGN_IN_ATTEMPTS',
+  TooManyModeChanges: 'TOO_MANY_MODE_CHANGES',
   DependencyUnavailable: 'DEPENDENCY_UNAVAILABLE',
   InternalError: 'INTERNAL_ERROR',
 } as const;
@@ -53,6 +54,7 @@ export const PROBLEMS: Readonly<Record<ProblemCode, ProblemDefinition>> = {
   SELF_CHECK_NOT_ALLOWED: { status: HTTP_STATUS.Forbidden, title: "You can't check your own booking" },
   RETRY_NOT_AVAILABLE: { status: HTTP_STATUS.Conflict, title: "This can't be retried" },
   TOO_MANY_SIGN_IN_ATTEMPTS: { status: HTTP_STATUS.TooManyRequests, title: 'Too many sign-in attempts' },
+  TOO_MANY_MODE_CHANGES: { status: HTTP_STATUS.TooManyRequests, title: 'Too many mode changes' },
   DEPENDENCY_UNAVAILABLE: { status: HTTP_STATUS.ServiceUnavailable, title: 'A required service is unavailable' },
   INTERNAL_ERROR: { status: HTTP_STATUS.InternalServerError, title: 'Something went wrong' },
 };

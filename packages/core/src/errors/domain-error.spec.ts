@@ -10,7 +10,23 @@ import {
   SelfApprovalNotAllowedError,
   SelfCheckNotAllowedError,
   SimulatedServiceUnavailableError,
+  TooManyModeChangesError,
 } from './domain-error';
+
+describe('TooManyModeChangesError (simulated-service-modes spec: mode changes are rate-limited)', () => {
+  it('carries its own code and the seconds to wait, and says how long to wait', () => {
+    const error = new TooManyModeChangesError(42);
+
+    expect(error).toBeInstanceOf(DomainError);
+    expect(error.code).toBe('TOO_MANY_MODE_CHANGES');
+    expect(error.retryAfterSeconds).toBe(42);
+    expect(error.detail).toBe('Too many mode changes. Wait 42 seconds before trying again.');
+  });
+
+  it('reads "1 second" for a one second wait', () => {
+    expect(new TooManyModeChangesError(1).detail).toContain('Wait 1 second before');
+  });
+});
 
 describe('RoleNotAllowedError', () => {
   it('uses the default wording with the role label', () => {

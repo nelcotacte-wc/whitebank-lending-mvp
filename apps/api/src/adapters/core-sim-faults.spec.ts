@@ -61,7 +61,7 @@ describe('SimulatedServiceFaults.setMode', () => {
   it.each(NON_CORE_SERVICES)('refuses timeout_after_commit for %s and keeps its mode', (service) => {
     const faults = new SimulatedServiceFaults();
 
-    expect(() => faults.setMode(service, 'timeout_after_commit')).toThrow(/only available for core_banking/);
+    expect(() => faults.setMode(service, 'timeout_after_commit')).toThrow(/is not offered by/);
     expect(faults.getMode(service)).toBe('normal');
   });
 
@@ -81,10 +81,10 @@ describe('SimulatedServiceFaults.setMode', () => {
 
   it('refuses timeout_after_commit for any other service in the seed', () => {
     expect(() => new SimulatedServiceFaults({ disbursement: 'timeout_after_commit' })).toThrow(
-      /only available for core_banking/,
+      /is not offered by/,
     );
     expect(() => new SimulatedServiceFaults({ credit_bureau: 'timeout_after_commit' })).toThrow(
-      /only available for core_banking/,
+      /is not offered by/,
     );
   });
 

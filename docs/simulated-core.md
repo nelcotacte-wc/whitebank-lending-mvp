@@ -9,8 +9,9 @@ free trial. Every result says so: it carries `simulated: true`, a `provider` nam
 
 The services and their ports are built in slice 4a (AIM-7 and AIM-8). The lending side calls
 them from the booking flow in slice 4b: booking submit and check, booking and payout retries,
-the case page and the booking exceptions list (see the booking section of the README). The
-admin control for the fault modes is AIM-9 (see [Not in this slice](#not-in-this-slice)).
+the case page and the booking exceptions list (see the booking section of the README).
+The tenant administrator switches the fault modes from the admin console while the API
+runs (see [Fault modes](#fault-modes)).
 
 ## What the services do and do not do
 
@@ -45,6 +46,7 @@ No account exists until a create request makes one. The `core_sim` schema has no
 | Shared ledger entity, request fingerprint, module and `CORE_SIM_ENTITIES` | `apps/api/src/adapters/core-sim/` |
 | Entities for the four tables | `apps/api/src/adapters/core-banking/`, `disbursement/` and `core-sim/processed-key.entity.ts` |
 | Fault modes | `apps/api/src/adapters/simulated-service-faults.ts` and `simulated-fault.ts` |
+| Runtime mode switch, its record and the admin endpoints | `apps/api/src/simulated-services/` and `packages/base/src/simulated-service-modes/` |
 | Start-up configuration | `apps/api/src/config/app-config.ts` |
 
 ## The ports
@@ -221,8 +223,10 @@ Due dates (assumption 4a-2):
 
 ## Fault modes
 
-Each service has one fault mode, set when the API starts and held in memory. The mode
-applies to every call to that service until the API restarts or a test changes it.
+Each service has one fault mode, held in memory. It starts as the value of its `SIM_*_MODE`
+variable (see below). The mode applies to every call that starts while it is set. The
+tenant administrator can change it while the API runs, and a restart returns it to the
+variable's value.
 
 | Mode | Core banking | Disbursement | What the caller gets |
 |---|---|---|---|
@@ -235,7 +239,7 @@ Reads and quotes follow the mode too. In `outage`, a read or quote fails at once
 `timeout` and `timeout_after_commit`, a read or quote waits until the caller's signal
 aborts, and stores nothing.
 
-The modes come from two variables, read by `loadAppConfig` in `apps/api/src/config/app-config.ts`:
+The start-up modes come from two variables, read by `loadAppConfig` in `apps/api/src/config/app-config.ts`:
 
 | Variable | Values | Default |
 |---|---|---|
@@ -250,9 +254,25 @@ The modes come from two variables, read by `loadAppConfig` in `apps/api/src/conf
   to the `api` service in `compose.yaml`. Compose reads the shell or `.env` value first.
   For example, `SIM_DISBURSEMENT_MODE=outage docker compose up -d api` starts the API with
   disbursement in outage, and running the same command without the variable sets it back to `normal`.
-- There is no HTTP endpoint to change a mode in this slice. Tests change it through
-  `SimulatedServiceFaults.setMode`, which the Nest container provides. AIM-9 adds the
-  admin control.
+- The tenant administrator changes a mode with `PUT /api/v1/admin/simulated-services/:service/mode`,
+  from the admin console. The change applies to calls that start after it is answered,
+  and it is recorded with who made it, when, from and to, and the tenant. A mode can be
+  changed only to one the service offers: `timeout_after_commit` is core banking's alone.
+- The endpoint accepts at most 10 change requests per administrator within 60 seconds.
+  Every change request from the tenant administrator counts, including one refused as
+  invalid (404 or 422) and one that sets the mode already set. A request without a session
+  or from another role is refused first (401 or 403) and does not count. A request over the limit
+  gets 429 `TOO_MANY_MODE_CHANGES` with a `Retry-After` header, and changes and records
+  nothing. The limit is kept in memory and counted in fixed 60-second windows.
+- The database refuses a mode-change record whose administrator is not in the record's
+  tenant. Migration `1796601600000-TieModeChangeActorToTenant` adds a composite foreign key
+  on the administrator and the tenant. A start-up record has no user, so it is not checked.
+- A restart returns every service to its `SIM_*_MODE` value. The API records that reset
+  for each tenant, with the start-up configuration as its source and no user.
+- The admin endpoint applies a change through the mode switch port after recording it.
+  Tests may also call `SimulatedServiceFaults.setMode` directly, which the Nest container
+  provides, to arrange a mode. Only tests call it directly: a direct call bypasses the
+  record, so production changes go through the endpoint.
 
 ### `timeout_after_commit` and the safe retry
 
@@ -314,6 +334,6 @@ These are numbered within this slice. The design notes (AIM-21) give the final n
 
 ## Not in this slice
 
-- **AIM-9:** the admin control that changes a fault mode while the API runs, and any
-  persistence of the mode across restarts. Until then a restart resets the mode to the
-  value in the configuration.
+- **More than one API instance:** each instance holds its own live mode in memory, and
+  modes are global, not per tenant. A second instance would need a shared store
+  (ADR-006, R2 and R5).
