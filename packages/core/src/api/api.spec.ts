@@ -21,6 +21,7 @@ describe('problem codes', () => {
     expect(PROBLEMS.TOO_MANY_SIGN_IN_ATTEMPTS.status).toBe(429);
     expect(PROBLEMS.TOO_MANY_MODE_CHANGES).toEqual({ status: 429, title: 'Too many mode changes' });
     expect(PROBLEMS.DEPENDENCY_UNAVAILABLE.status).toBe(503);
+    expect(PROBLEMS.RECHECK_NOT_AVAILABLE).toEqual({ status: 409, title: 'Re-check not available' });
     expect(problemType('ROLE_NOT_ALLOWED')).toBe('/problems/role-not-allowed');
   });
 
@@ -32,6 +33,7 @@ describe('problem codes', () => {
     ['NOT_APPROVABLE', '/problems/not-approvable'],
     ['OFFER_NOT_AVAILABLE', '/problems/offer-not-available'],
     ['RETRY_NOT_AVAILABLE', '/problems/retry-not-available'],
+    ['RECHECK_NOT_AVAILABLE', '/problems/recheck-not-available'],
   ] as const)('%s is a 409 with its own type', (code, type) => {
     expect(PROBLEMS[code].status).toBe(409);
     expect(problemType(code)).toBe(type);

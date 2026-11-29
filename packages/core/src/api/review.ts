@@ -1,4 +1,4 @@
-import type { ApplicationDetail, DecisionGrade } from './applications';
+import type { ApplicationDetail, DecisionGrade, SimulatedServiceKey } from './applications';
 import { formatPesos } from './format';
 
 // Framework-free types and wording for the recommendation, the approver's
@@ -50,19 +50,23 @@ export const NotApprovableReason = {
   IdentityNotVerified: 'identity_not_verified',
   /** The current recommendation is a decline, so it can't be approved. */
   RecommendedDecline: 'recommended_decline',
+  /** The current decision is a re-check that found a reason to decline (decision-recheck; design D8). */
+  RecheckDeclined: 'recheck_declined',
 } as const;
 export type NotApprovableReason = (typeof NotApprovableReason)[keyof typeof NotApprovableReason];
 
 /** The `detail` of a 409 NOT_APPROVABLE, by reason. */
 export const NOT_APPROVABLE_TEXT: Readonly<Record<NotApprovableReason, string>> = {
   no_grade:
-    "This case has no risk grade because the credit bureau was unavailable, so it can't be priced or approved. Recommend a decline; the applicant can apply again.",
+    "This case has no risk grade because the credit bureau was unavailable, so it can't be priced or approved yet. Re-check the credit bureau once it is back, or recommend a decline.",
   screening_not_run:
-    "The sanctions screening did not run because the KYC/AML service was unavailable, so this case can't be approved. Recommend a decline; the applicant can apply again.",
+    "The sanctions screening did not run because the KYC/AML service was unavailable, so this case can't be approved yet. Re-check KYC/AML once it is back, or recommend a decline.",
   identity_not_verified:
     "The applicant's identity was not verified, so this case can't be approved. Recommend a decline.",
   recommended_decline:
     'The loan officer recommended a decline. Return the case to change the recommendation, or decline it.',
+  recheck_declined:
+    "The re-check found a reason to decline this case, so it can't be approved. Recommend a decline.",
 };
 
 /** Wording for the other refusals and input problems of the review and offer steps, defined once. */
@@ -352,4 +356,9 @@ export interface CaseActions {
   readonly retryBooking: boolean;
   /** Loan operations on a BOOKED case whose latest payout attempt failed as `unavailable` or that has none. */
   readonly retryDisbursement: boolean;
+  /**
+   * The simulated services a loan officer may re-check now (AIM-27): on a REFERRED case whose current
+   * decision recorded the service as unavailable. Empty for every other role and case.
+   */
+  readonly recheck: readonly SimulatedServiceKey[];
 }

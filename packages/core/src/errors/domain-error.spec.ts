@@ -5,6 +5,8 @@ import {
   DomainError,
   NotApprovableError,
   OfferNotAvailableError,
+  RecheckNotAvailableError,
+  RecheckServiceUnavailableError,
   RetryNotAvailableError,
   RoleNotAllowedError,
   SelfApprovalNotAllowedError,
@@ -80,6 +82,38 @@ describe('SimulatedServiceUnavailableError', () => {
     const error = new SimulatedServiceUnavailableError('E-signature', 'timeout', REVIEW_MESSAGES.nothingRecorded);
 
     expect(error.detail).toBe('E-signature (simulated) is unavailable (timeout). Nothing was recorded. Try again shortly.');
+  });
+});
+
+describe('RecheckServiceUnavailableError (decision-recheck: "Bureau still in outage")', () => {
+  it('keeps the dependency code and says nothing was changed', () => {
+    const error = new RecheckServiceUnavailableError('Credit bureau', 'outage');
+
+    expect(error).toBeInstanceOf(DomainError);
+    expect(error.code).toBe('DEPENDENCY_UNAVAILABLE');
+    expect(error.unavailableCause).toBe('outage');
+    expect(error.detail).toBe(
+      'Credit bureau (simulated) is still unavailable (outage). Nothing was changed. Try again when it is back.',
+    );
+  });
+
+  it('names the timeout cause', () => {
+    expect(new RecheckServiceUnavailableError('KYC/AML', 'timeout').detail).toBe(
+      'KYC/AML (simulated) is still unavailable (timeout). Nothing was changed. Try again when it is back.',
+    );
+  });
+});
+
+describe('RecheckNotAvailableError (decision-recheck: "Case not referred")', () => {
+  it('carries its own code and the spec wording', () => {
+    const error = new RecheckNotAvailableError();
+
+    expect(error).toBeInstanceOf(DomainError);
+    expect(error.code).toBe('RECHECK_NOT_AVAILABLE');
+    expect(error.name).toBe('RecheckNotAvailableError');
+    expect(error.detail).toBe(
+      'A re-check is only for a referred case whose decision recorded this simulated service as unavailable.',
+    );
   });
 });
 
