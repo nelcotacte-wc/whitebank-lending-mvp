@@ -36,7 +36,7 @@ The product owner put this lane next on 2026-11-29 (`docs/product/decisions.md`,
   - tabular figures for money, and mono for references and timestamps;
   - table headers, row hover and one empty state;
   - display-font page titles.
-- **Shell (gated, can be dropped).** The 248 px dark sidebar replaces the header links in both consoles, and becomes a drawer below 860 px. It needs AIM-10 part 2 merged to main and then main merged into this branch, by about Sun 20:00. If the gate isn't met, the shell becomes a deferral.
+- **Shell: deferred (product owner, 2026-11-29).** The 248 px dark sidebar replaces the header links in both consoles, and becomes a drawer below 860 px. It needs AIM-10 part 2 merged to main and then main merged into this branch, by about Sun 20:00. The gate was not met, because AIM-10 part 2 has no branch, so the shell moves to a follow-up change reconciled with that lane. Design D14 is its brief.
 
 **AIM-29: UX hardening** (plan group 4)
 - **4a (the minimum):**
@@ -81,8 +81,7 @@ The product owner put this lane next on 2026-11-29 (`docs/product/decisions.md`,
   - contrast;
   - the navigable case page;
   - not-found and not-allowed pages with a way back;
-  - tap targets;
-  - the console shell.
+  - tap targets.
 
 ### Modified Capabilities
 - `automated-decision`: the reasons and the referral trigger appear with the outcome banner, and the banner is labelled as the automated decision once a person has decided (ADDED requirements; the existing banner wording stays).

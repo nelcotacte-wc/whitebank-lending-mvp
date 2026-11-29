@@ -56,8 +56,8 @@ Carries over unchanged: the images, the API as the only rule enforcer, tenant id
 | LND-NFR-010 | Pen test, scanning, ASVS | Scaled down | Security review on sensitive changes; secrets scan in CI. |
 | LND-NFR-011 | Reproducible decisions | Met | §7: stored inputs and versions, replay. |
 | LND-NFR-012 | Logs, metrics, tracing | Scaled down | Request id on every response and in error logs. No metrics or tracing. |
-| LND-NFR-013 | WCAG 2.1 AA borrower journeys | Scaled down | No borrower journey; staff screens labelled and usable at 360 px; not audited. |
-| LND-NFR-014 | Multi-language and currency | Deferred | PHP, en-PH and Asia/Manila only. |
+| LND-NFR-013 | WCAG 2.1 AA borrower journeys | Scaled down | No borrower journey. On the staff screens: every text and background token pair reaches AA, checked by a test; form errors are tied to their fields and announced; focus is visible on every link and control at 3:1 or more; colour never carries a state alone; case and "Back to" links are at least 44 px tall at 360 px; screens work at 360 px and 1280 px. Still not a formal accessibility audit, and the PRD's 10-minute application is not measured. |
+| LND-NFR-014 | Multi-language and currency | Deferred | PHP, en-PH and Asia/Manila only. Within that locale, one money format and one date format on every console page (LND-PLT-003 in part). |
 | LND-NFR-015 | Containerised, cloud-ready | Met in part | Dockerfiles and Compose; no cloud target. |
 | LND-NFR-016 | API-first, modular | Met in part | REST with a versioned contract: business endpoints under `/api/v1`, a new version only for a breaking change, the old one kept until both consoles move (ADR-005); OpenAPI docs outside production; modules and ports; one deployable API. |
 | LND-AIS-001 | Scoring outputs in 2 s p95 | Scaled down | In-process scorecard; no probability of default; not timed. |

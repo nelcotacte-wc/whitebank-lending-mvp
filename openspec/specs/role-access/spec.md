@@ -124,7 +124,7 @@ The system SHALL check, on every request, that the session's user still exists, 
 - **THEN** he is taken to the sign-in page with the message "Your session ended. Sign in again."
 
 ### Requirement: Each role lands on a console page that shows who is signed in
-After sign-in, the system SHALL show the user the landing page of their console, with the user's display name and role label. Features that arrive in later items SHALL be labelled as not built yet. The page SHALL work at phone width (360 px) and desktop width (1280 px).
+After sign-in, the system SHALL show the user the landing page of their console, with the user's display name and role label. Features that arrive later SHALL be labelled "Not in this release", with their label and no internal ticket key; when none are planned, the planned-features section SHALL not be shown. The page SHALL say, in the present tense, that the external services are simulated. The page SHALL work at phone width (360 px) and desktop width (1280 px).
 
 #### Scenario: Loan officer lands on the staff console
 - **GIVEN** Paolo Tan signs in to the staff console
@@ -137,8 +137,20 @@ After sign-in, the system SHALL show the user the landing page of their console,
 - **THEN** he sees the admin console landing page showing "Leo Santiago" and "Tenant administrator"
 
 #### Scenario: Not-yet-built features are labelled
-- **WHEN** any signed-in user views their landing page
-- **THEN** each feature planned for a later item appears as "Not built yet", with no working link
+- **GIVEN** a console with a feature planned for later
+- **WHEN** any signed-in user views its landing page
+- **THEN** each planned feature appears with its label and "Not in this release", with no working link
+- **AND** no internal ticket key (such as "AIM-9") appears anywhere on the page
+
+#### Scenario: Nothing planned
+- **GIVEN** a console with no feature planned for later
+- **WHEN** a signed-in user views its landing page
+- **THEN** no planned-features section is shown
+
+#### Scenario: Simulated services are stated
+- **GIVEN** any signed-in user
+- **WHEN** they view their landing page
+- **THEN** the page says that the credit bureau, KYC/AML, core banking, e-signature and disbursement services are simulated and that nothing connects to a real provider, in the present tense
 
 #### Scenario: Landing page at phone width
 - **GIVEN** a 360 px wide screen

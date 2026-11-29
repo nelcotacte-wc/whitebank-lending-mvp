@@ -87,7 +87,7 @@ flowchart LR
 | PRD element | MVP design | Mark and reason |
 |---|---|---|
 | Borrower apps and SDK (LND-INT-001, SS-*) | The loan officer records the borrower's acceptance and signature (A-15); `apps/web` is a labelled placeholder | Deferred: mechanics exclude a borrower-facing app |
-| One staff shell with configuration inside (PRD 5.1) | Staff console plus an admin console for the tenant administrator | MVP-only: AGENTS.md "Where to edit" names both apps; see G-9 |
+| One staff shell with configuration inside (PRD 5.1) | Staff console plus an admin console for the tenant administrator, each reached through header links and its landing page | MVP-only: AGENTS.md "Where to edit" names both apps; see G-9. A sidebar listing the pages a role can use is designed and Deferred (G-46) |
 | Integration hub (LND-IH-*) | A port per service, a simulated adapter, a fault switch, a caller deadline | Simulated; §12 |
 | WhiteBank core (P2, §9.3) | Separate `core_sim` schema reached only through the core and disbursement ports; it quotes, creates accounts with schedules, and pays out | Simulated, same database: MVP-only (G-16) |
 | Backoffice identity and audit (LND-PLT-001, PLT-004) | The API issues sessions for seeded staff (ADR-002); per-case append-only history | MVP-only; full audit log Deferred (G-27) |
@@ -96,7 +96,7 @@ flowchart LR
 
 ## 3. Containers
 
-**Answers:** LND-NFR-015, NFR-016; mechanics deliverable 1 (runnable application), std. 1 (rules on the backend), A-21 (no dev environment); ADR-005 (API versioning).
+**Answers:** LND-NFR-015, NFR-016, LND-PLT-003 in part (one look, one money and date format); mechanics deliverable 1 (runnable application), std. 1 (rules on the backend), A-21 (no dev environment); ADR-005 (API versioning).
 
 **Design:** two thin web consoles in front of one API that owns every rule, and one database. Consoles hold no secrets and make no decisions. The consoles call the API at a versioned base path, `/api/v1`; health and the API docs carry no version (ADR-005).
 
@@ -131,6 +131,8 @@ flowchart LR
 | `api` | Identity authority, roles, workflow, decisions, money, simulated adapters. Serves business endpoints under `/api/v1`, health at `/api/health` | `JWT_SECRET` (random per process when unset), DB credentials |
 | `backoffice` | Staff pages: case list, case page, capture, recommend, approve, accept, book | The session cookie only |
 | `admin` | Tenant administrator pages: each simulated service's fault mode, switched at runtime behind a confirmation, and the recent mode changes. The API decides who may switch (tenant administrator only) and records every change (ADR-006). The controls appear only while the API's `SIM_CONTROLS_ENABLED` setting is on, which it cannot be in production; while off, the page says so (ADR-006, second 2026-11-29 amendment) | The session cookie only |
+
+Both consoles take their look from one shared UI package: the design tokens, the fonts (open-licensed, served by each console, never fetched from a font service), the primitives, and the one money format and one date format. The consoles stay thin. They show what the API returns and decide nothing: a notice after an action is worded from the refreshed case, and an approver's next step comes from the API's answer about that approver's authority (§7, §9).
 
 API paths (ADR-005):
 
