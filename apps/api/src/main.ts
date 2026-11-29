@@ -3,13 +3,13 @@ import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
-import { APP_CREATE_OPTIONS, configureApp } from './bootstrap';
+import { APP_CREATE_OPTIONS, configureApp, createHttpAdapter } from './bootstrap';
 import { ConfigError, loadAppConfig } from './config/app-config';
 import { createAppLogger, describeError } from './logging/app-logger';
 
 async function bootstrap(): Promise<void> {
   const config = loadAppConfig(process.env);
-  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config), {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config), createHttpAdapter(), {
     ...APP_CREATE_OPTIONS,
     logger: createAppLogger(),
   });
