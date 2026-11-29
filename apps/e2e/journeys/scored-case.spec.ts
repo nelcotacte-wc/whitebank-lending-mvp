@@ -1,12 +1,31 @@
 import { type Page } from '@playwright/test';
-import { allocation, type ApplicantInput } from '../fixtures/applicants';
+import { allocation, type ApplicantInput, destinations } from '../fixtures/applicants';
 import { expect, test } from '../fixtures';
-import { submitApplication } from '../helpers/application';
+import { requireCaseUrl, submitApplication } from '../helpers/application';
 import { expectCasePage, historyTime, section, type ExpectedCase } from '../helpers/case-page';
 import { expectDecisionRecord, recordFact, runReplayCheckAndExpectMatch } from '../helpers/decision-record';
 import { screenshotEvidence } from '../helpers/evidence';
 import { expectEachOnScreen, expectNoHorizontalScroll } from '../helpers/layout';
-import { paolo } from '../helpers/users';
+import {
+  checkBookDisburse,
+  expectMakerSeesNoCheckAction,
+  type LoanFlowPlan,
+  type LoanHandover,
+  prepareOfferAndRecordAcceptance,
+  submitBooking,
+} from '../helpers/loan-journey';
+import {
+  acceptanceHistoryEntry,
+  automatedDecisionHistoryEntry,
+  CREATION_HISTORY_ENTRIES,
+  expectHistory,
+  expectLoanRecords,
+  loanHistoryEntries,
+  requireRecordsHandover,
+  type ScheduleGroup,
+} from '../helpers/loan-records';
+import { expectCaseStatus } from '../helpers/main-area';
+import { ella, marco, paolo } from '../helpers/users';
 import { PHONE_WIDTH } from '../viewports';
 
 // One serial group per width (design D6). Each scored applicant can be submitted once per stack,
@@ -97,15 +116,135 @@ async function expectHistoryOfAnAutoApprovedCase(page: Page): Promise<void> {
   }
 }
 
-function requireCaseUrl(caseUrl: string | undefined): string {
-  if (caseUrl === undefined) {
-    throw new Error('The auto-approved submission did not run, so there is no case to open.');
-  }
-  return caseUrl;
+/** The step that leaves the case address, for the message when a later step runs without it. */
+const SUBMISSION_STEP = 'auto-approved submission';
+
+/**
+ * What F1 carries from the automated decision to disbursement at one width (spec: browser-journeys,
+ * "F1 offer and acceptance at desktop width", "F1 at phone width", and the offer, booking and check sentences
+ * of loan-offer and loan-booking). Every figure is the spec's. The phone's confirmation sentences use the
+ * desktop sentences' wording with the phone figures: the spec words them once. The steps that use a plan are
+ * in helpers/loan-journey.ts, shared with F2.
+ */
+const mariaF1: LoanFlowPlan = {
+  applicant: 'Maria Santos',
+  slug: 'maria-santos',
+  destination: destinations.f1Desktop,
+  statusBeforeOffer: 'Auto-approved',
+  part: 1,
+  flow: 'f1',
+  acceptanceDifference: null,
+  offer: {
+    amount: '₱150,000.00',
+    tenor: '24 months',
+    instalments: '24 × ₱8,050.00',
+    totalOfPayments: '₱193,200.00',
+    processingFee: '₱3,000.00',
+    difference: null,
+  },
+  acceptanceSentence:
+    '₱150,000.00 over 24 months: 24 × ₱8,050.00. Total of payments ₱193,200.00. Processing fee ₱3,000.00. Simulated e-signature.',
+  bookingFigures: {
+    amountAndTerm: '₱150,000.00 over 24 months',
+    instalments: '24 × ₱8,050.00',
+    processingFee: '₱3,000.00',
+    netProceeds: '₱147,000.00',
+  },
+  submitSentence:
+    'Submit booking for Maria Santos: ₱150,000.00 over 24 months, 24 × ₱8,050.00. Net proceeds ₱147,000.00 after the ₱3,000.00 processing fee, paid to synthetic account 100200300401. A loan operations supervisor must check it.',
+  checkSentence:
+    'Book and disburse? Core banking (simulated) opens the loan account for ₱150,000.00 over 24 months, and ₱147,000.00 (net of the ₱3,000.00 processing fee) is paid to synthetic account 100200300401 (Simulated disbursement). Prepared by Marco Bautista.',
+  firstStep: 4,
+  fitsWithoutSideScroll: false,
+};
+
+const rafaelF1: LoanFlowPlan = {
+  applicant: 'Rafael Gomez',
+  slug: 'rafael-gomez',
+  destination: destinations.f1Phone,
+  statusBeforeOffer: 'Auto-approved',
+  part: 1,
+  flow: 'f1',
+  acceptanceDifference: null,
+  offer: {
+    amount: '₱250,000.00',
+    tenor: '36 months',
+    instalments: '35 × ₱10,444.44, then ₱10,444.60',
+    totalOfPayments: '₱376,000.00',
+    processingFee: '₱5,000.00',
+    difference: null,
+  },
+  acceptanceSentence:
+    '₱250,000.00 over 36 months: 35 × ₱10,444.44, then ₱10,444.60. Total of payments ₱376,000.00. Processing fee ₱5,000.00. Simulated e-signature.',
+  bookingFigures: {
+    amountAndTerm: '₱250,000.00 over 36 months',
+    instalments: '35 × ₱10,444.44, then ₱10,444.60',
+    processingFee: '₱5,000.00',
+    netProceeds: '₱245,000.00',
+  },
+  submitSentence:
+    'Submit booking for Rafael Gomez: ₱250,000.00 over 36 months, 35 × ₱10,444.44, then ₱10,444.60. Net proceeds ₱245,000.00 after the ₱5,000.00 processing fee, paid to synthetic account 100200300403. A loan operations supervisor must check it.',
+  checkSentence:
+    'Book and disburse? Core banking (simulated) opens the loan account for ₱250,000.00 over 36 months, and ₱245,000.00 (net of the ₱5,000.00 processing fee) is paid to synthetic account 100200300403 (Simulated disbursement). Prepared by Marco Bautista.',
+  firstStep: 5,
+  fitsWithoutSideScroll: true,
+};
+
+/**
+ * What the records step of F1 expects beyond the plan: the schedule lines and the last four digits of the
+ * destination, as browser-journeys words them ("F1 records at desktop width", "Records at phone width").
+ */
+interface F1Records {
+  readonly schedule: readonly ScheduleGroup[];
+  readonly destinationEnding: string;
+}
+
+const mariaRecords: F1Records = {
+  schedule: [{ lines: 24, instalment: '₱8,050.00', principalPart: '₱6,250.00', interestPart: '₱1,800.00' }],
+  destinationEnding: '0401',
+};
+
+const rafaelRecords: F1Records = {
+  schedule: [
+    { lines: 35, instalment: '₱10,444.44', principalPart: '₱6,944.44', interestPart: '₱3,500.00' },
+    { lines: 1, instalment: '₱10,444.60', principalPart: '₱6,944.60', interestPart: '₱3,500.00' },
+  ],
+  destinationEnding: '0403',
+};
+
+/**
+ * Ella Reyes opens the DISBURSED case: the loan account (the number from the check's notice), every schedule
+ * line, the disbursement and "Records agree", then the whole history, newest first, with the account number and
+ * the payout reference the panels show. The figures come from the plan, which the earlier steps asserted.
+ */
+async function expectF1Records(
+  page: Page,
+  plan: LoanFlowPlan,
+  records: F1Records,
+  handover: LoanHandover,
+  caseUrl: string,
+): Promise<void> {
+  const { signatureReference, loanAccount } = requireRecordsHandover(handover);
+  await page.goto(caseUrl);
+  await expectCaseStatus(page, 'Disbursed');
+
+  const { netProceeds, processingFee } = plan.bookingFigures;
+  const payoutReference = await expectLoanRecords(page, {
+    accountNumber: loanAccount,
+    schedule: records.schedule,
+    disbursement: { netAmount: netProceeds, processingFeeDeducted: processingFee, destination: plan.destination },
+  });
+  await expectHistory(page, [
+    ...loanHistoryEntries({ netAmount: netProceeds, processingFee, destinationEnding: records.destinationEnding, loanAccount, payoutReference }),
+    acceptanceHistoryEntry('Auto-approved', signatureReference),
+    automatedDecisionHistoryEntry('Auto-approved'),
+    ...CREATION_HISTORY_ENTRIES,
+  ]);
 }
 
 test.describe.serial('auto-approved case, decision record and replay at desktop width @desktop-only', () => {
   let caseUrl: string | undefined;
+  const handover: LoanHandover = {};
 
   test('each outcome at desktop width: Maria Santos is auto-approved with no reasons', async ({ as }) => {
     const { page } = await as(paolo);
@@ -114,28 +253,57 @@ test.describe.serial('auto-approved case, decision record and replay at desktop 
 
     await expectCasePage(page, maria.expected);
     await expectNoHorizontalScroll(page);
-    await screenshotEvidence(page, 'f1-auto-approved-maria-santos');
+    await screenshotEvidence(page, '1-01-f1-auto-approved-maria-santos');
   });
 
   test('decision record with simulated labels', async ({ as }) => {
     const { page } = await as(paolo);
-    await page.goto(requireCaseUrl(caseUrl));
+    await page.goto(requireCaseUrl(caseUrl, SUBMISSION_STEP));
 
     await expectDecisionRecord(page, { totalScore: maria.totalScore });
-    await screenshotEvidence(page, 'f1-decision-record-maria-santos');
+    await screenshotEvidence(page, '1-02-f1-decision-record-maria-santos');
   });
 
   test('replay check matches', async ({ as }) => {
     const { page } = await as(paolo);
-    await page.goto(requireCaseUrl(caseUrl));
+    await page.goto(requireCaseUrl(caseUrl, SUBMISSION_STEP));
 
     await runReplayCheckAndExpectMatch(page);
-    await screenshotEvidence(page, 'f1-replay-matches-maria-santos');
+    await screenshotEvidence(page, '1-03-f1-replay-matches-maria-santos');
+  });
+
+  test('F1 offer and acceptance at desktop width', async ({ as }) => {
+    const { page } = await as(paolo);
+    await prepareOfferAndRecordAcceptance(page, mariaF1, requireCaseUrl(caseUrl, SUBMISSION_STEP), handover);
+  });
+
+  test('F1 booking submitted at desktop width', async ({ as }) => {
+    const { page } = await as(marco);
+    await submitBooking(page, mariaF1, requireCaseUrl(caseUrl, SUBMISSION_STEP), handover);
+  });
+
+  test('The maker sees no check action', async ({ as }) => {
+    const { page } = await as(marco);
+    await page.goto(requireCaseUrl(caseUrl, SUBMISSION_STEP));
+    await expectMakerSeesNoCheckAction(page, mariaF1);
+  });
+
+  test('F1 checked, booked and disbursed at desktop width', async ({ as }) => {
+    const { page } = await as(ella);
+    await checkBookDisburse(page, mariaF1, requireCaseUrl(caseUrl, SUBMISSION_STEP), handover);
+  });
+
+  test('F1 records at desktop width', async ({ as }) => {
+    const { page } = await as(ella);
+    await expectF1Records(page, mariaF1, mariaRecords, handover, requireCaseUrl(caseUrl, SUBMISSION_STEP));
+    await expectDecisionRecord(page, { totalScore: maria.totalScore });
+    await screenshotEvidence(page, '4-01-records-case-page-maria-santos');
   });
 });
 
 test.describe.serial('auto-approved case, decision record and replay at phone width @phone-only', () => {
   let caseUrl: string | undefined;
+  const handover: LoanHandover = {};
 
   test('each outcome at phone width: Rafael Gomez is auto-approved with no reasons', async ({ as }) => {
     const { page } = await as(paolo);
@@ -144,28 +312,28 @@ test.describe.serial('auto-approved case, decision record and replay at phone wi
 
     await expectCasePage(page, rafael.expected);
     await expectNoHorizontalScroll(page);
-    await screenshotEvidence(page, 'f1-auto-approved-rafael-gomez');
+    await screenshotEvidence(page, '1-01-f1-auto-approved-rafael-gomez');
   });
 
   test('decision record with simulated labels', async ({ as }) => {
     const { page } = await as(paolo);
-    await page.goto(requireCaseUrl(caseUrl));
+    await page.goto(requireCaseUrl(caseUrl, SUBMISSION_STEP));
 
     await expectDecisionRecord(page, { totalScore: rafael.totalScore });
-    await screenshotEvidence(page, 'f1-decision-record-rafael-gomez');
+    await screenshotEvidence(page, '1-02-f1-decision-record-rafael-gomez');
   });
 
   test('replay check matches', async ({ as }) => {
     const { page } = await as(paolo);
-    await page.goto(requireCaseUrl(caseUrl));
+    await page.goto(requireCaseUrl(caseUrl, SUBMISSION_STEP));
 
     await runReplayCheckAndExpectMatch(page);
-    await screenshotEvidence(page, 'f1-replay-matches-rafael-gomez');
+    await screenshotEvidence(page, '1-03-f1-replay-matches-rafael-gomez');
   });
 
   test('decision record at phone width reads without sideways scrolling', async ({ as }) => {
     const { page } = await as(paolo);
-    await page.goto(requireCaseUrl(caseUrl));
+    await page.goto(requireCaseUrl(caseUrl, SUBMISSION_STEP));
     expect(page.viewportSize()?.width).toBe(PHONE_WIDTH);
 
     // The outcome, the amounts, the reasons, the decision record and the history are all on screen.
@@ -178,6 +346,32 @@ test.describe.serial('auto-approved case, decision record and replay at phone wi
       ['Decision outcome', 'Request and income', 'Decision summary', 'Decision record', 'History'].map((name) => section(page, name)),
     );
     await expectNoHorizontalScroll(page);
-    await screenshotEvidence(page, 'f1-decision-record-phone-rafael-gomez');
+    await screenshotEvidence(page, '1-04-f1-decision-record-phone-rafael-gomez');
+  });
+
+  test('F1 at phone width: Paolo Tan prepares the offer and records the acceptance', async ({ as }) => {
+    const { page } = await as(paolo);
+    expect(page.viewportSize()?.width).toBe(PHONE_WIDTH);
+    await prepareOfferAndRecordAcceptance(page, rafaelF1, requireCaseUrl(caseUrl, SUBMISSION_STEP), handover);
+  });
+
+  test('F1 at phone width: Marco Bautista submits the booking and sees no check action', async ({ as }) => {
+    const { page } = await as(marco);
+    await submitBooking(page, rafaelF1, requireCaseUrl(caseUrl, SUBMISSION_STEP), handover);
+    // The maker's line after submitting, on the page the submit left him on.
+    await expectMakerSeesNoCheckAction(page, rafaelF1);
+  });
+
+  test('F1 at phone width: Ella Reyes checks, books and disburses', async ({ as }) => {
+    const { page } = await as(ella);
+    await checkBookDisburse(page, rafaelF1, requireCaseUrl(caseUrl, SUBMISSION_STEP), handover);
+  });
+
+  test('Records at phone width: Rafael Gomez, the loan account, the payout and the history', async ({ as }) => {
+    const { page } = await as(ella);
+    expect(page.viewportSize()?.width).toBe(PHONE_WIDTH);
+    await expectF1Records(page, rafaelF1, rafaelRecords, handover, requireCaseUrl(caseUrl, SUBMISSION_STEP));
+    await expectNoHorizontalScroll(page);
+    await screenshotEvidence(page, '4-01-records-case-page-rafael-gomez');
   });
 });

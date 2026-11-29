@@ -1,3 +1,4 @@
+import { type Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { expectNoHorizontalScroll } from '../helpers/layout';
 import { consoleUrl, signIn, signInToLanding } from '../helpers/sign-in';
@@ -6,6 +7,16 @@ import { PHONE_WIDTH } from '../viewports';
 
 // These journeys type a password, so no trace is kept (design D8).
 test.use({ trace: 'off' });
+
+/**
+ * The landing page's two lines "Signed in as <name>" and "Role <role>", each matched in full. Scoped to those
+ * lines because the admin console also names the administrator in its recent mode changes, once a failure journey
+ * has switched a mode earlier in the run (AIM-10 part 2).
+ */
+async function expectSignedInAs(page: Page, name: string, role: string): Promise<void> {
+  await expect(page.getByRole('paragraph').filter({ hasText: /^Signed in as / })).toHaveText(`Signed in as ${name}`);
+  await expect(page.getByRole('paragraph').filter({ hasText: /^Role / })).toHaveText(`Role ${role}`);
+}
 
 const staffLanding: readonly { readonly user: SeededUser; readonly links: readonly string[] }[] = [
   { user: paolo, links: ['Case list', 'New application'] },
@@ -20,8 +31,7 @@ for (const { user, links } of staffLanding) {
     await signIn(page, user);
 
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
-    await expect(page.getByText(user.name, { exact: true })).toBeVisible();
-    await expect(page.getByText(user.role, { exact: true })).toBeVisible();
+    await expectSignedInAs(page, user.name, user.role);
     // Exactly these links, in this order, in the "Available now" list.
     await expect(page.getByRole('list', { name: 'Available now' }).getByRole('link')).toHaveText([...links]);
     await expectNoHorizontalScroll(page);
@@ -32,8 +42,7 @@ test('tenant administrator lands on the admin console', async ({ page }) => {
   await signIn(page, leo);
 
   await expect(page.getByRole('heading', { level: 1, name: 'Admin console' })).toBeVisible();
-  await expect(page.getByText('Leo Santiago', { exact: true })).toBeVisible();
-  await expect(page.getByText('Tenant administrator', { exact: true })).toBeVisible();
+  await expectSignedInAs(page, 'Leo Santiago', 'Tenant administrator');
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await expectNoHorizontalScroll(page);
 });
@@ -44,8 +53,7 @@ for (const user of SAVED_SESSION_USERS) {
     const { page } = await as(user);
     await page.goto('/');
 
-    await expect(page.getByText(user.name, { exact: true })).toBeVisible();
-    await expect(page.getByText(user.role, { exact: true })).toBeVisible();
+    await expectSignedInAs(page, user.name, user.role);
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     expect(page.viewportSize()?.width).toBe(PHONE_WIDTH);
     await expectNoHorizontalScroll(page);

@@ -53,3 +53,39 @@ export async function expectCaseCountTwice(page: Page, applicant: string, expect
     await expect(caseRows(page, applicant)).toHaveCount(expected);
   }
 }
+
+/**
+ * Guards a journey that continues another file's case (AIM-10 part 2, design D2): opens the case list and asserts,
+ * with retrying assertions, that the applicant has exactly these cases, each in exactly this status (the status
+ * pill's full text). If not, the failure message names the journey that should have left the cases that way, and the
+ * journey never works around the state. `statuses` has one entry per case, for example `['Disbursed', 'Disbursed']`.
+ */
+export async function expectApplicantState(
+  page: Page,
+  applicant: string,
+  statuses: readonly string[],
+  leftBy: string,
+): Promise<void> {
+  const message =
+    `${applicant} should have ${String(statuses.length)} case(s) on the case list (${statuses.join(', ')}), but does not: ` +
+    `${leftBy} did not leave it that way, or a journey already ran on this stack. Fix that failure first, or start from a fresh stack.`;
+  await openCaseList(page);
+  const rows = caseRows(page, applicant);
+  await expect(rows, message).toHaveCount(statuses.length);
+  for (const status of new Set(statuses)) {
+    const expected = statuses.filter((each) => each === status).length;
+    await expect(rows.filter({ has: page.getByText(status, { exact: true }) }), message).toHaveCount(expected);
+  }
+}
+
+/**
+ * The address of the applicant's one case, read from its reference link on the open case list. Call it after
+ * `expectApplicantState` has asserted the applicant has exactly one case.
+ */
+export async function applicantCaseAddress(page: Page, applicant: string): Promise<string> {
+  const href = await caseRows(page, applicant).getByRole('link', { name: /^APP-/ }).getAttribute('href');
+  if (href === null) {
+    throw new Error(`${applicant}'s row on the case list has no link to the case.`);
+  }
+  return new URL(href, page.url()).href;
+}

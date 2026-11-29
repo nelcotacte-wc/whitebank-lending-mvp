@@ -141,3 +141,19 @@ export async function submitApplication(
   const reference = await readCaseReference(page);
   return { caseUrl: page.url(), reference };
 }
+
+/**
+ * The value an earlier step of a serial group left for this one, or an error naming the step that did not run.
+ * One definition for every journey file (a step that failed skips the later ones, so this is a second guard).
+ */
+export function requireEarlierStep<T>(value: T | undefined, whatIsMissing: string, earlierStep: string): T {
+  if (value === undefined) {
+    throw new Error(`The ${earlierStep} did not run, so there is no ${whatIsMissing}.`);
+  }
+  return value;
+}
+
+/** The case address an earlier step left. `earlierStep` names that step, for example "referred submission". */
+export function requireCaseUrl(caseUrl: string | undefined, earlierStep: string): string {
+  return requireEarlierStep(caseUrl, 'case to open', earlierStep);
+}
