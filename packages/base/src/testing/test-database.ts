@@ -5,6 +5,7 @@ import { type AppRoleCredentials, ensureAppRole } from '../database/app-role';
 import { buildDataSourceOptions, type DatabaseConfig } from '../database/database-config';
 
 const SEEDED_TABLES = [
+  'simulated_service_mode_changes',
   'booking_attempts',
   'booking_request_outcomes',
   'booking_checks',

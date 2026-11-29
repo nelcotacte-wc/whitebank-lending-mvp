@@ -7,6 +7,8 @@ import { AddReviewOffersAndAcceptances1796169600000 } from './1796169600000-AddR
 import { AddDisbursementDestination1796256000000 } from './1796256000000-AddDisbursementDestination';
 import { AddBookings1796342400000 } from './1796342400000-AddBookings';
 import { ScopeBookingRequestKeysByTenant1796428800000 } from './1796428800000-ScopeBookingRequestKeysByTenant';
+import { AddSimulatedServiceModeChanges1796515200000 } from './1796515200000-AddSimulatedServiceModeChanges';
+import { TieModeChangeActorToTenant1796601600000 } from './1796601600000-TieModeChangeActorToTenant';
 
 /** Every migration, in order. */
 export const MIGRATIONS = [
@@ -19,4 +21,6 @@ export const MIGRATIONS = [
   AddDisbursementDestination1796256000000,
   AddBookings1796342400000,
   ScopeBookingRequestKeysByTenant1796428800000,
+  AddSimulatedServiceModeChanges1796515200000,
+  TieModeChangeActorToTenant1796601600000,
 ];
