@@ -293,9 +293,10 @@ sign in on the staff console (3001) and reach the case list from the landing pag
 | `POST /api/v1/applications` (needs an `Idempotency-Key` header; 201, or 200 with `Idempotent-Replayed: true` for a repeat) | loan officer |
 | `GET /api/v1/applications` (the cases in the caller's role view, newest first, at most 200) | loan officer, approver, loan operations, loan operations supervisor |
 | `GET /api/v1/applications?view=booking-exceptions` (within the caller's role view, the BOOKING_FAILED cases and the BOOKED cases with no successful payout, newest first, at most 200; each row carries `bookingException` with its `kind`, `label` and `cause`; any other `view` value answers 422 `VALIDATION_FAILED`) | loan operations and its supervisor; the loan officer also gets these rows, because its view holds every status; an approver gets an empty list; the tenant administrator gets 403 `ROLE_NOT_ALLOWED` |
-| `GET /api/v1/applications/:id` (the case, its decision and its history, newest first) | loan officer, approver, loan operations, loan operations supervisor |
+| `GET /api/v1/applications/:id` (the case, its decision and its history, newest first; `decision` is always the automated decision, `currentDecision` is the newest decision record, which differs only after a re-check, and `decisionRecords` lists them all) | loan officer, approver, loan operations, loan operations supervisor |
 | `GET /api/v1/applications/:id/decision-record/replay` (recomputes the decision from its stored inputs and versions) | loan officer, approver, loan operations, loan operations supervisor |
 | `POST /api/v1/applications/:id/recommendation` (needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | loan officer |
+| `POST /api/v1/applications/:id/recheck` (re-runs one unavailable simulated service on a referred case; needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | loan officer |
 | `POST /api/v1/applications/:id/approval-decision` (approve, decline or return a RECOMMENDED case; needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | approver |
 | `POST /api/v1/applications/:id/offer` (prepares the offer of an AUTO_APPROVED or APPROVED case from the simulated core's quote; no body and no `Idempotency-Key`; 201 with the offer, or 200 with the stored offer when the case already has one) | loan officer |
 | `POST /api/v1/applications/:id/offer-acceptance` (records that the borrower accepted the offer, signed with the simulated e-signature, and moves the case to OFFER_ACCEPTED; body `{ "version", "borrowerAccepted": true }`; needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | loan officer |
@@ -343,6 +344,26 @@ Errors, as RFC 9457 problem details:
 `GET /api/v1/applications/:id` lists the case's `recommendations` (newest first) and
 `actions.recommend`, which is true only for a loan officer on a REFERRED case.
 Recommendations are append-only: a case returned by an approver keeps its earlier ones.
+
+### Re-checking a referred case
+
+A loan officer re-runs only the simulated service that was unavailable on a REFERRED
+case; the result is appended as a new decision record, and the case stays REFERRED with
+its version raised by one. The body is `{ "service", "version" }`, where `service` is
+`credit_bureau` or `kyc_aml`, and `version` is the case version the page was rendered
+from. No case history entry is written. If the re-check finds a decline, the case stays
+REFERRED but can only be recommended for a decline; a person then closes it through the
+normal approver path.
+
+| Status and code | When |
+|---|---|
+| 403 `ROLE_NOT_ALLOWED` | the caller is not a loan officer |
+| 404 `NOT_FOUND` | no case with this id in the caller's tenant |
+| 409 `RECHECK_NOT_AVAILABLE` | the case is not REFERRED, its current decision did not record this service as unavailable, it was already re-checked, or it is recommended for a decline |
+| 409 `CONCURRENT_UPDATE` | the case changed since `version`; reload it |
+| 409 `IDEMPOTENCY_KEY_REUSED` | the key was used for another service, case or user |
+| 422 `VALIDATION_FAILED` | an unknown service, a missing or malformed `version`, an extra field, or a missing or invalid `Idempotency-Key` |
+| 503 `DEPENDENCY_UNAVAILABLE` | the service is still down (outage, or no answer within its timeout); nothing is stored and the key stays free for a retry |
 
 ### Approving, declining or returning a recommended case
 

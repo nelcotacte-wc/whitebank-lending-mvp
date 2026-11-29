@@ -594,7 +594,7 @@ describe('referral-recommendation: only a priced and screened case can be recomm
 
     const problem = expectProblem(response, 409, 'NOT_APPROVABLE');
     expect(problem.detail).toBe(
-      "This case has no risk grade because the credit bureau was unavailable, so it can't be priced or approved. Recommend a decline; the applicant can apply again.",
+      "This case has no risk grade because the credit bureau was unavailable, so it can't be priced or approved yet. Re-check the credit bureau once it is back, or recommend a decline.",
     );
     await expectUnchanged(mariaCase.id, before);
   });
@@ -649,7 +649,9 @@ describe('referral-recommendation: only a priced and screened case can be recomm
     const response = await recommend(mariaCase.id, approve(mariaCase.version));
 
     const problem = expectProblem(response, 409, 'NOT_APPROVABLE');
-    expect(problem.detail).toMatch(/sanctions screening did not run/i);
+    expect(problem.detail).toBe(
+      "The sanctions screening did not run because the KYC/AML service was unavailable, so this case can't be approved yet. Re-check KYC/AML once it is back, or recommend a decline.",
+    );
     await expectUnchanged(mariaCase.id, before);
   });
 
