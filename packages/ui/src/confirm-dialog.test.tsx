@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -161,6 +161,60 @@ describe('ConfirmDialog', () => {
     expect(screen.getByRole('button', { name: 'Return' })).toBeInTheDocument();
     await user.tab();
     expect(screen.getByRole('button', { name: 'Return' })).toHaveFocus();
+  });
+});
+
+describe('ConfirmDialog button order and style', () => {
+  function openDialog(confirmVariant?: 'primary' | 'destructive') {
+    render(
+      <ConfirmDialog
+        open
+        title="Decline this case?"
+        confirmLabel="Decline"
+        {...(confirmVariant ? { confirmVariant } : {})}
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      >
+        <p>Body</p>
+      </ConfirmDialog>,
+    );
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    const confirm = screen.getByRole('button', { name: 'Decline' });
+    return { cancel, confirm };
+  }
+
+  it('Cancel first at phone width: Cancel is the first button in reading order and focus starts on it', () => {
+    const { cancel, confirm } = openDialog();
+
+    const buttons = within(screen.getByRole('dialog')).getAllByRole('button');
+    expect(buttons[0]).toBe(cancel);
+    expect(buttons[1]).toBe(confirm);
+    expect(cancel).toHaveFocus();
+  });
+
+  it('Cancel first on screen at every width: the wrapper uses no reversed order at any breakpoint', () => {
+    const { cancel } = openDialog();
+
+    const wrapper = cancel.parentElement;
+    expect(wrapper?.className).not.toMatch(/reverse/);
+    expect(wrapper).toHaveClass('flex-col');
+    expect(wrapper).toHaveClass('sm:flex-row');
+  });
+
+  it('Cancel first at desktop width: Cancel comes before the destructive confirm button, and focus is on Cancel', () => {
+    const { cancel, confirm } = openDialog('destructive');
+
+    expect(cancel.compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(cancel).toHaveFocus();
+    expect(confirm).toHaveClass('bg-destructive');
+    expect(confirm).toHaveClass('text-destructive-foreground');
+  });
+
+  it('keeps the primary style for the confirm button unless it is told otherwise', () => {
+    const { confirm } = openDialog();
+
+    expect(confirm).toHaveClass('bg-primary');
+    expect(confirm).not.toHaveClass('bg-destructive');
   });
 });
 

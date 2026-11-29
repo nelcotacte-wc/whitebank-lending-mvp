@@ -78,9 +78,10 @@ describe('TonePill', () => {
     expect(tonePill.className).toBe(statusPill.className);
   });
 
-  it('gives the attention tone the info-soft tokens StatusPill uses for attention', () => {
+  // The console-ux delta (AIM-28) moved StatusPill's attention statuses to the warn tone, so the shared tokens follow.
+  it('gives the attention tone the warning-soft tokens StatusPill uses for attention', () => {
     render(<TonePill tone="attention">Label</TonePill>);
 
-    expect(screen.getByText('Label')).toHaveClass('bg-info-soft', 'text-info-soft-foreground');
+    expect(screen.getByText('Label')).toHaveClass('bg-warning-soft', 'text-warning-soft-foreground');
   });
 });

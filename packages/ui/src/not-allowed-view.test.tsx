@@ -25,11 +25,18 @@ describe('NotAllowedView (role-access: Page whose data the API refuses)', () => 
     expect(screen.getByRole('link', { name: 'Back to sign-in' })).toHaveAttribute('href', '/elsewhere');
   });
 
+  it('offers the given way back, with its label, instead of "Back to sign-in"', () => {
+    render(<NotAllowedView detail={DETAIL} backHref="/cases" backLabel="Back to cases" />);
+
+    expect(screen.getByRole('link', { name: 'Back to cases' })).toHaveAttribute('href', '/cases');
+    expect(screen.queryByRole('link', { name: 'Back to sign-in' })).not.toBeInTheDocument();
+  });
+
   it('shows no landing data: no user name, no upcoming list, no sign-out control', () => {
     render(<NotAllowedView detail={DETAIL} />);
 
     expect(screen.queryByText('Paolo Tan')).not.toBeInTheDocument();
-    expect(screen.queryByText('Not built yet')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Not in this release/)).not.toBeInTheDocument();
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
   });

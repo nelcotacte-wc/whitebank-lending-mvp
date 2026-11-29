@@ -1,34 +1,73 @@
 /* Design tokens for every WhiteBank web app. Apps import tailwindcss first, then this file,
    and add an @source line for packages/ui/src so classes used here are generated. */
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Fonts are wired by each app (next/font/local) through --font-manrope, --font-bricolage and
+     --font-jetbrains. The system stack sits inside var() as its fallback, so the declaration stays
+     valid while those variables are not defined. */
+  --font-sans: var(--font-manrope, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif);
+  --font-display: var(--font-bricolage, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif);
+  --font-mono: var(--font-jetbrains, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
 
-  --color-background: #ffffff;
-  --color-foreground: #0f172a;
+  /* Surfaces: slate 050 page, white cards, ink text. */
+  --color-background: #f5f5f9;
+  --color-foreground: #1e1e29;
   --color-card: #ffffff;
-  --color-card-foreground: #0f172a;
-  --color-primary: #1e3a8a;
+  --color-card-foreground: #1e1e29;
+
+  /* Primary is ink 900, hover is ink 800. */
+  --color-primary: #1e1e29;
+  --color-primary-hover: #2d2d3d;
   --color-primary-foreground: #ffffff;
-  --color-secondary: #e2e8f0;
-  --color-secondary-foreground: #0f172a;
-  --color-muted: #f1f5f9;
-  --color-muted-foreground: #475569;
-  --color-border: #cbd5e1;
-  --color-input: #64748b;
-  --color-ring: #2563eb;
-  --color-destructive: #b91c1c;
+
+  /* Slate scale: secondary is slate 200, muted is slate 100, border is slate 300.
+     Input borders use slate 500 so they reach 3:1 against white. */
+  --color-secondary: #dedee8;
+  --color-secondary-foreground: #1e1e29;
+  --color-muted: #ececf2;
+  --color-muted-foreground: #52526a;
+  --color-border: #c4c4d2;
+  --color-input: #6e6e86;
+
+  /* Focus ring is solid gold 700 (design D2), drawn 2 px wide with a 2 px offset in components. */
+  --color-ring: #a5631a;
+
+  /* Accent gold is a fill only (ink text on it). Gold text uses accent-text (#9d5e17), darker than gold 700 so it passes AA on the slate page too. */
+  --color-accent: #d88728;
+  --color-accent-foreground: #1e1e29;
+  /* The accent mixed 10% toward ink: the hover fill of the accent button. */
+  --color-accent-hover: #c57d28;
+  --color-accent-text: #9d5e17;
+  --color-accent-soft: #fbf3e3;
+  --color-accent-soft-foreground: #6b3f0c;
+
+  --color-success: #2e7d5b;
+  --color-success-foreground: #ffffff;
+  --color-success-soft: #e6f3ed;
+  --color-success-soft-foreground: #1d5139;
+
+  --color-warning: #a5631a;
+  --color-warning-foreground: #ffffff;
+  --color-warning-soft: #fbf3e3;
+  --color-warning-soft-foreground: #6b3f0c;
+
+  --color-info: #435289;
+  --color-info-foreground: #ffffff;
+  --color-info-soft: #eceff8;
+  --color-info-soft-foreground: #2f3a66;
+
+  --color-destructive: #b23138;
   --color-destructive-foreground: #ffffff;
-  --color-destructive-soft: #fef2f2;
-  --color-destructive-soft-foreground: #7f1d1d;
-  --color-info-soft: #eff6ff;
-  --color-info-soft-foreground: #1e3a8a;
+  --color-destructive-soft: #fbeced;
+  --color-destructive-soft-foreground: #8a1f26;
 
   /* Smallest height of a tappable control (about 44 px). Used as min-h-touch. */
   --spacing-touch: 2.75rem;
 
-  --radius-sm: 0.25rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --shadow-card: 0 1px 2px rgb(30 30 41 / 0.06), 0 2px 8px rgb(30 30 41 / 0.06);
 }
 
 @layer base {

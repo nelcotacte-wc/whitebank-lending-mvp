@@ -36,7 +36,7 @@ describe('ErrorView (role-access: Unexpected error on a console page)', () => {
   it('shows none of a console landing page: no name, no upcoming list, no "Sign out"', () => {
     render(<ErrorView detail="x" requestId="r-1" />);
 
-    expect(screen.queryByText('Not built yet')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Not in this release/)).not.toBeInTheDocument();
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
   });
@@ -69,5 +69,20 @@ describe('ErrorView (role-access: Unexpected error on a console page)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('<script>alert(1)</script>');
     expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeVisible();
     expect(document.querySelector('script, img')).toBeNull();
+  });
+
+  it('shows the given title and a link to the given way out instead of "Try again"', () => {
+    render(<ErrorView title="Case not found" detail="No such case." action={{ href: '/cases', label: 'Back to cases' }} />);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Case not found' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to cases' })).toHaveAttribute('href', '/cases');
+    expect(screen.queryByRole('link', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('keeps "Something went wrong" and the retry link when no title or action is given', () => {
+    render(<ErrorView detail="x" retryHref="/cases/1" />);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Something went wrong' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/cases/1');
   });
 });

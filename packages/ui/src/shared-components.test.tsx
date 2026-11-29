@@ -154,9 +154,10 @@ describe('RuleResultList', () => {
     render(<RuleResultList rules={rules} />);
     const items = screen.getAllByRole('listitem');
     expect(items).toHaveLength(4);
-    expect(within(items[0]!).getByText('Pass')).toBeVisible();
-    expect(within(items[1]!).getByText('Fail')).toBeVisible();
-    expect(within(items[2]!).getByText('Warning')).toBeVisible();
+    // Rows come Fail, Warning, Pass, then Not evaluated (console-ux "Failing rules first, all rules shown").
+    expect(within(items[0]!).getByText('Fail')).toBeVisible();
+    expect(within(items[1]!).getByText('Warning')).toBeVisible();
+    expect(within(items[2]!).getByText('Pass')).toBeVisible();
     expect(within(items[3]!).getByText('Not evaluated')).toBeVisible();
   });
 
@@ -267,7 +268,7 @@ describe('HistoryTimeline', () => {
     expect(within(items[2]!).getByText('Paolo Tan')).toBeVisible();
     expect(within(items[2]!).getByText('Loan officer')).toBeVisible();
     expect(within(items[0]!).getByText('Auto-approved by decision record 1.')).toBeVisible();
-    expect(within(items[0]!).getByText(/Nov 28, 2026/)).toHaveAttribute('datetime', '2026-11-28T01:00:02.000Z');
+    expect(within(items[0]!).getByText(/28 Nov 2026/)).toHaveAttribute('datetime', '2026-11-28T01:00:02.000Z');
     expect(within(items[0]!).getByText(/\(Manila\)/)).toBeVisible();
   });
 

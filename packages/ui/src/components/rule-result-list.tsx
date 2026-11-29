@@ -7,7 +7,6 @@ import {
   type RuleResult,
   type RuleResultView,
 } from '@whitebank-lending-mvp/core/api';
-import { CircleAlert, CircleCheck, CircleMinus, CircleX, type LucideIcon } from 'lucide-react';
 import { cn } from '../lib/cn';
 
 export interface RuleResultListProps {
@@ -15,11 +14,12 @@ export interface RuleResultListProps {
   readonly className?: string;
 }
 
-const RESULTS: Readonly<Record<RuleResult, { readonly label: string; readonly icon: LucideIcon; readonly className: string }>> = {
-  pass: { label: 'Pass', icon: CircleCheck, className: 'bg-secondary text-secondary-foreground' },
-  fail: { label: 'Fail', icon: CircleX, className: 'border border-destructive bg-destructive-soft text-destructive-soft-foreground' },
-  warn: { label: 'Warning', icon: CircleAlert, className: 'border border-border bg-info-soft text-info-soft-foreground' },
-  not_evaluated: { label: 'Not evaluated', icon: CircleMinus, className: 'border border-border text-muted-foreground' },
+/** The glyph is decoration (aria-hidden); the result word beside it is the signal. */
+const RESULTS: Readonly<Record<RuleResult, { readonly label: string; readonly glyph: string; readonly className: string }>> = {
+  pass: { label: 'Pass', glyph: '✓', className: 'bg-success-soft text-success-soft-foreground' },
+  fail: { label: 'Fail', glyph: '✕', className: 'bg-destructive-soft text-destructive-soft-foreground' },
+  warn: { label: 'Warning', glyph: '!', className: 'bg-warning-soft text-warning-soft-foreground' },
+  not_evaluated: { label: 'Not evaluated', glyph: '–', className: 'bg-muted text-muted-foreground' },
 };
 
 const KINDS: Readonly<Record<RuleKind, string>> = {
@@ -58,21 +58,31 @@ function formatRuleValue(id: RuleId, value: string): string {
   return value;
 }
 
-/** Every rule that was run, with its result and the value it was checked against. */
+/** Fail first, then Warning, then Pass, so the rules that need attention come first. */
+const RESULT_ORDER: Readonly<Record<RuleResult, number>> = { fail: 0, warn: 1, pass: 2, not_evaluated: 3 };
+
+/** The rules in result order. Rules with the same result keep the order they came in (the sort is stable). */
+function inResultOrder(rules: readonly RuleResultView[]): readonly RuleResultView[] {
+  return [...rules].sort((a, b) => RESULT_ORDER[a.result] - RESULT_ORDER[b.result]);
+}
+
+/** Every rule that was run, failing and warning ones first, with its result and the value it was checked against. */
 export function RuleResultList({ rules, className }: RuleResultListProps) {
   if (rules.length === 0) {
     return <p className={cn('text-sm text-muted-foreground', className)}>No rules were recorded for this decision.</p>;
   }
   return (
     <ul className={cn('flex flex-col gap-2', className)}>
-      {rules.map((rule) => {
-        const { label, icon: Icon, className: tone } = RESULTS[rule.result];
+      {inResultOrder(rules).map((rule) => {
+        const { label, glyph, className: tone } = RESULTS[rule.result];
         return (
           <li key={rule.id} className="flex flex-col gap-1 rounded-md border border-border p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="min-w-0 break-words text-sm font-medium">{RULE_LABELS[rule.id]}</span>
-              <span className={cn('inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 text-sm font-medium', tone)}>
-                <Icon aria-hidden="true" className="size-4 shrink-0" />
+              <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-sm font-medium', tone)}>
+                <span aria-hidden="true" className="font-semibold">
+                  {glyph}
+                </span>
                 {label}
               </span>
             </div>

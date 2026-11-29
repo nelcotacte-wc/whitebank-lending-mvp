@@ -16,7 +16,7 @@ export function ReasonList({ reasons, className }: ReasonListProps) {
       {reasons.map((reason) => (
         <li key={reason.code} className="flex flex-col gap-1 rounded-md border border-border p-3">
           <span className="break-words text-sm">{reason.text}</span>
-          <code className="break-all text-xs text-muted-foreground">{reason.code}</code>
+          <code className="inline-flex self-start break-all rounded-sm bg-muted px-1.5 py-0.5 text-sm text-muted-foreground">{reason.code}</code>
         </li>
       ))}
     </ul>
