@@ -64,8 +64,27 @@ const CONSENTS = (['credit_bureau_check', 'data_processing', 'terms_and_conditio
   recordedBy: 'Paolo Tan',
 }));
 
+/** The case's only decision record is the automated one, so the current decision is the same record (AIM-27). */
+function withAutomatedRecord(
+  detail: Omit<ApplicationDetail, 'currentDecision' | 'decisionRecords'>,
+): ApplicationDetail {
+  return {
+    ...detail,
+    currentDecision: {
+      ...detail.decision,
+      id: '7e000000-0000-4000-8000-000000002099',
+      kind: 'automated',
+      sequence: 1,
+      supersedesId: null,
+      recheckedService: null,
+      requestedBy: null,
+    },
+    decisionRecords: [],
+  };
+}
+
 /** Joel Reyes, F2: referred, score 612, grade C. */
-const JOEL: ApplicationDetail = {
+const JOEL: ApplicationDetail = withAutomatedRecord({
   id: '22222222-2222-4222-8222-222222222222',
   reference: 'APP-1002',
   status: 'REFERRED',
@@ -141,7 +160,7 @@ const JOEL: ApplicationDetail = {
   recommendations: [],
   approverDecisions: [],
   viewerAuthority: null,
-  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false },
+  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false, recheck: [] },
   pricing: null,
   offer: null,
   acceptance: null,
@@ -149,10 +168,10 @@ const JOEL: ApplicationDetail = {
   loanAccount: null,
   disbursement: null,
   recordsAgree: null,
-};
+});
 
 /** Ramon Cruz: a sanctions match, auto-declined without a score. */
-const RAMON: ApplicationDetail = {
+const RAMON: ApplicationDetail = withAutomatedRecord({
   ...JOEL,
   id: '33333333-3333-4333-8333-333333333333',
   reference: 'APP-1003',
@@ -168,7 +187,7 @@ const RAMON: ApplicationDetail = {
     scoreBreakdown: null,
     services: [BUREAU, { ...KYC, details: { sanctionsMatch: true } }],
   },
-};
+});
 
 const MATCH: ReplayResultData = {
   matches: true,

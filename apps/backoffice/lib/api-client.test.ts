@@ -15,6 +15,7 @@ import {
   listApplications,
   listBookingExceptions,
   prepareOffer,
+  recheckApplication,
   recommendApplication,
   signIn,
   submitApplication,
@@ -232,7 +233,7 @@ const REQUEST = {
 
 const VERSIONS = { product: 'Personal loan v1', ruleSet: 'rules-v1', scorecard: 'scorecard-v1', engine: 'engine-v1' };
 
-const DETAIL = {
+const DETAIL_BASE = {
   id: CASE_ID,
   reference: 'APP-0001',
   status: 'AUTO_APPROVED',
@@ -308,7 +309,22 @@ const DETAIL = {
   loanAccount: null,
   disbursement: null,
   recordsAgree: null,
-  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false },
+  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false, recheck: [] },
+};
+
+/** The case's only decision record is the automated one, so its current decision is that record (AIM-27). */
+const DETAIL = {
+  ...DETAIL_BASE,
+  currentDecision: {
+    ...DETAIL_BASE.decision,
+    id: '7e000000-0000-4000-8000-000000002001',
+    kind: 'automated',
+    sequence: 1,
+    supersedesId: null,
+    recheckedService: null,
+    requestedBy: null,
+  },
+  decisionRecords: [],
 };
 
 const SUMMARY = {
@@ -667,7 +683,7 @@ const REVIEWED = {
     },
   ],
   viewerAuthority: { maxAmount: '250000.00', grades: ['A', 'B', 'C'], covers: true, reason: null },
-  actions: { recommend: false, decide: true, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false },
+  actions: { recommend: false, decide: true, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false, recheck: [] },
 };
 
 describe('getApplication with the review fields', () => {
@@ -678,7 +694,7 @@ describe('getApplication with the review fields', () => {
 
     expect(result.recommendations?.[0]).toMatchObject({ decision: 'counter_offer', amount: '120000.00', tenorMonths: 36 });
     expect(result.viewerAuthority).toEqual({ maxAmount: '250000.00', grades: ['A', 'B', 'C'], covers: true, reason: null });
-    expect(result.actions).toEqual({ recommend: false, decide: true, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false });
+    expect(result.actions).toEqual({ recommend: false, decide: true, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false, recheck: [] });
   });
 
   it('rejects a recommendation with an unknown reason code', async () => {
@@ -766,6 +782,59 @@ describe('recommendApplication', () => {
   });
 });
 
+describe('recheckApplication', () => {
+  const BODY = { service: 'credit_bureau', version: 3 } as const;
+  const KEY = '55555555-5555-4555-8555-555555555555';
+
+  it('posts the service and version with the bearer token and the idempotency key, and returns the case', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { case: { ...DETAIL, status: 'REFERRED' } }));
+
+    const result = await recheckApplication(CASE_ID, BODY, KEY);
+
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe(`http://api.test:3000${API_V1_BASE_PATH}/applications/${CASE_ID}/recheck`);
+    expect(init?.method).toBe('POST');
+    expect(init?.headers).toMatchObject({ Authorization: 'Bearer jwt-token', 'Idempotency-Key': KEY });
+    expect(JSON.parse(init?.body as string)).toEqual(BODY);
+    expect(result.status).toBe('REFERRED');
+    expect(result.currentDecision.kind).toBe('automated');
+  });
+
+  it.each([
+    [409, 'RECHECK_NOT_AVAILABLE', ProblemCode.RecheckNotAvailable],
+    [409, 'CONCURRENT_UPDATE', ProblemCode.ConcurrentUpdate],
+    [409, 'IDEMPOTENCY_KEY_REUSED', ProblemCode.IdempotencyKeyReused],
+  ])('maps a %i %s refusal keeping its detail', async (status, code, expected) => {
+    fetchMock.mockResolvedValue(problem(status, code, 'Refused.'));
+
+    const result = await failureOf(recheckApplication(CASE_ID, BODY, KEY));
+
+    expect(result).toMatchObject({ status, code: expected, detail: 'Refused.' });
+  });
+
+  it('maps a 503 with the API detail and the request id', async () => {
+    const detail = 'Credit bureau (simulated) is still unavailable (outage). Nothing was changed. Try again when it is back.';
+    fetchMock.mockResolvedValue(problem(503, 'DEPENDENCY_UNAVAILABLE', detail));
+
+    const result = await failureOf(recheckApplication(CASE_ID, BODY, KEY));
+
+    expect(result).toMatchObject({ status: 503, code: ProblemCode.DependencyUnavailable, detail, requestId: 'req-1' });
+  });
+
+  it('maps a 422 with its field errors', async () => {
+    fetchMock.mockResolvedValue(
+      problem(422, 'VALIDATION_FAILED', 'The request has invalid input', {
+        errors: [{ field: 'service', message: 'Choose the credit bureau or KYC/AML.' }],
+      }),
+    );
+
+    const result = await failureOf(recheckApplication(CASE_ID, BODY, KEY));
+
+    expect(result).toMatchObject({ status: 422, code: ProblemCode.ValidationFailed });
+    expect(result.fieldErrors).toEqual([{ field: 'service', message: 'Choose the credit bureau or KYC/AML.' }]);
+  });
+});
+
 describe('decideApplication', () => {
   const KEY = '44444444-4444-4444-8444-444444444444';
 
@@ -837,7 +906,7 @@ const OFFERED = {
   ...DETAIL,
   status: 'APPROVED',
   offer: OFFER,
-  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: true, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false },
+  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: true, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false, recheck: [] },
 };
 
 describe('getApplication with the offer and acceptance', () => {

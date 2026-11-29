@@ -5,6 +5,8 @@ import { hasReviewHistory } from './review-summaries';
 
 /** Which of the case page's optional panels this case shows. */
 export interface ShownPanels {
+  /** The re-check panel: the viewer may re-check at least one simulated service now. */
+  readonly recheck: boolean;
   readonly recommendation: boolean;
   readonly approver: boolean;
   readonly reviewHistory: boolean;
@@ -25,6 +27,7 @@ export interface ShownPanels {
  */
 export function shownPanels(application: ApplicationDetail): ShownPanels {
   return {
+    recheck: application.actions.recheck.length > 0,
     recommendation: application.actions.recommend,
     approver: application.actions.decide,
     reviewHistory: hasReviewHistory(application),

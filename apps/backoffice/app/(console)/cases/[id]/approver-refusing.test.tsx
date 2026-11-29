@@ -29,7 +29,7 @@ import { CaseDetailView } from './case-detail-view';
 const KEY = '33333333-3333-4333-8333-333333333333';
 const DESTRUCTIVE = ['bg-destructive', 'text-destructive-foreground'];
 
-const NO_ACTIONS = { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false } as const;
+const NO_ACTIONS = { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false, recheck: [] } as const;
 const WITHIN: ViewerAuthorityView = { maxAmount: '250000.00', grades: ['A', 'B', 'C'], covers: true, reason: null };
 
 const COUNTER_OFFER: RecommendationView = {

@@ -55,7 +55,7 @@ const acceptMock = vi.mocked(acceptOffer);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-const NO_ACTIONS = { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false };
+const NO_ACTIONS = { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false, recheck: [] };
 const CAN_PREPARE = { ...NO_ACTIONS, prepareOffer: true };
 const CAN_ACCEPT = { ...NO_ACTIONS, acceptOffer: true };
 

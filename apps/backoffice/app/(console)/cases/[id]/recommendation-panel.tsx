@@ -14,6 +14,7 @@ import { Button, ConfirmDialog, GradeBadge, Input, Label, Select } from '@whiteb
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
 import { recommendAction } from './actions';
 import { useReportingAction } from './case-notices';
+import { currentFigures } from './current-decision';
 import { PanelCard } from './panel-card';
 import {
   Field,
@@ -97,7 +98,9 @@ function ChoiceOption({
  * entered stays on an error and on cancel.
  */
 export function RecommendationPanel({ application, idempotencyKey }: RecommendationPanelProps) {
-  const automated = application.decision.recommendedTerms;
+  // The current decision: after a re-check, the automated recommendation is the re-check's (design D9).
+  const current = currentFigures(application);
+  const automated = current.recommendedTerms;
   const automatedAmount = automated?.amount ?? null;
   const [state, formAction, isPending] = useActionState(useReportingAction(recommendAction, 'recommend'), INITIAL_REVIEW_STATE);
   const formRef = useRef<HTMLFormElement>(null);
@@ -160,10 +163,10 @@ export function RecommendationPanel({ application, idempotencyKey }: Recommendat
         <p className="break-words">
           {automatedAmount !== null ? automatedTermsText(automated) : (automated?.note ?? 'No recommended terms.')}
         </p>
-        {application.decision.grade ? (
+        {current.grade ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <span aria-hidden="true">Grade</span>
-            <GradeBadge grade={application.decision.grade} />
+            <GradeBadge grade={current.grade} />
           </p>
         ) : null}
         <SimulatedServicesNote />

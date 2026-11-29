@@ -15,11 +15,13 @@ import {
   isReviewReasonCode,
   PROBLEMS,
   ProblemCode,
+  RECHECK_SERVICES,
   RECOMMEND_DECISIONS,
   type RecommendDecision,
   type RecommendRequest,
   type ReviewReasonCode,
   REVIEW_MESSAGES,
+  type SimulatedServiceKey,
   WHOLE_NUMBER_PATTERN,
 } from '@whitebank-lending-mvp/core/api';
 import { sessionEndReasonFor } from '@whitebank-lending-mvp/ui';
@@ -32,6 +34,7 @@ import {
   checkBooking,
   decideApplication,
   prepareOffer,
+  recheckApplication,
   recommendApplication,
   retryBooking,
   retryDisbursement,
@@ -42,6 +45,7 @@ import {
   APPROVER_FIELDS,
   BOOKING_FIELDS,
   INITIAL_REVIEW_STATE,
+  RECHECK_FIELDS,
   RECOMMENDATION_FIELDS,
   type ReviewActionState,
 } from './review-state';
@@ -251,6 +255,49 @@ export async function recommendAction(_previous: ReviewActionState, formData: Fo
       endSession(error);
     }
     return stateFor(error, RECOMMENDATION_FIELDS);
+  }
+  revalidatePath(`/cases/${applicationId}`);
+  return INITIAL_REVIEW_STATE;
+}
+
+/**
+ * What the API said about a re-check. A 503 (the simulated service is still down) and a RECHECK_NOT_AVAILABLE carry the
+ * API's own sentence, which already says what was and was not done and what to do, so it is shown as it is. Everything
+ * else reads as for the other review actions.
+ */
+function recheckStateFor(error: ApiProblem): ReviewActionState {
+  if (error.code === ProblemCode.DependencyUnavailable) {
+    return refused({ message: error.detail, reload: false, ...(error.requestId ? { requestId: error.requestId } : {}) });
+  }
+  if (error.code === ProblemCode.RecheckNotAvailable) {
+    return refused({ message: error.detail, reload: true, ...(error.requestId ? { requestId: error.requestId } : {}) });
+  }
+  return stateFor(error, RECHECK_FIELDS);
+}
+
+/**
+ * A loan officer's re-check of one simulated service on a REFERRED case. Server Actions are public endpoints, so the
+ * shape of the input is checked again here and the API decides every rule. A success revalidates the case page, which
+ * then shows the re-check record; a refusal is returned for the panel to show.
+ */
+export async function recheckAction(_previous: ReviewActionState, formData: FormData): Promise<ReviewActionState> {
+  const identity = identityFrom(formData);
+  const service = z.enum(RECHECK_SERVICES as [SimulatedServiceKey, ...SimulatedServiceKey[]]).safeParse(text(formData, 'service'));
+  if (!identity.success || !service.success) {
+    return refused({ message: EXPIRED_DETAIL, reload: true });
+  }
+  const { applicationId, idempotencyKey, version } = identity.data;
+
+  try {
+    await recheckApplication(applicationId, { service: service.data, version }, idempotencyKey);
+  } catch (error) {
+    if (!(error instanceof ApiProblem)) {
+      throw error;
+    }
+    if (error.status === HTTP_STATUS.Unauthorized) {
+      endSession(error);
+    }
+    return recheckStateFor(error);
   }
   revalidatePath(`/cases/${applicationId}`);
   return INITIAL_REVIEW_STATE;

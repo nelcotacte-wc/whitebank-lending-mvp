@@ -15,6 +15,7 @@ import { Alert, Button, ConfirmDialog, Label, ReasonList, Select } from '@whiteb
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
 import { approverDecisionAction } from './actions';
 import { useReportingAction } from './case-notices';
+import { currentFigures } from './current-decision';
 import { PanelCard } from './panel-card';
 import {
   Field,
@@ -70,7 +71,8 @@ const KEPT_WITH_DECLINE_OR_RETURN_HINT = 'The reason and note are kept with a de
  * entered stays on an error and on cancel.
  */
 export function ApproverPanel({ application, idempotencyKey, monthlyRatePercent }: ApproverPanelProps) {
-  const { decision: record } = application;
+  // The current decision: the grade and terms the approver sees are the newest record's (design D9).
+  const record = currentFigures(application);
   const recommendation = application.recommendations[0] ?? null;
   const authority = application.viewerAuthority;
   const [state, formAction, isPending] = useActionState(useReportingAction(approverDecisionAction, approverKind), INITIAL_REVIEW_STATE);

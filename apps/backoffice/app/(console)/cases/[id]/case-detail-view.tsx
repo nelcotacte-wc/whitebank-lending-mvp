@@ -3,6 +3,7 @@ import {
   APPLICATION_STATUS_LABELS,
   CONSENT_CHANNEL_LABELS,
   CONSENT_LABELS,
+  DecisionRecordKind,
   EMPLOYMENT_TYPE_LABELS,
   formatPercent,
   NO_RECOMMENDED_AMOUNT_NOTE,
@@ -41,11 +42,15 @@ import { LoanAccountPanel } from './loan-account-panel';
 import { personDecisionLine } from './notice-text';
 import { OfferPanel } from './offer-panel';
 import { PanelCard } from './panel-card';
+import { currentFigures } from './current-decision';
+import { RecheckNoticeSourceProvider } from './recheck-notice-source';
+import { RecheckPanel } from './recheck-panel';
+import { EarlierDecisionRecords, RecheckResult } from './recheck-record-summary';
 import { RecommendationPanel } from './recommendation-panel';
 import { RecordsAgreePanel } from './records-agree-panel';
 import { ReviewHistory } from './review-summaries';
 import { SECTION_IDS } from './section-ids';
-import { moneyDetailAmount, serviceDetailText } from './service-detail-text';
+import { availabilityText, moneyDetailAmount, serviceDetailText } from './service-detail-text';
 import { shownPanels } from './shown-panels';
 
 export interface CaseDetailViewProps {
@@ -60,14 +65,6 @@ export interface CaseDetailViewProps {
 function humanize(key: string): string {
   const words = key.replace(/([A-Z])/g, ' $1').replace(/[_-]+/g, ' ').trim().toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-/** "Answered", or "Unavailable (simulated outage)" when the simulated service did not answer. */
-function availabilityText(result: ServiceResultView): string {
-  if (result.availability === 'available') {
-    return 'Answered';
-  }
-  return result.cause ? `Unavailable (simulated ${result.cause})` : 'Unavailable';
 }
 
 /** A money detail reads as pesos with tabular figures; any other detail is shown as it arrived. */
@@ -127,8 +124,11 @@ function RecommendedTerms({ terms }: { readonly terms: ApplicationDetail['decisi
 
 /** The whole case: header facts, outcome, request, consents, decision, decision record and history. */
 export function CaseDetailView({ application, replay, idempotencyKey }: CaseDetailViewProps) {
-  const { decision } = application;
-  const { inputs, derived, versions } = decision;
+  // The banner and the record's outcome stay on the automated decision; the figures read the current one (design D9).
+  const { decision, currentDecision } = application;
+  const { inputs, derived } = decision;
+  const figures = currentFigures(application);
+  const { versions } = figures;
   const personDecision = personDecisionLine(application);
   const panels = shownPanels(application);
   return (
@@ -157,40 +157,53 @@ export function CaseDetailView({ application, replay, idempotencyKey }: CaseDeta
 
       <OutcomeBanner outcome={decision.outcome} score={decision.score} grade={decision.grade} reasons={decision.reasons} />
 
-      {/* Only the fields a notice reads: CaseNotices is a client component, so anything passed here reaches the browser. */}
-      <CaseNotices
-        detail={{
-          status: application.status,
-          offer: application.offer,
-          approverDecisions: application.approverDecisions,
-          loanAccount: application.loanAccount,
+      {/* The re-check moves no status, so its notice reads the current decision; that travels beside `detail`, not in it. */}
+      <RecheckNoticeSourceProvider
+        source={{
+          id: currentDecision.id,
+          kind: currentDecision.kind,
+          recheckedService: currentDecision.recheckedService,
+          outcome: currentDecision.outcome,
+          score: currentDecision.score,
+          grade: currentDecision.grade,
         }}
       >
-        {panels.recommendation ? (
-          <RecommendationPanel application={application} idempotencyKey={idempotencyKey} />
-        ) : null}
-        {panels.approver ? (
-          <ApproverPanel
-            application={application}
-            idempotencyKey={idempotencyKey}
-            monthlyRatePercent={application.pricing?.monthlyAddOnRatePercent ?? null}
-          />
-        ) : null}
-        {panels.offer ? <OfferPanel application={application} idempotencyKey={idempotencyKey} /> : null}
+        {/* Only the fields a notice reads: CaseNotices is a client component, so anything passed here reaches the browser. */}
+        <CaseNotices
+          detail={{
+            status: application.status,
+            offer: application.offer,
+            approverDecisions: application.approverDecisions,
+            loanAccount: application.loanAccount,
+          }}
+        >
+          {panels.recheck ? <RecheckPanel application={application} idempotencyKey={idempotencyKey} /> : null}
+          {panels.recommendation ? (
+            <RecommendationPanel application={application} idempotencyKey={idempotencyKey} />
+          ) : null}
+          {panels.approver ? (
+            <ApproverPanel
+              application={application}
+              idempotencyKey={idempotencyKey}
+              monthlyRatePercent={application.pricing?.monthlyAddOnRatePercent ?? null}
+            />
+          ) : null}
+          {panels.offer ? <OfferPanel application={application} idempotencyKey={idempotencyKey} /> : null}
 
-        {panels.booking ? <BookingPanel application={application} idempotencyKey={idempotencyKey} /> : null}
-        {panels.bookingCheck ? (
-          <BookingCheckPanel application={application} idempotencyKey={idempotencyKey} />
-        ) : null}
-        {panels.bookingFailure ? (
-          <BookingFailurePanel application={application} idempotencyKey={idempotencyKey} />
-        ) : null}
-        {panels.disbursement ? (
-          <DisbursementPanel application={application} idempotencyKey={idempotencyKey} />
-        ) : null}
-        {panels.loanAccount !== null ? <LoanAccountPanel loanAccount={panels.loanAccount} /> : null}
-        {panels.recordsAgree !== null ? <RecordsAgreePanel recordsAgree={panels.recordsAgree} /> : null}
-      </CaseNotices>
+          {panels.booking ? <BookingPanel application={application} idempotencyKey={idempotencyKey} /> : null}
+          {panels.bookingCheck ? (
+            <BookingCheckPanel application={application} idempotencyKey={idempotencyKey} />
+          ) : null}
+          {panels.bookingFailure ? (
+            <BookingFailurePanel application={application} idempotencyKey={idempotencyKey} />
+          ) : null}
+          {panels.disbursement ? (
+            <DisbursementPanel application={application} idempotencyKey={idempotencyKey} />
+          ) : null}
+          {panels.loanAccount !== null ? <LoanAccountPanel loanAccount={panels.loanAccount} /> : null}
+          {panels.recordsAgree !== null ? <RecordsAgreePanel recordsAgree={panels.recordsAgree} /> : null}
+        </CaseNotices>
+      </RecheckNoticeSourceProvider>
 
       {panels.reviewHistory ? (
         <PanelCard id={SECTION_IDS.review} title={application.actions.decide ? 'Earlier on this case' : 'Review'}>
@@ -230,25 +243,28 @@ export function CaseDetailView({ application, replay, idempotencyKey }: CaseDeta
       </PanelCard>
 
       <PanelCard id={SECTION_IDS.decision} title="Decision summary">
+        <RecheckResult current={currentDecision} />
         <FactList>
-          <Fact label="Score">{formatScore(decision.score)}</Fact>
-          <Fact label="Grade">{decision.grade === null ? NO_VALUE : <GradeBadge grade={decision.grade} />}</Fact>
+          <Fact label="Score">{formatScore(figures.score)}</Fact>
+          <Fact label="Grade">
+            {figures.grade === null ? NO_VALUE : <GradeBadge grade={figures.grade} />}
+          </Fact>
         </FactList>
         <div className="flex flex-col gap-2">
           <h3 className="font-semibold">Reasons</h3>
-          <ReasonList reasons={decision.reasons} />
+          <ReasonList reasons={figures.reasons} />
         </div>
         <div className="flex flex-col gap-2">
           <h3 className="font-semibold">Rule results</h3>
-          <RuleResultList rules={decision.rules} />
+          <RuleResultList rules={figures.rules} />
         </div>
         <div className="flex flex-col gap-2">
           <h3 className="font-semibold">Score breakdown</h3>
-          <ScoreBreakdown breakdown={decision.scoreBreakdown} />
+          <ScoreBreakdown breakdown={figures.scoreBreakdown} />
         </div>
         <div className="flex flex-col gap-2">
           <h3 className="font-semibold">Recommended terms</h3>
-          <RecommendedTerms terms={decision.recommendedTerms} />
+          <RecommendedTerms terms={figures.recommendedTerms} />
         </div>
         <div className="flex flex-col gap-2">
           <h3 className="font-semibold">Versions used</h3>
@@ -261,21 +277,24 @@ export function CaseDetailView({ application, replay, idempotencyKey }: CaseDeta
         </div>
         <div className="flex flex-col gap-2">
           <h3 className="font-semibold">Service results</h3>
-          {decision.services.length === 0 ? (
+          {figures.services.length === 0 ? (
             <p className="text-sm text-muted-foreground">No service was called for this decision.</p>
           ) : (
             <ul role="list" className="flex flex-col gap-2">
-              {decision.services.map((result) => (
+              {figures.services.map((result) => (
                 <ServiceResult key={result.service} result={result} />
               ))}
             </ul>
           )}
         </div>
+        <EarlierDecisionRecords records={application.decisionRecords} currentId={currentDecision.id} />
       </PanelCard>
 
       <PanelCard id="record-heading" title="Decision record">
         <p className="text-sm text-muted-foreground">
-          The record is stored once and never changed. It holds the inputs below and the service results above.
+          {currentDecision.kind === DecisionRecordKind.Recheck
+            ? 'The record is stored once and never changed. This is the automated decision: it holds the inputs below, and its service results are listed under Earlier decision records in the Decision summary. The re-check is a record of its own, and the replay check re-runs the latest record.'
+            : 'The record is stored once and never changed. It holds the inputs below and the service results above.'}
         </p>
         <FactList>
           <Fact label="Amount">

@@ -1,5 +1,13 @@
-import { isDecimalString } from '@whitebank-lending-mvp/core/api';
+import { isDecimalString, type ServiceResultView } from '@whitebank-lending-mvp/core/api';
 import { NO_VALUE } from '../../no-value';
+
+/** "Answered", or "Unavailable (simulated outage)" when the simulated service did not answer. */
+export function availabilityText(result: Pick<ServiceResultView, 'availability' | 'cause'>): string {
+  if (result.availability === 'available') {
+    return 'Answered';
+  }
+  return result.cause ? `Unavailable (simulated ${result.cause})` : 'Unavailable';
+}
 
 /**
  * The keys of a simulated service result's details that hold an amount of money, as decimal strings. Their values read

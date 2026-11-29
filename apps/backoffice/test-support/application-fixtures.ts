@@ -11,6 +11,8 @@ import {
   type CaseEventView,
   type ConsentView,
   type ConsoleHome,
+  type CurrentDecisionView,
+  type DecisionRecordSummaryView,
   type DecisionOutcome,
   type DecisionView,
   type DisbursementView,
@@ -46,7 +48,7 @@ const NO_REVIEW_YET = {
   recommendations: [],
   approverDecisions: [],
   viewerAuthority: null,
-  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false },
+  actions: { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false, recheck: [] },
   pricing: null,
   offer: null,
   acceptance: null,
@@ -128,6 +130,28 @@ function history(
     },
   ];
   return oldestFirst.reverse();
+}
+
+/** The case's only decision record so far: the automated decision, which is also its current decision (AIM-27). */
+function automatedRecord(decision: DecisionView, id: string): CurrentDecisionView {
+  return { ...decision, id, kind: 'automated', sequence: 1, supersedesId: null, recheckedService: null, requestedBy: null };
+}
+
+function automatedSummary(decision: DecisionView, id: string): DecisionRecordSummaryView {
+  return {
+    id,
+    kind: 'automated',
+    sequence: 1,
+    supersedesId: null,
+    recheckedService: null,
+    requestedBy: null,
+    outcome: decision.outcome,
+    score: decision.score,
+    grade: decision.grade,
+    reasons: decision.reasons,
+    services: decision.services,
+    recordedAt: decision.recordedAt,
+  };
 }
 
 const BUREAU_FULL_MARIA: ServiceResultView = {
@@ -214,6 +238,8 @@ export function mariaApprovedCase(overrides: Partial<ApplicationDetail> = {}): A
     verifiedMonthlyIncome: '85000.00',
     consents: consents('Paolo Tan'),
     decision,
+    currentDecision: automatedRecord(decision, MARIA_DECISION_RECORD_ID),
+    decisionRecords: [automatedSummary(decision, MARIA_DECISION_RECORD_ID)],
     history: history('AUTO_APPROVED', automatedDecisionReason('AUTO_APPROVED', MARIA_DECISION_RECORD_ID)),
     createdAt: '2026-03-02T01:15:29.000Z',
     ...NO_REVIEW_YET,
@@ -297,6 +323,8 @@ export function joelReferredCase(overrides: Partial<ApplicationDetail> = {}): Ap
     verifiedMonthlyIncome: '40000.00',
     consents: consents('Paolo Tan'),
     decision,
+    currentDecision: automatedRecord(decision, JOEL_DECISION_RECORD_ID),
+    decisionRecords: [automatedSummary(decision, JOEL_DECISION_RECORD_ID)],
     history: history('REFERRED', automatedDecisionReason('REFERRED', JOEL_DECISION_RECORD_ID)),
     createdAt: '2026-03-02T01:15:29.000Z',
     ...NO_REVIEW_YET,
@@ -377,6 +405,8 @@ export function ramonDeclinedCase(overrides: Partial<ApplicationDetail> = {}): A
     verifiedMonthlyIncome: '70000.00',
     consents: consents('Paolo Tan'),
     decision,
+    currentDecision: automatedRecord(decision, RAMON_DECISION_RECORD_ID),
+    decisionRecords: [automatedSummary(decision, RAMON_DECISION_RECORD_ID)],
     history: history('AUTO_DECLINED', automatedDecisionReason('AUTO_DECLINED', RAMON_DECISION_RECORD_ID)),
     createdAt: '2026-03-02T01:15:29.000Z',
     ...NO_REVIEW_YET,
@@ -573,6 +603,7 @@ export const NO_CASE_ACTIONS: CaseActions = {
   checkBooking: false,
   retryBooking: false,
   retryDisbursement: false,
+  recheck: [],
 };
 
 /** Marco Bautista (loan operations) on an OFFER_ACCEPTED case. */

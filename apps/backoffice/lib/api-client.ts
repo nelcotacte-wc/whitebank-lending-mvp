@@ -22,6 +22,7 @@ import {
   type ConsoleHome,
   type DecisionGrade,
   DecisionOutcome,
+  DecisionRecordKind,
   type DisbursementView,
   type FieldError,
   HTTP_STATUS,
@@ -38,6 +39,7 @@ import {
   PROBLEM_CODES,
   ProblemCode,
   REASON_CODES,
+  type RecheckRequest,
   type RecommendRequest,
   type RecordsAgreeView,
   type ReplayResult,
@@ -167,8 +169,10 @@ const versionsSchema = z.object({
   engine: z.string(),
 });
 
+const serviceKeySchema = z.enum(['credit_bureau', 'kyc_aml']);
+
 const serviceResultSchema = z.object({
-  service: z.enum(['credit_bureau', 'kyc_aml']),
+  service: serviceKeySchema,
   serviceName: z.string(),
   simulated: z.literal(true),
   provider: z.string(),
@@ -219,6 +223,30 @@ const decisionSchema = z.object({
   recordedAt: instant,
 });
 
+const reviewActorSchema = z.object({ displayName: z.string(), roleLabel: z.string() });
+
+/** What tells one decision record from another; mirrors DecisionRecordMetaView in core's api/recheck.ts. */
+const decisionRecordMetaShape = {
+  id: uuid,
+  kind: oneOf(Object.values(DecisionRecordKind)),
+  sequence: z.number().int(),
+  supersedesId: uuid.nullable(),
+  recheckedService: serviceKeySchema.nullable(),
+  requestedBy: reviewActorSchema.nullable(),
+};
+
+const currentDecisionSchema = decisionSchema.extend(decisionRecordMetaShape);
+
+const decisionRecordSummarySchema = z.object({
+  ...decisionRecordMetaShape,
+  outcome: decisionOutcomeSchema,
+  score: z.number().nullable(),
+  grade: decisionGradeSchema.nullable(),
+  reasons: z.array(z.object({ code: reasonCodeSchema, text: z.string() })),
+  services: z.array(serviceResultSchema),
+  recordedAt: instant,
+});
+
 const changeValues = z.record(z.string(), z.union([z.string(), z.number(), z.null()]));
 
 const caseEventSchema = z.object({
@@ -230,8 +258,6 @@ const caseEventSchema = z.object({
   reason: z.string(),
   changes: z.object({ before: changeValues, after: changeValues }),
 });
-
-const reviewActorSchema = z.object({ displayName: z.string(), roleLabel: z.string() });
 
 const recommendationSchema = z.object({
   id: uuid,
@@ -331,6 +357,7 @@ const caseActionsSchema = z.object({
   checkBooking: z.boolean(),
   retryBooking: z.boolean(),
   retryDisbursement: z.boolean(),
+  recheck: z.array(serviceKeySchema),
 });
 
 // ---------------------------------------------------------------------------
@@ -452,6 +479,8 @@ const applicationDetailSchema = z.object({
     }),
   ),
   decision: decisionSchema,
+  currentDecision: currentDecisionSchema,
+  decisionRecords: z.array(decisionRecordSummarySchema),
   history: z.array(caseEventSchema),
   createdAt: instant,
   recommendations: z.array(recommendationSchema),
@@ -697,6 +726,25 @@ export async function recommendApplication(
   const token = await requireToken();
   const response = await call(
     { method: 'POST', path: `${API_V1_BASE_PATH}/applications/${encodeURIComponent(id)}/recommendation`, token, body, idempotencyKey },
+    caseResponseSchema,
+  );
+  return response.case;
+}
+
+/**
+ * POST /api/v1/applications/:id/recheck (loan officer, REFERRED case). Calls one simulated service again and stores
+ * the result as a new decision record. The same key always gives the same result, so a retry after a network error is
+ * safe. Answers the case as it is now. A service that is still down is a 503 DEPENDENCY_UNAVAILABLE ApiProblem with the
+ * API's detail, and a case that cannot be re-checked is a 409 RECHECK_NOT_AVAILABLE.
+ */
+export async function recheckApplication(
+  id: string,
+  body: RecheckRequest,
+  idempotencyKey: string,
+): Promise<ApplicationDetail> {
+  const token = await requireToken();
+  const response = await call(
+    { method: 'POST', path: `${API_V1_BASE_PATH}/applications/${encodeURIComponent(id)}/recheck`, token, body, idempotencyKey },
     caseResponseSchema,
   );
   return response.case;

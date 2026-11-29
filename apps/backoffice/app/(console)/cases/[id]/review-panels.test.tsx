@@ -46,7 +46,7 @@ const COUNTER_OFFER: RecommendationView = {
 const WITHIN: ViewerAuthorityView = { maxAmount: '250000.00', grades: ['A', 'B', 'C'], covers: true, reason: null };
 
 function referred(overrides: Partial<ApplicationDetail> = {}): ApplicationDetail {
-  return joelReferredCase({ actions: { recommend: true, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false }, ...overrides });
+  return joelReferredCase({ actions: { recommend: true, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false, recheck: [] }, ...overrides });
 }
 
 function recommended(overrides: Partial<ApplicationDetail> = {}): ApplicationDetail {
@@ -54,7 +54,7 @@ function recommended(overrides: Partial<ApplicationDetail> = {}): ApplicationDet
     status: 'RECOMMENDED',
     recommendations: [COUNTER_OFFER],
     viewerAuthority: WITHIN,
-    actions: { recommend: false, decide: true, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false },
+    actions: { recommend: false, decide: true, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false, recheck: [] },
     ...overrides,
   });
 }
@@ -449,7 +449,7 @@ describe('CaseDetailView panels', () => {
   });
 });
 
-const NO_ACTIONS = { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false } as const;
+const NO_ACTIONS = { recommend: false, decide: false, prepareOffer: false, acceptOffer: false, submitBooking: false, checkBooking: false, retryBooking: false, retryDisbursement: false, recheck: [] } as const;
 
 const APPROVAL: ApproverDecisionView = {
   id: '7e000000-0000-4000-8000-000000004001',

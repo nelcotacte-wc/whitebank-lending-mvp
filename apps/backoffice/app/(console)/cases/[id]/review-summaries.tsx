@@ -5,6 +5,7 @@ import type {
   RecommendedTermsView,
 } from '@whitebank-lending-mvp/core/api';
 import { formatInstant } from '@whitebank-lending-mvp/ui';
+import { currentFigures } from './current-decision';
 import { authorityText, decidedTermsText, differsText, recommendationText } from './review-text';
 
 const APPROVER_DECISION_LABELS = { approve: 'Approved', decline: 'Declined', return: 'Returned to the loan officer' } as const;
@@ -117,7 +118,7 @@ export function ReviewHistory({ application }: { readonly application: Applicati
       {entriesNotShownByPanels(application).map((entry) => (
         <li key={`${entry.kind}-${entry.id}`} className="min-w-0 rounded-md border border-border p-3">
           {entry.kind === 'recommendation' ? (
-            <RecommendationSummary recommendation={entry.recommendation} automated={application.decision.recommendedTerms} />
+            <RecommendationSummary recommendation={entry.recommendation} automated={currentFigures(application).recommendedTerms} />
           ) : (
             <ApproverDecisionSummary decision={entry.decision} />
           )}
