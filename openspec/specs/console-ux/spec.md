@@ -229,39 +229,8 @@ Where a risk grade is shown as its own labelled value, it SHALL be a badge with 
 - **THEN** the confirmation still reads "Approve ₱120,000.00 over 36 months, grade C, 1.6% a month?"
 - **AND** his authority line still reads "Your authority: up to ₱250,000.00 for grades A, B, C"
 
-### Requirement: The case page is navigable
-The case page SHALL start with links to the sections present: Decision, Review, Offer, Booking, Loan account and History. Rule results SHALL list Fail and Warning rows before Pass rows, with every rule still shown. The schedule SHALL sit in a scrollable area that a keyboard can reach, with every line still present. Nothing SHALL be hidden behind a control. Every heading the browser journeys use SHALL stay.
-
-#### Scenario: Section links jump to their sections
-- **GIVEN** a disbursed case at 1280 px wide
-- **WHEN** the user follows "Loan account" in the section links
-- **THEN** the page moves to the loan account section and focus can continue from there
-
-#### Scenario: Only present sections are linked
-- **GIVEN** an AUTO_DECLINED case
-- **WHEN** its case page is shown
-- **THEN** the section links list Decision and History, and no Offer, Booking or Loan account link
-
-#### Scenario: Failing rules first, all rules shown
-- **GIVEN** Joel Reyes's referred case, with Warning rules and Pass rules
-- **WHEN** the rule results are shown
-- **THEN** every Warning row comes before every Pass row
-- **AND** all 12 rules are shown under the "Rule results" heading, with no control needed to see them
-
-#### Scenario: Schedule in a scrollable area
-- **GIVEN** a disbursed case with a 36-month schedule, at 360 px or 1280 px wide
-- **WHEN** the loan account section is shown
-- **THEN** all 36 schedule lines are present, inside an area that scrolls on its own and can be scrolled from the keyboard
-- **AND** the area has an accessible name
-- **AND** at desktop width the table's header row stays visible while it scrolls; at phone width, where each line is a card that carries its own labels, every line is labelled without a header row
-
-#### Scenario: Shorter page
-- **GIVEN** the F2 case after disbursement, at 1280 px wide
-- **WHEN** its case page first loads
-- **THEN** the page is shorter than before this change, with the same sections present
-
 ### Requirement: Error pages offer a way back
-In the staff console, a signed-in user refused a page SHALL see the "not allowed" view with a "Back to cases" link, not "Back to sign-in". A case address that does not exist SHALL show "Case not found" with "Back to cases", not "Something went wrong" with "Try again". Other unexpected errors keep "Try again".
+In the staff console, a signed-in user refused a page SHALL see the "not allowed" view with a "Back to cases" link, not "Back to sign-in". When the API refuses the session itself for this console with 403 (for example a tenant administrator's session presented to the staff console), the "not allowed" view SHALL show without the shell, with "Back to sign-in". A browser with no session never reaches either view: it is taken to the sign-in page, as role-access requires, and a session the API answers with 401 also ends at the sign-in page. A case address that does not exist SHALL show "Case not found" with "Back to cases", not "Something went wrong" with "Try again". Other unexpected errors keep "Try again" and also offer "Back to cases". An address that has no page at all is covered by the console-shell capability.
 
 #### Scenario: Refused case has a way back
 - **GIVEN** Rina Aquino is signed in and opens a case outside her view by its address
@@ -274,8 +243,18 @@ In the staff console, a signed-in user refused a page SHALL see the "not allowed
 - **THEN** the page's heading is "Case not found", with the API's explanation and a "Back to cases" link
 - **AND** there is no "Try again" link
 
+#### Scenario: Session refused for this console
+- **GIVEN** a browser whose session the API refuses for the staff console with 403 `ROLE_NOT_ALLOWED`, such as a tenant administrator's session
+- **WHEN** it opens a staff console page
+- **THEN** the "not allowed" view is shown without the shell, with a "Back to sign-in" link and no "Back to cases" link
+
+#### Scenario: Unexpected error has two ways forward
+- **GIVEN** Paolo Tan is signed in and the page fails to load
+- **WHEN** the error view is shown
+- **THEN** it shows "Something went wrong", the request id when the server supplied one, and both "Try again" and "Back to cases"
+
 ### Requirement: Lists fit at desktop width and links are easy to tap at phone width
-At 768 px to 1280 px wide, the case list and the booking exceptions list SHALL not break a case reference across lines. At 360 px wide, text links that open a case, and every "Back to …" link, SHALL have a tappable height of at least 44 px. Both consoles SHALL show the same empty-list and loading presentation.
+At 768 px to 1280 px wide, the case list and the booking exceptions list SHALL not break a case reference across lines. At 360 px wide, text links that open a case, and every "Back to …" link, SHALL have a tappable height of at least 44 px. The "Prototype: services are simulated" label SHALL sit in the shell, not in a page's own header, so it is never placed beside a page's "Back to …" link. Both consoles SHALL show the same empty-list and loading presentation. A loading page SHALL keep the layout of the page it stands in for: the case list, the case page, or the admin console's Simulated services page. The case list and the booking exceptions list SHALL show as cards below 1024 px wide, where a table would not fit beside the side panel, and as a table from 1024 px.
 
 #### Scenario: Case reference stays whole
 - **GIVEN** the case list at 1280 px wide and at 900 px wide
@@ -288,9 +267,15 @@ At 768 px to 1280 px wide, the case list and the booking exceptions list SHALL n
 - **THEN** each case reference link and each "Back to …" link is at least 44 px tall
 
 #### Scenario: Badge and back link do not touch
-- **GIVEN** a page that shows the "Prototype" badge next to a "Back to …" link, at 1280 px wide
-- **WHEN** it is shown
-- **THEN** there is a visible gap of at least 8 px between the badge and the link
+- **GIVEN** the case list, the new application form and a case page, each at 1280 px and at 360 px wide
+- **WHEN** each is shown
+- **THEN** "Prototype: services are simulated" appears once on the page, in the shell and outside the main region, so it is never beside a "Back to …" link in the page
+
+#### Scenario: Cards below 1024 px, table from 1024 px
+- **GIVEN** the case list beside the side panel
+- **WHEN** it is shown at 768 px, at 900 px, at 1024 px and at 1280 px wide
+- **THEN** at 768 px and 900 px it shows one card per case with every field, and no part of it is cut off or needs sideways scrolling
+- **AND** at 1024 px and 1280 px it shows a table whose last column is fully inside the page
 
 #### Scenario: Same empty state in both lists
 - **GIVEN** an empty case list and an empty booking exceptions list
@@ -300,4 +285,45 @@ At 768 px to 1280 px wide, the case list and the booking exceptions list SHALL n
 #### Scenario: Same loading view in both consoles
 - **GIVEN** a slow API response
 - **WHEN** a console page is loading in the staff console and in the admin console
-- **THEN** each shows the same "Loading…" text in a polite status region, with the same look
+- **THEN** each shows the same "Loading…" text in a polite status region, and the same placeholder style in the shape of the page it stands in for
+
+#### Scenario: Loading keeps the list layout
+- **GIVEN** a slow API response for the case list
+- **WHEN** the list is loading
+- **THEN** the page shows the shell, the page header and placeholder rows where the list will be, and the list replaces them without the header moving
+
+#### Scenario: Loading keeps the case page layout
+- **GIVEN** a slow API response for a case
+- **WHEN** the case page is loading
+- **THEN** the page shows the shell and placeholders in the places of the case header and its panels, and the case replaces them without the shell moving
+
+#### Scenario: Loading keeps the Simulated services layout
+- **GIVEN** a slow API response for the admin console's Simulated services page
+- **WHEN** the page is loading
+- **THEN** the page shows the shell, the page header and placeholder cards where the service cards will be, and the cards replace them without the header moving
+
+### Requirement: Back links show an arrow
+Every "Back to …" link SHALL show a leading arrow, and the arrow SHALL NOT be part of the link's accessible name.
+
+#### Scenario: Back to cases has an arrow
+- **GIVEN** the case page or the New application page
+- **WHEN** it is shown
+- **THEN** the "Back to cases" link shows a leading arrow, and its accessible name is "Back to cases"
+
+### Requirement: The Simulated services page says what the controls are for
+The admin console's Simulated services page SHALL say, below the page header and after any warning, above the services, and whether or not the controls are on, that these are simulation controls for demos and testing only and are turned off in production, naming the setting `SIM_CONTROLS_ENABLED`.
+
+#### Scenario: The intro is shown with the controls on
+- **GIVEN** Leo Santiago opens the Simulated services page and the simulation controls are on
+- **WHEN** the page is shown
+- **THEN** a line above the service cards says these are simulation controls for demos and testing only, turned off in production, with `SIM_CONTROLS_ENABLED`
+
+#### Scenario: The intro is shown with the controls off
+- **GIVEN** the simulation controls are off in this environment
+- **WHEN** Leo Santiago opens the page
+- **THEN** the same line is shown above "Simulation controls are off in this environment."
+
+#### Scenario: The intro is not an alert
+- **GIVEN** the Simulated services page
+- **WHEN** it is shown
+- **THEN** the line is plain text, not in a `role="alert"` or `role="status"` element
