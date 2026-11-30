@@ -8,6 +8,7 @@ import {
   mariaBookedCase,
   mariaBookingFailedCase,
   mariaDisbursedCase,
+  mariaPendingCheckCase,
   payoutUnavailable,
 } from '@/test-support/application-fixtures';
 
@@ -237,6 +238,49 @@ describe('CaseNotices pins a notice to the case it was reported against', () => 
     rerender(panels(bookedWithFailedPayout()));
 
     expect(screen.getByRole('status')).toHaveTextContent(BOOKED_NOTICE);
+  });
+});
+
+describe('CaseNotices tone: a failure is not shown as a success', () => {
+  beforeEach(() => {
+    SUCCEEDS.mockReset().mockResolvedValue(INITIAL_REVIEW_STATE);
+  });
+
+  async function noticeAfterCheck(before: ApplicationDetail, after: ApplicationDetail): Promise<HTMLElement> {
+    const { rerender } = render(panels(before));
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    await waitFor(() => expect(SUCCEEDS).toHaveBeenCalledTimes(1));
+    rerender(panels(after));
+    return screen.getByRole('status');
+  }
+
+  it('shows "The booking did not go through" in the destructive tone, still as role=status', async () => {
+    const notice = await noticeAfterCheck(mariaPendingCheckCase(), mariaBookingFailedCase([]));
+
+    expect(notice).toHaveTextContent('The booking did not go through. See Booking failed.');
+    expect(notice).toHaveClass('border-destructive', 'bg-destructive-soft');
+    expect(notice).not.toHaveClass('bg-success-soft');
+    expect(notice).not.toHaveAttribute('role', 'alert');
+    // Colour is not the only sign: the notice carries an icon, hidden from a screen reader.
+    expect(notice.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('shows "The payout did not go through" in the warning tone, still as role=status', async () => {
+    const notice = await noticeAfterCheck(mariaBookingFailedCase([]), bookedWithFailedPayout());
+
+    expect(notice).toHaveTextContent('The payout did not go through. See Disbursement.');
+    expect(notice).toHaveClass('border-warning', 'bg-warning-soft');
+    expect(notice).not.toHaveClass('bg-success-soft');
+    expect(notice).toHaveAttribute('role', 'status');
+    expect(notice.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('keeps the success tone for a booking that paid out', async () => {
+    const notice = await noticeAfterCheck(mariaPendingCheckCase(), mariaDisbursedCase());
+
+    expect(notice).toHaveTextContent('and paid out.');
+    expect(notice).toHaveClass('border-success', 'bg-success-soft');
+    expect(notice.querySelector('svg')).toBeNull();
   });
 });
 

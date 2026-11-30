@@ -75,7 +75,7 @@ describe('OfferFigures', () => {
     expect(screen.getByText('Quoted by core banking')).toBeVisible();
     expect(screen.getByText('₱120,000.00')).toBeVisible();
     expect(screen.getByText('36 months')).toBeVisible();
-    expect(screen.getByText('1.6000% a month')).toBeVisible();
+    expect(screen.getByText('1.6% a month')).toBeVisible();
     expect(screen.getByText('35 × ₱5,253.33, then ₱5,253.45')).toBeVisible();
     expect(screen.getByText('₱69,120.00')).toBeVisible();
     expect(screen.getByText('₱189,120.00')).toBeVisible();
@@ -94,5 +94,18 @@ describe('OfferFigures', () => {
     render(<OfferFigures offer={MARIA} />);
 
     expect(screen.getByText('24 × ₱8,050.00')).toBeVisible();
+  });
+});
+
+describe('OfferFigures monthly rate', () => {
+  it.each([
+    ['1.6000', '1.6% a month'],
+    ['1.2000', '1.2% a month'],
+    ['2.0000', '2% a month'],
+    ['1.25', '1.25% a month'],
+  ])('reads the quoted rate %s as %s, the way the approval confirmation does, without rounding', (rate, expected) => {
+    render(<OfferFigures offer={{ ...JOEL, monthlyAddOnRatePercent: rate }} />);
+
+    expect(screen.getByText(expected)).toBeVisible();
   });
 });

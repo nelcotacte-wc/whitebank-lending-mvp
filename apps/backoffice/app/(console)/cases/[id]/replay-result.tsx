@@ -7,7 +7,7 @@ import {
 } from '@whitebank-lending-mvp/core/api';
 import { Alert, GradeBadge, Money } from '@whitebank-lending-mvp/ui';
 import { NO_VALUE } from '../../no-value';
-import { FocusOnMount } from './focus-on-mount';
+import { FocusOnMount } from '../../focus-on-mount';
 
 export const REPLAY_RESULT_ID = 'replay-result';
 

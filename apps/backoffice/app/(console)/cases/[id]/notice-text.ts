@@ -83,6 +83,22 @@ export function noticeFor(kind: CaseActionKind, detail: NoticeCase, current: Rec
   }
 }
 
+export type NoticeTone = 'success' | 'warning' | 'destructive';
+
+/**
+ * How a notice reads: a booking that did not go through is destructive, a booking whose payout did not go through
+ * is a warning, and everything else is the success it reports. Read from the same state noticeFor words it from.
+ */
+export function noticeToneFor(kind: CaseActionKind, detail: Pick<NoticeCase, 'status'>): NoticeTone {
+  if (kind !== 'check-booking' && kind !== 'retry-booking') {
+    return 'success';
+  }
+  if (detail.status === ApplicationStatus.BookingFailed) {
+    return 'destructive';
+  }
+  return detail.status === ApplicationStatus.Booked ? 'warning' : 'success';
+}
+
 /** "Affordability" from "Affordability: a lower instalment fits the applicant's income." */
 function reasonLabel(code: NonNullable<ApproverDecisionView['reasonCode']>): string {
   return REVIEW_REASON_TEXT[code].split(':')[0] ?? REVIEW_REASON_TEXT[code];

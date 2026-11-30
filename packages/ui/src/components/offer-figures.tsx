@@ -2,6 +2,7 @@ import { compareDecimal, isDecimalString, type OfferView } from '@whitebank-lend
 import { cn } from '../lib/cn';
 import { Fact, FactList } from './fact-list';
 import { formatCalendarDate } from './format-date';
+import { formatRatePercent } from './format-rate';
 import { Money, pesos } from './money';
 import { SimulatedNote } from './simulated-note';
 
@@ -66,7 +67,7 @@ export function OfferFigures({ offer, className }: OfferFiguresProps) {
           <Money amount={offer.amount} />
         </Fact>
         <Fact label="Tenor">{offer.tenorMonths} months</Fact>
-        <Fact label="Monthly rate">{offer.monthlyAddOnRatePercent}% a month</Fact>
+        <Fact label="Monthly rate">{formatRatePercent(offer.monthlyAddOnRatePercent)} a month</Fact>
         <Fact label="Instalments">{offerInstalmentsText(offer)}</Fact>
         <Fact label="Interest">
           <Money amount={offer.interest} />

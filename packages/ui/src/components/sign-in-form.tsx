@@ -5,6 +5,7 @@ import { ProblemCode } from '@whitebank-lending-mvp/core/api';
 import { LoaderCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { cn } from '../lib/cn';
 import { Alert } from '../primitives/alert';
 import { Button } from '../primitives/button';
 import { Card, CardContent, CardDescription, CardHeader } from '../primitives/card';
@@ -21,6 +22,12 @@ const UNEXPECTED_FAILURE_MESSAGE = 'Sign-in could not be completed. Try again sh
 const WEB_ADDRESS = /(?<=^|\s)https?:\/\/\S+/i;
 
 /**
+ * From 640 px up the address wraps as a whole, before it, and is cut inside a word only when it is longer than the
+ * line. Below that it can break anywhere, so a long address never overflows the card at phone width.
+ */
+const ADDRESS_WRAP_CLASS = 'sm:break-normal sm:wrap-anywhere';
+
+/**
  * The message as shown. For a wrong-console refusal the address it names becomes a link inside the same
  * sentence, so the visible text does not change. Only an http or https address is linked, and a full stop that
  * ends the sentence stays outside the link. Anything else is plain text.
@@ -35,7 +42,7 @@ function RefusalText({ message, code }: { readonly message: string; readonly cod
   return (
     <>
       {message.slice(0, start)}
-      <a className={INLINE_LINK_CLASS} href={address}>
+      <a className={cn(INLINE_LINK_CLASS, ADDRESS_WRAP_CLASS)} href={address}>
         {address}
       </a>
       {message.slice(start + address.length)}

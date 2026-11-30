@@ -250,6 +250,7 @@ describe('SignInForm wrong-console message (staff-sign-in: The wrong-console mes
 
     const link = await screen.findByRole('link', { name: admin });
     expect(link).toHaveClass('break-all');
+    expect(link).toHaveClass('sm:break-normal', 'sm:wrap-anywhere');
     expect(link).not.toHaveClass('inline-flex');
     expect(link).not.toHaveClass('min-h-touch');
   });

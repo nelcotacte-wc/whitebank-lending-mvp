@@ -5,11 +5,17 @@ import { cn } from '../lib/cn';
 
 const DANGER = 'border-destructive bg-destructive-soft text-destructive-soft-foreground';
 
+const SUCCESS = 'border-success bg-success-soft text-success-soft-foreground';
+const WARNING = 'border-warning bg-warning-soft text-warning-soft-foreground';
+
+/** The border, fill and text colours of the success, warning and destructive tones, for a notice that is not an `Alert`. */
+export const ALERT_TONE_CLASSES = { success: SUCCESS, warning: WARNING, destructive: DANGER } as const;
+
 const alertVariants = cva('w-full rounded-md border px-4 py-3 text-sm break-words', {
   variants: {
     variant: {
-      success: 'border-success bg-success-soft text-success-soft-foreground',
-      warning: 'border-warning bg-warning-soft text-warning-soft-foreground',
+      success: SUCCESS,
+      warning: WARNING,
       danger: DANGER,
       info: 'border-info bg-info-soft text-info-soft-foreground',
       /** A state worth knowing about that is not a failure (AIM-9); it carries an icon with its words. */

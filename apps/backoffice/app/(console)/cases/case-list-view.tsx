@@ -2,6 +2,7 @@ import { ApplicationListView, type ApplicationSummary, type BookingExceptionRow,
 import { Alert, Button, DataTable, type DataTableColumn, EmptyState, GradeBadge, LINK_CLASS, Money, PageHeader, PageLinks, StatusPill, Tabs } from '@whitebank-lending-mvp/ui';
 import Link from 'next/link';
 import { NO_VALUE } from '../no-value';
+import { FocusOnMount } from '../focus-on-mount';
 import { BookingExceptionsList } from './booking-exceptions-list';
 import { newestFirst } from './newest-first';
 
@@ -19,6 +20,8 @@ export interface CaseListViewProps {
   readonly nextCursor?: string | null | undefined;
   /** True when this is a page after the first (the address carries a cursor), which shows "Back to newest". */
   readonly paged?: boolean | undefined;
+  /** The cursor of this page, when paged. It keys the focus move, so each page after the first moves focus again. */
+  readonly cursor?: string | undefined;
 }
 
 /** How many cases the list asks for, and says it shows, per page. */
@@ -34,6 +37,7 @@ export function seesBookingExceptions(role: Role): boolean {
 }
 
 export const BOOKING_EXCEPTIONS_HREF = `/cases?view=${ApplicationListView.BookingExceptions}`;
+const CASES_HEADING_ID = 'cases-heading';
 const BOOKING_EXCEPTIONS_HEADING = 'Booking exceptions';
 
 const LIST_TABS = [
@@ -124,7 +128,7 @@ function CaseListBody({ rows, role, exceptions, hasOlder, paged }: CaseListBodyP
 }
 
 /** The case list: a table from 1024 px up and stacked cards below it. Both show the same fields. */
-export function CaseListView({ cases, role, exceptions, notice = null, userName, nextCursor = null, paged = false }: CaseListViewProps) {
+export function CaseListView({ cases, role, exceptions, notice = null, userName, nextCursor = null, paged = false, cursor }: CaseListViewProps) {
   const rows = newestFirst(cases);
   const tabHref = exceptions !== undefined ? BOOKING_EXCEPTIONS_HREF : '/cases';
   const joiner = tabHref.includes('?') ? '&' : '?';
@@ -136,6 +140,7 @@ export function CaseListView({ cases, role, exceptions, notice = null, userName,
       <PageHeader
         contextLine={userName ? `${ROLE_LABELS[role]} · ${userName}` : ROLE_LABELS[role]}
         title="Cases"
+        titleId={CASES_HEADING_ID}
         action={
           role === Role.LoanOfficer ? (
             <Button asChild variant="accent">
@@ -144,6 +149,9 @@ export function CaseListView({ cases, role, exceptions, notice = null, userName,
           ) : null
         }
       />
+
+      {/* A page after the first is a new document, so focus would start on the body: put it on the heading. */}
+      {paged ? <FocusOnMount key={cursor ?? 'paged'} targetId={CASES_HEADING_ID} /> : null}
 
       {notice !== null ? (
         <Alert

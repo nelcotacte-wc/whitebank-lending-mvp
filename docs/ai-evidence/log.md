@@ -968,3 +968,21 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - Open: the code reviewer rejected the untracked `.github/workflows/e2e.yml`. The product owner decided to include it. The e2e run predates the last UI changes (the redesign-7 pass and polish), and the product owner decided not to re-run e2e after them.
 - **What I decided myself**: nothing beyond the product owner's decisions above.
 - **Ownership check (me)**: _to do_
+
+### AIM-32 follow-up: UI audit fixes — 2026-11-30 (draft by Claude; ownership check still open)
+- **Asked Claude to**: fix six small findings from a UI/UX audit of the merged AIM-32 and AIM-33 work, without changing any string, role or structure that a spec or a test asserts, and to stop on any item that would. No new dependency, no API or database change.
+- **Context given**: the audit findings; the console-ux and console-shell specs; the existing case page notice, case list and sign-in code.
+- **Claude produced**:
+  - A failed booking check or retry now shows its status notice in the destructive tone, and a booking whose payout did not go through in the warning tone, each with an icon beside the words. The wording and `role="status"` are unchanged; success notices are as before. The tone colours come from a map exported by `packages/ui` that the `Alert` primitive also uses.
+  - The offer panel shows the monthly rate as "1.6% a month", the form the approval confirmation and the specs use, through one shared `formatRatePercent`.
+  - After "Show older cases" or any later page, focus moves to the "Cases" heading (keyed on the cursor), through a shared `FocusOnMount`.
+  - The wrong-console address on sign-in wraps as a whole from 640 px up and is cut inside a word only when it is longer than the line.
+- **How it was verified**:
+  - Vitest in ui, backoffice and admin: the tone and icon of each failure notice, the rate formats, focus on the second and a later page and none on the first, the heading's `tabindex`, and the sign-in link classes. Lint and typecheck pass in the same packages; the backoffice build passes.
+  - Agents: frontend-dev, reviewer.
+- **Corrected or rejected**:
+  - The reviewer found four problems, all fixed: the warning and destructive notices carried colour alone (an icon was added); the tone classes were copied from `Alert` (now exported from `packages/ui` and reused); `FocusOnMount` lived under `cases/[id]` while the list also used it (moved to `app/(console)/`); and focus moved only on the second page (now keyed on the cursor so later pages move it too). The sign-in wrap also moved from an arbitrary value to Tailwind's `wrap-anywhere`.
+  - Left unchanged, with reasons: the duplicate "All cases" link. "All cases" is a tab in the case list's "Case list views" navigation, not a sidebar link, and tests assert it by name; the sidebar already lists only "Case list". The admin "Simulated services" h1 and h2 pair: tests assert the h2 and the region named after it, and the e2e helper finds the section by that name.
+  - Not done, by decision: the audit's other findings (alerts on field messages, the raw decision-record id, raw cause wording, page titles, a skip link, decline select truncation, the "Confirm submit" label).
+- **What I decided myself**: nothing beyond the reviewer's and the coordinator's instructions above.
+- **Ownership check (me)**: _to do_
