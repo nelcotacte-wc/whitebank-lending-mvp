@@ -128,6 +128,37 @@ describe('The consoles show the case list 20 at a time, newest first (loan-appli
     expect(screen.queryByRole('link', { name: 'Show older cases' })).not.toBeInTheDocument();
   });
 
+  it('Older cases: focus moves to the "Cases" heading, so it does not start on the page body', async () => {
+    pageMock.mockResolvedValue({ items: newestFirstCases(5), next: null });
+
+    render(await CasesPage(props({ cursor: NEXT_CURSOR })));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Cases' })).toHaveFocus();
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it('A later page moves focus again: a new cursor re-focuses the heading', async () => {
+    pageMock.mockResolvedValue({ items: newestFirstCases(20), next: idFor(50) });
+    const { rerender } = render(await CasesPage(props({ cursor: NEXT_CURSOR })));
+    const heading = screen.getByRole('heading', { level: 1, name: 'Cases' });
+    expect(heading).toHaveFocus();
+
+    (document.activeElement as HTMLElement).blur();
+    expect(heading).not.toHaveFocus();
+    pageMock.mockResolvedValue({ items: newestFirstCases(20), next: null });
+    rerender(await CasesPage(props({ cursor: idFor(50) })));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Cases' })).toHaveFocus();
+  });
+
+  it('First page: focus is not moved', async () => {
+    pageMock.mockResolvedValue({ items: newestFirstCases(20), next: NEXT_CURSOR });
+
+    render(await CasesPage(props()));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Cases' })).not.toHaveFocus();
+  });
+
   it('Back to newest: the link carries no cursor, so the first page is asked for again', async () => {
     pageMock.mockResolvedValue({ items: newestFirstCases(5), next: null });
     render(await CasesPage(props({ cursor: NEXT_CURSOR })));

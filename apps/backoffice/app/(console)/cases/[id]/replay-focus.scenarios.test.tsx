@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { joelReferredCase, joelReplayMatches } from '@/test-support/application-fixtures';
-import { FocusOnMount } from './focus-on-mount';
+import { FocusOnMount } from '../../focus-on-mount';
 import { ReplayResult } from './replay-result';
 
 // case-page-layout "The replay result is in view and focused".

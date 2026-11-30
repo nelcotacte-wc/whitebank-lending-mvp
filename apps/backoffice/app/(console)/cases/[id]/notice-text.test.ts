@@ -14,7 +14,7 @@ import {
   payoutUnavailable,
 } from '@/test-support/application-fixtures';
 import { listNoticeFor } from '../list-notice';
-import { noticeFor, personDecisionLine } from './notice-text';
+import { noticeFor, noticeToneFor, personDecisionLine } from './notice-text';
 
 const COUNTER_OFFER: RecommendationView = {
   id: '7e000000-0000-4000-8000-000000003001',
@@ -159,6 +159,27 @@ describe('noticeFor (console-ux: every consequential action ends with a status n
     expect(noticeFor('check-booking', mariaPendingCheckCase())).toBeNull();
     // A payout retry that leaves the case BOOKED is a refusal in the console, so it has no notice.
     expect(noticeFor('retry-disbursement', mariaBookedCase())).toBeNull();
+  });
+});
+
+describe('noticeToneFor (a notice that reports a failure is not worded as a success)', () => {
+  it('a booking that did not go through is destructive, for a check and for a retry', () => {
+    const detail = mariaBookingFailedCase([]);
+    expect(noticeToneFor('check-booking', detail)).toBe('destructive');
+    expect(noticeToneFor('retry-booking', detail)).toBe('destructive');
+  });
+
+  it('a booking whose payout did not go through is a warning', () => {
+    const detail = mariaBookedCase([payoutUnavailable(2, 'outage', MARIA_ACCOUNT_NUMBER)]);
+    expect(noticeToneFor('check-booking', detail)).toBe('warning');
+    expect(noticeToneFor('retry-booking', detail)).toBe('warning');
+  });
+
+  it('a booking that paid out and the other actions stay success', () => {
+    expect(noticeToneFor('check-booking', mariaDisbursedCase())).toBe('success');
+    expect(noticeToneFor('retry-disbursement', mariaDisbursedCase())).toBe('success');
+    expect(noticeToneFor('submit-booking', mariaPendingCheckCase())).toBe('success');
+    expect(noticeToneFor('decline', joel({ status: 'DECLINED', approverDecisions: [DECLINE] }))).toBe('success');
   });
 });
 

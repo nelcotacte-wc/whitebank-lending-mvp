@@ -4,7 +4,7 @@ import {
   type RecommendedTermsView,
   type RecommendationView,
 } from '@whitebank-lending-mvp/core/api';
-import { pesos } from '@whitebank-lending-mvp/ui';
+import { formatRatePercent, pesos } from '@whitebank-lending-mvp/ui';
 
 // The sentences of the review panels, built from decimal strings with the shared pesos (never a
 // number), so the same terms read the same way on the page and in a confirmation.
@@ -54,8 +54,7 @@ export function authorityText(maxAmount: string, grades: readonly string[]): str
 
 /** A rate in percent a month as it is read aloud: "1.6000" is "1.6%". Text only, so no digit is rounded. */
 export function rateText(percentPerMonth: string): string {
-  const trimmed = percentPerMonth.includes('.') ? percentPerMonth.replace(/0+$/, '').replace(/\.$/, '') : percentPerMonth;
-  return `${trimmed}%`;
+  return formatRatePercent(percentPerMonth);
 }
 
 /** "₱120,000.00 over 36 months, grade C, 1.6% a month": the terms an approver is deciding on. */

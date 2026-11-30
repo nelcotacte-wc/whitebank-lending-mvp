@@ -1,8 +1,8 @@
 'use client';
 
-import { cn } from '@whitebank-lending-mvp/ui';
+import { ALERT_TONE_CLASSES, cn, NoticeToneIcon } from '@whitebank-lending-mvp/ui';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { accountNumberOf, type NoticeCase, noticeFor } from './notice-text';
+import { accountNumberOf, type NoticeCase, noticeFor, noticeToneFor } from './notice-text';
 import { useRecheckNoticeSource } from './recheck-notice-source';
 import type { CaseActionKind, ReviewActionState } from './review-state';
 
@@ -92,17 +92,21 @@ export function CaseNotices({ detail, children }: CaseNoticesProps) {
       ? noticeFor(reported.kind, detail, current)
       : null;
 
+  const tone = text !== null && reported !== null ? noticeToneFor(reported.kind, detail) : null;
+
   return (
     <ReportContext.Provider value={reporter}>
       <div
         role="status"
         className={cn(
-          text !== null
-            ? 'rounded-md border border-success bg-success-soft px-4 py-3 text-sm text-success-soft-foreground'
+          tone !== null
+            ? cn('rounded-md border px-4 py-3 text-sm', ALERT_TONE_CLASSES[tone], tone !== 'success' && 'flex items-start gap-2')
             : // Off screen, not display:none, so it stays in the accessibility tree and a later notice is announced.
               'sr-only',
         )}
       >
+        {/* A failure carries an icon with its words, so colour is not the only sign of the tone. */}
+        {tone === 'warning' || tone === 'destructive' ? <NoticeToneIcon tone={tone} /> : null}
         {text !== null ? <p className="min-w-0 break-words">{text}</p> : null}
       </div>
       {children}

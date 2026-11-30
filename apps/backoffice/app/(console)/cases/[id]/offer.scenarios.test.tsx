@@ -210,7 +210,7 @@ describe('loan-offer: the case page shows the offer and records acceptance after
       const panel = offerPanel();
       expect(within(panel).getByText('₱150,000.00')).toBeVisible();
       expect(within(panel).getByText('24 months')).toBeVisible();
-      expect(within(panel).getByText('1.2000% a month')).toBeVisible();
+      expect(within(panel).getByText('1.2% a month')).toBeVisible();
       expect(within(panel).getByText('24 × ₱8,050.00')).toBeVisible();
       expect(within(panel).getByText('₱43,200.00')).toBeVisible();
       expect(within(panel).getByText('₱193,200.00')).toBeVisible();
@@ -546,7 +546,7 @@ describe('loan-offer: the case page shows the offer and records acceptance after
 
       const panel = offerPanel();
       expect(within(panel).getByText('₱120,000.00')).toBeVisible();
-      expect(within(panel).getByText('1.6000% a month')).toBeVisible();
+      expect(within(panel).getByText('1.6% a month')).toBeVisible();
       expect(within(panel).getByText('₱69,120.00')).toBeVisible();
       expect(within(panel).getByText('₱189,120.00')).toBeVisible();
       expect(within(panel).getByText('₱2,400.00')).toBeVisible();

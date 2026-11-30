@@ -74,6 +74,7 @@ export default async function CasesPage({ searchParams }: CasesPageProps = {}) {
       exceptions={result.exceptions}
       nextCursor={result.next}
       paged={cursor !== undefined}
+      cursor={cursor}
       notice={listNoticeFor(query.notice)}
       userName={result.home.user.displayName}
     />
