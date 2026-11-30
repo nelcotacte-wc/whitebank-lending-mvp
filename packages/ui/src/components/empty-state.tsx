@@ -12,7 +12,7 @@ export function EmptyState({ children, className }: EmptyStateProps) {
   return (
     <p
       role="status"
-      className={cn('break-words rounded-lg border border-dashed border-border bg-card p-4 text-sm text-card-foreground sm:p-6', className)}
+      className={cn('break-words rounded-xl border border-dashed border-border bg-card px-5 py-8 text-center text-base leading-relaxed text-card-foreground sm:px-6 sm:py-10', className)}
     >
       {children}
     </p>

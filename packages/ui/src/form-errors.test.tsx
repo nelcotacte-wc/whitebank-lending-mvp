@@ -9,8 +9,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApplicationForm } from './components/application-form';
 import { INITIAL_APPLICATION_FORM_STATE } from './components/application-form-schema';
 import { SignInForm } from './components/sign-in-form';
+import { chooseApplicant } from './choose-applicant';
 
 const MARIA = '11111111-1111-4111-8111-111111111111';
+const MARIA_LABEL = 'Maria Santos (SYN-0001)';
 const KEY = '33333333-3333-4333-8333-333333333333';
 
 const OPTIONS: ApplicationFormOptions = {
@@ -34,7 +36,7 @@ function renderApplicationForm() {
 }
 
 async function fillAllBut(user: ReturnType<typeof userEvent.setup>, skip: readonly ('amount' | 'tenor')[]) {
-  await user.selectOptions(screen.getByLabelText('Applicant'), MARIA);
+  await chooseApplicant(user, MARIA_LABEL);
   if (!skip.includes('amount')) {
     await user.type(screen.getByLabelText('Loan amount (PHP)'), '150000.00');
   }

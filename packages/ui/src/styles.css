@@ -67,6 +67,8 @@
   --radius-md: 10px;
   --radius-lg: 14px;
 
+  --shadow-overlay: 0 24px 48px rgb(30 30 41 / 0.24);
+  --shadow-menu: 0 12px 24px rgb(30 30 41 / 0.12);
   --shadow-card: 0 1px 2px rgb(30 30 41 / 0.06), 0 2px 8px rgb(30 30 41 / 0.06);
 }
 
@@ -82,4 +84,21 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+}
+
+/* The closed select: the browser's own arrow is replaced by a chevron drawn from the muted-foreground token as a
+   background of the select itself, so it is decoration only (no element, nothing for a screen reader to meet) and
+   a click on it opens the list. Unlayered on purpose: it must beat the px-3 padding utility. The open list is
+   drawn by the operating system. */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  padding-right: 2.5rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--color-muted-foreground) 50%),
+    linear-gradient(135deg, var(--color-muted-foreground) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.45rem) 50%,
+    calc(100% - 1rem) 50%;
+  background-size: 0.5rem 0.5rem;
+  background-repeat: no-repeat;
 }

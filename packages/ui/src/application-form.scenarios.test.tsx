@@ -13,9 +13,11 @@ import {
   type ApplicationFormState,
   INITIAL_APPLICATION_FORM_STATE,
 } from './components/application-form-schema';
+import { chooseApplicant } from './choose-applicant';
 
 const MARIA = '11111111-1111-4111-8111-111111111111';
 const JOEL = '22222222-2222-4222-8222-222222222222';
+const LABELS: Record<string, string> = { [MARIA]: 'Maria Santos (SYN-0001)', [JOEL]: 'Joel Reyes (SYN-0002)' };
 const KEY = '33333333-3333-4333-8333-333333333333';
 const OPEN_CASE = '44444444-4444-4444-8444-444444444444';
 
@@ -52,7 +54,7 @@ async function fillValid(
   user: ReturnType<typeof userEvent.setup>,
   { applicant = MARIA, amount = '150000.00' }: { applicant?: string; amount?: string } = {},
 ) {
-  await user.selectOptions(screen.getByLabelText('Applicant'), applicant);
+  await chooseApplicant(user, LABELS[applicant] ?? applicant);
   await user.type(screen.getByLabelText('Loan amount (PHP)'), amount);
   await user.type(screen.getByLabelText('Tenor (months)'), '24');
   await user.type(screen.getByLabelText('Declared monthly income (PHP)'), '85000.00');
@@ -187,7 +189,7 @@ describe('loan-applications: out-of-limit amount in the form (ApplicationForm)',
     await user.click(screen.getByRole('button', { name: 'Submit application' }));
     await screen.findByText(AMOUNT_OUT_OF_LIMIT);
 
-    expect(screen.getByLabelText('Applicant')).toHaveValue(JOEL);
+    expect(screen.getByLabelText('Applicant')).toHaveTextContent('Joel Reyes (SYN-0002)');
     expect(screen.getByLabelText('Loan amount (PHP)')).toHaveValue('600000');
     expect(screen.getByLabelText('Tenor (months)')).toHaveValue('24');
     expect(screen.getByLabelText('Declared monthly income (PHP)')).toHaveValue('85000.00');
@@ -239,7 +241,7 @@ describe('loan-applications: out-of-limit amount in the form (ApplicationForm)',
     });
 
     expect(screen.getByText(AMOUNT_OUT_OF_LIMIT, { selector: '#amount-error' })).toBeVisible();
-    expect(screen.getByLabelText('Applicant')).toHaveValue(JOEL);
+    expect(screen.getByLabelText('Applicant')).toHaveTextContent('Joel Reyes (SYN-0002)');
     expect(screen.getByLabelText('Loan amount (PHP)')).toHaveValue('600000');
     expect(screen.getByLabelText('Tenor (months)')).toHaveValue('12');
     expect(screen.getByLabelText('Declared monthly income (PHP)')).toHaveValue('70000.00');
@@ -365,7 +367,7 @@ describe('loan-applications: duplicate shown in the form (ApplicationForm)', () 
   it('keeps the values entered for Joel Reyes', () => {
     renderForm(idle(), duplicateState);
 
-    expect(screen.getByLabelText('Applicant')).toHaveValue(JOEL);
+    expect(screen.getByLabelText('Applicant')).toHaveTextContent('Joel Reyes (SYN-0002)');
     expect(screen.getByLabelText('Loan amount (PHP)')).toHaveValue('150000.00');
     expect(screen.getByLabelText('Tenor (months)')).toHaveValue('24');
   });
@@ -445,8 +447,10 @@ describe('loan-applications: form at phone width (ApplicationForm)', () => {
     expect(button).toHaveAttribute('type', 'submit');
   });
 
-  it('offers the seeded applicants with their SYN- references and the limits as hints', () => {
+  it('offers the seeded applicants with their SYN- references and the limits as hints', async () => {
+    const user = userEvent.setup();
     renderForm();
+    await user.click(screen.getByRole('combobox', { name: 'Applicant' }));
 
     expect(screen.getByRole('option', { name: 'Maria Santos (SYN-0001)' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Joel Reyes (SYN-0002)' })).toBeInTheDocument();
@@ -494,6 +498,8 @@ describe('loan-applications: form at phone width (ApplicationForm)', () => {
     const form = screen.getByRole('form', { name: 'New application' });
     for (const element of [form, ...form.querySelectorAll('*')]) {
       expect(element.getAttribute('class') ?? '').not.toMatch(FIXED_WIDTH);
+      // The styled list's hidden native select (aria-hidden, for form submission) is sized by the library to be invisible.
+      if (element.closest('[aria-hidden="true"]')) continue;
       expect(element.getAttribute('style') ?? '').not.toMatch(/(^|;|\s)(min-)?width\s*:/);
     }
   });
@@ -533,6 +539,17 @@ describe('loan-applications: form at phone width (ApplicationForm)', () => {
     }
     expect(screen.getByLabelText('Applicant')).toHaveClass('w-full', 'min-w-0');
     expect(screen.getByRole('group', { name: 'Consents' })).toHaveClass('min-w-0');
+  });
+
+  it('draws the Consents heading inside the card, not notched into its border, and keeps the group name', () => {
+    renderForm();
+
+    const group = screen.getByRole('group', { name: 'Consents' });
+    const legend = group.querySelector('legend');
+    expect(legend).toHaveTextContent('Consents');
+    expect(legend).toHaveClass('float-left', 'w-full', 'p-0');
+    expect(legend).not.toHaveClass('px-2');
+    expect(legend?.nextElementSibling).toHaveAttribute('id', 'consents-intro');
   });
 
   it('lets a long consent label wrap beside its checkbox', () => {

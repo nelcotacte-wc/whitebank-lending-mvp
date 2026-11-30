@@ -1,11 +1,11 @@
-import { type ApplicationFormOptions, type ConsoleHome } from '@whitebank-lending-mvp/core/api';
+import { type ApplicationFormOptions } from '@whitebank-lending-mvp/core/api';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApplicationForm } from './components/application-form';
 import { INITIAL_APPLICATION_FORM_STATE } from './components/application-form-schema';
 import { ConfirmDialog } from './components/confirm-dialog';
 import { ErrorView } from './components/error-view';
-import { LandingView } from './components/landing-view';
+import { Shell } from './components/shell';
 import { NotAllowedView } from './components/not-allowed-view';
 import { SignInForm } from './components/sign-in-form';
 
@@ -16,7 +16,7 @@ import { SignInForm } from './components/sign-in-form';
 const RING = ['focus-visible:ring-2', 'focus-visible:ring-ring', 'focus-visible:ring-offset-2'] as const;
 
 const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+  'a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]):not([aria-hidden="true"]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
 function describeElement(element: Element): string {
   const label = element.getAttribute('aria-label') ?? element.textContent?.trim().slice(0, 40) ?? '';
@@ -49,16 +49,6 @@ const OPTIONS: ApplicationFormOptions = {
   },
 };
 
-const HOME: ConsoleHome = {
-  user: { id: 'u-1', displayName: 'Paolo Tan', role: 'loan_officer' },
-  console: 'backoffice',
-  available: [
-    { key: 'case-list', label: 'Case list', href: '/cases' },
-    { key: 'new-application', label: 'New application', href: '/applications/new' },
-  ],
-  upcoming: [],
-};
-
 afterEach(cleanup);
 
 describe('console-ux: Keyboard focus on a text link (every control)', () => {
@@ -86,10 +76,27 @@ describe('console-ux: Keyboard focus on a text link (every control)', () => {
     expect(withoutRing()).toEqual([]);
   });
 
-  it('the landing page: each feature link and the sign-out button carry the ring', () => {
-    render(<LandingView home={HOME} signOutAction={vi.fn()} />);
+  it('the shell: each navigation link, the menu button and the sign-out button carry the ring', () => {
+    render(
+      <Shell
+        consoleName="Staff console"
+        links={[
+          { label: 'Case list', href: '/cases', current: true },
+          { label: 'New application', href: '/applications/new' },
+        ]}
+        user={{ name: 'Paolo Tan', role: 'Loan officer' }}
+        signOut={vi.fn()}
+      >
+        <main />
+      </Shell>,
+    );
 
-    expect(focusable().map((element) => element.textContent)).toEqual(['Sign out', 'Case list', 'New application']);
+    expect(focusable().map((element) => element.textContent)).toEqual([
+      'Menu',
+      'Case list',
+      'New application',
+      'Sign out',
+    ]);
     expect(withoutRing()).toEqual([]);
   });
 

@@ -25,7 +25,7 @@ export function GradeBadge({ grade, className }: GradeBadgeProps) {
       role="img"
       aria-label={`Grade ${grade}`}
       data-grade={grade}
-      className={cn('inline-flex items-center justify-center rounded-sm px-2.5 py-0.5 text-sm font-semibold', GRADE_TONES[grade], className)}
+      className={cn('inline-flex h-6.5 w-7 items-center justify-center rounded-md px-1.5 text-[0.813rem] font-extrabold', GRADE_TONES[grade], className)}
     >
       <span aria-hidden="true">{grade}</span>
     </span>

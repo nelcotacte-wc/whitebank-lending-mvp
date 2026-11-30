@@ -11,7 +11,7 @@ import {
 } from '@whitebank-lending-mvp/core/api';
 import { LoaderCircle } from 'lucide-react';
 import { type ComponentProps, startTransition, useActionState, useEffect, useMemo, useRef } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { cn } from '../lib/cn';
 import { Alert } from '../primitives/alert';
@@ -19,8 +19,8 @@ import { Button } from '../primitives/button';
 import { Input } from '../primitives/input';
 import { Label } from '../primitives/label';
 import { LINK_CLASS } from '../primitives/link-class';
-import { Select } from '../primitives/select';
 import { FieldErrorStatus } from './field-error-status';
+import { SelectList } from './select-list';
 import {
   type ApplicationFormAction,
   type ApplicationFormField,
@@ -55,12 +55,19 @@ function Checkbox({ className, ...props }: Omit<ComponentProps<'input'>, 'type'>
 }
 
 function FieldMessage({ id, children }: { readonly id: string; readonly children: string | undefined }) {
+  // The "!" badge is drawn by CSS so the message text stays exactly the API's or the schema's words.
   return children ? (
-    <p id={id} className="text-sm text-destructive">
+    <p
+      id={id}
+      className="flex items-start gap-1.5 text-[13.5px] font-bold leading-snug text-destructive before:mt-px before:inline-flex before:size-4 before:shrink-0 before:items-center before:justify-center before:rounded-full before:bg-destructive before:text-[10px] before:font-extrabold before:text-destructive-foreground before:[content:'!'_/_'']"
+    >
       {children}
     </p>
   ) : null;
 }
+
+const FIELD_LABEL_CLASS = 'text-sm font-bold';
+const FIELD_HINT_CLASS = 'text-[13px] text-muted-foreground';
 
 function describedBy(...ids: readonly (string | false | undefined)[]): string | undefined {
   const present = ids.filter((id): id is string => typeof id === 'string');
@@ -78,6 +85,7 @@ export function ApplicationForm({ options, idempotencyKey, action, initialState 
   const wasPending = useRef(false);
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors },
@@ -134,7 +142,7 @@ export function ApplicationForm({ options, idempotencyKey, action, initialState 
     <form
       ref={formRef}
       noValidate
-      className="flex w-full max-w-2xl flex-col gap-4"
+      className="flex w-full min-w-0 max-w-[680px] flex-col gap-4 sm:flex-1 sm:basis-[520px] [&_[aria-invalid=true]]:border-2"
       aria-label="New application"
       aria-busy={isPending}
       onSubmit={(event) => void handleSubmit(submit)(event)}
@@ -162,29 +170,44 @@ export function ApplicationForm({ options, idempotencyKey, action, initialState 
         </Alert>
       ) : null}
 
-      <p className="text-sm text-muted-foreground">Product: {product.label}</p>
+      <p className="text-sm font-semibold text-muted-foreground">Product: {product.label}</p>
 
+      <h2 className="font-display text-lg font-semibold">Applicant and loan</h2>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="applicantId">Applicant</Label>
-        <Select
-          id="applicantId"
-          aria-invalid={errors.applicantId ? true : undefined}
-          aria-describedby={describedBy(errors.applicantId && 'applicantId-error')}
-          {...register('applicantId')}
-        >
-          <option value="">Choose an applicant</option>
-          {options.applicants.map((applicant) => (
-            <option key={applicant.id} value={applicant.id}>
-              {applicant.displayName} ({applicant.customerReference})
-            </option>
-          ))}
-        </Select>
+        <Label htmlFor="applicantId" className={FIELD_LABEL_CLASS}>Applicant</Label>
+        <Controller
+          control={control}
+          name="applicantId"
+          render={({ field }) => (
+            <SelectList
+              ref={field.ref}
+              id="applicantId"
+              name={field.name}
+              value={field.value}
+              onValueChange={field.onChange}
+              onBlur={field.onBlur}
+              placeholder="Choose an applicant"
+              required
+              options={options.applicants.map((applicant) => ({
+                value: applicant.id,
+                label: `${applicant.displayName} (${applicant.customerReference})`,
+              }))}
+              aria-invalid={errors.applicantId ? true : undefined}
+              aria-describedby={describedBy(!errors.applicantId && 'applicantId-hint', errors.applicantId && 'applicantId-error')}
+            />
+          )}
+        />
         <FieldMessage id="applicantId-error">{message('applicantId')}</FieldMessage>
+        {errors.applicantId ? null : (
+          <p id="applicantId-hint" className={FIELD_HINT_CLASS}>
+            Seeded synthetic applicants only.
+          </p>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-2">
-          <Label htmlFor="amount">Loan amount (PHP)</Label>
+          <Label htmlFor="amount" className={FIELD_LABEL_CLASS}>Loan amount (PHP)</Label>
           <Input
             id="amount"
             inputMode="decimal"
@@ -193,14 +216,14 @@ export function ApplicationForm({ options, idempotencyKey, action, initialState 
             aria-describedby={describedBy('amount-hint', errors.amount && 'amount-error')}
             {...register('amount')}
           />
-          <p id="amount-hint" className="text-sm text-muted-foreground">
+          <p id="amount-hint" className={FIELD_HINT_CLASS}>
             {formatPesos(product.minAmount)} to {formatPesos(product.maxAmount)}
           </p>
           <FieldMessage id="amount-error">{message('amount')}</FieldMessage>
         </div>
 
         <div className="flex min-w-0 flex-col gap-2">
-          <Label htmlFor="tenorMonths">Tenor (months)</Label>
+          <Label htmlFor="tenorMonths" className={FIELD_LABEL_CLASS}>Tenor (months)</Label>
           <Input
             id="tenorMonths"
             inputMode="numeric"
@@ -209,7 +232,7 @@ export function ApplicationForm({ options, idempotencyKey, action, initialState 
             aria-describedby={describedBy('tenorMonths-hint', errors.tenorMonths && 'tenorMonths-error')}
             {...register('tenorMonths')}
           />
-          <p id="tenorMonths-hint" className="text-sm text-muted-foreground">
+          <p id="tenorMonths-hint" className={FIELD_HINT_CLASS}>
             {product.minTenorMonths} to {product.maxTenorMonths} months
           </p>
           <FieldMessage id="tenorMonths-error">{message('tenorMonths')}</FieldMessage>
@@ -218,7 +241,7 @@ export function ApplicationForm({ options, idempotencyKey, action, initialState 
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-2">
-          <Label htmlFor="declaredMonthlyIncome">Declared monthly income (PHP)</Label>
+          <Label htmlFor="declaredMonthlyIncome" className={FIELD_LABEL_CLASS}>Declared monthly income (PHP)</Label>
           <Input
             id="declaredMonthlyIncome"
             inputMode="decimal"
@@ -231,24 +254,30 @@ export function ApplicationForm({ options, idempotencyKey, action, initialState 
         </div>
 
         <div className="flex min-w-0 flex-col gap-2">
-          <Label htmlFor="verifiedMonthlyIncome">Verified monthly income (PHP)</Label>
+          <Label htmlFor="verifiedMonthlyIncome" className={FIELD_LABEL_CLASS}>Verified monthly income (PHP)</Label>
           <Input
             id="verifiedMonthlyIncome"
             inputMode="decimal"
             autoComplete="off"
             aria-invalid={errors.verifiedMonthlyIncome ? true : undefined}
-            aria-describedby={describedBy(errors.verifiedMonthlyIncome && 'verifiedMonthlyIncome-error')}
+            aria-describedby={describedBy('verifiedMonthlyIncome-hint', errors.verifiedMonthlyIncome && 'verifiedMonthlyIncome-error')}
             {...register('verifiedMonthlyIncome')}
           />
+          <p id="verifiedMonthlyIncome-hint" className={FIELD_HINT_CLASS}>
+            Optional. Used to check the declared figure.
+          </p>
           <FieldMessage id="verifiedMonthlyIncome-error">{message('verifiedMonthlyIncome')}</FieldMessage>
         </div>
       </div>
 
       <fieldset
-        className="flex w-full min-w-0 flex-col gap-3 rounded-md border border-border p-4"
+        className={cn(
+          'flex w-full min-w-0 flex-col gap-3 rounded-lg border bg-card p-5 shadow-card',
+          errors.consents ? 'border-2 border-destructive' : 'border-border',
+        )}
         aria-describedby={describedBy('consents-intro', errors.consents && 'consents-error')}
       >
-        <legend className="px-1 text-sm font-medium">Consents</legend>
+        <legend className="float-left w-full p-0 font-display text-lg font-semibold">Consents</legend>
         <p id="consents-intro" className="text-sm text-muted-foreground">
           Record the applicant&apos;s consent on their behalf (branch-assisted). All three are required.
         </p>
@@ -279,10 +308,21 @@ export function ApplicationForm({ options, idempotencyKey, action, initialState 
         <FieldMessage id="consents-error">{message('consents')}</FieldMessage>
       </fieldset>
 
-      <Button ref={submitRef} type="submit" variant="accent" disabled={isPending} className="sm:self-start">
-        {isPending ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" /> : null}
-        {isPending ? 'Running checks…' : 'Submit application'}
-      </Button>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <Button
+          ref={submitRef}
+          type="submit"
+          variant="accent"
+          disabled={isPending}
+          className="min-h-12 px-[22px] text-[15px] font-extrabold"
+        >
+          {isPending ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" /> : null}
+          {isPending ? 'Running checks…' : 'Submit application'}
+        </Button>
+        <span className="min-w-0 flex-1 basis-60 text-sm leading-snug text-muted-foreground">
+          Rules, score and simulated bureau and KYC/AML checks. Don&apos;t submit twice; the case opens when they finish.
+        </span>
+      </div>
       {isPending ? (
         <p role="status" className="sr-only">
           Running checks, this can take a few seconds.

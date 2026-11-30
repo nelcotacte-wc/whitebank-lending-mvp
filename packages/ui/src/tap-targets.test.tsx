@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ErrorView } from './components/error-view';
 import { NotAllowedView } from './components/not-allowed-view';
-import { LandingView } from './components/landing-view';
+import { Shell } from './components/shell';
 
 // console-ux "Tap targets at phone width" and "Error pages offer a way back", at the class level: the shared views'
 // way-back and retry controls keep the 44 px minimum height, whatever label or address they are given.
@@ -51,25 +51,24 @@ describe('The retry on the error view', () => {
   });
 });
 
-describe('Links on the landing page', () => {
-  it('keep a 44 px minimum height for every available link', () => {
+describe('Links in the shell navigation', () => {
+  it('keep a 44 px minimum height for every navigation link', () => {
     render(
-      <LandingView
-        home={{
-          user: { id: 'u-1', displayName: 'Paolo Tan', role: 'loan_officer' },
-          console: 'backoffice',
-          available: [
-            { key: 'case-list', label: 'Case list', href: '/cases' },
-            { key: 'new-application', label: 'New application', href: '/applications/new' },
-          ],
-          upcoming: [],
-        }}
-        signOutAction={() => Promise.resolve()}
-      />,
+      <Shell
+        consoleName="Staff console"
+        links={[
+          { label: 'Case list', href: '/cases', current: true },
+          { label: 'New application', href: '/applications/new' },
+        ]}
+        user={{ name: 'Paolo Tan', role: 'Loan officer' }}
+        signOut={() => Promise.resolve()}
+      >
+        <main />
+      </Shell>,
     );
 
     for (const link of screen.getAllByRole('link')) {
-      expect(link).toHaveClass('min-h-touch');
+      expect(link).toHaveClass('min-h-12', 'md:min-h-touch');
     }
   });
 });

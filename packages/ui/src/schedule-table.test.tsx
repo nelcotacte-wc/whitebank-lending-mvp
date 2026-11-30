@@ -48,11 +48,11 @@ describe('ScheduleTable', () => {
     expect(cards[1]).toHaveTextContent('Interest part₱1,920.00');
   });
 
-  it('switches between the list and the table with CSS at 768 px and uses no fixed width', () => {
+  it('switches between the list and the table with CSS at a 448 px container (was 768 px viewport) and uses no fixed width', () => {
     const { container } = render(<ScheduleTable lines={[FIRST]} provider={PROVIDER} />);
 
-    expect(screen.getByRole('table', { hidden: true })).toHaveClass('hidden', 'md:table');
-    expect(screen.getByRole('list', { hidden: true })).toHaveClass('md:hidden');
+    expect(screen.getByRole('table', { hidden: true })).toHaveClass('hidden', '@md:table');
+    expect(screen.getByRole('list', { hidden: true })).toHaveClass('@md:hidden');
     expect(container.innerHTML).not.toMatch(/[ "](w-\[|min-w-[1-9[])|\[\d+(px|rem)\]/);
   });
 
@@ -81,5 +81,16 @@ describe('ScheduleTable', () => {
     render(<ScheduleTable lines={[FIRST]} provider={PROVIDER} />);
 
     expect(screen.getByRole('table', { name: 'Repayment schedule' })).toBeInTheDocument();
+  });
+});
+
+describe('ScheduleTable layout rule', () => {
+  it('switches between table and cards on its own container width, never the viewport, so a narrow column never overflows', () => {
+    const { container } = render(<ScheduleTable lines={[FIRST]} provider={PROVIDER} />);
+
+    expect(container.firstElementChild).toHaveClass('@container');
+    expect(screen.getByRole('table', { hidden: true })).toHaveClass('hidden', '@md:table');
+    expect(screen.getByRole('list', { hidden: true })).toHaveClass('@md:hidden');
+    expect(container.innerHTML).not.toMatch(/(^|[\s"])(sm|md|lg|xl):(table|hidden)/);
   });
 });

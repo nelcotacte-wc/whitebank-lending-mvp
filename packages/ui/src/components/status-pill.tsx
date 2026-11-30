@@ -40,8 +40,8 @@ export function StatusPill({ status, className }: StatusPillProps) {
   const { icon: Icon, className: toneClass, dotClassName } = TONE_STYLES[tone];
   return (
     <span data-tone={tone} className={cn(PILL_BASE_CLASSES, toneClass, className)}>
-      <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', dotClassName)} />
-      <Icon aria-hidden="true" className="size-4 shrink-0" />
+      <span aria-hidden="true" className={cn('size-1.75 shrink-0 rounded-full', dotClassName)} />
+      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
       {APPLICATION_STATUS_LABELS[status]}
     </span>
   );

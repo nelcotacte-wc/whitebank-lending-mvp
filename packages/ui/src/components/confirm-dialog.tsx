@@ -68,7 +68,7 @@ export function ConfirmDialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       aria-describedby={bodyId}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-11/12 max-w-md overflow-y-auto rounded-lg border border-border bg-card p-0 text-card-foreground shadow-card backdrop:bg-foreground/50"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-11/12 max-w-[30rem] overflow-y-auto rounded-lg border border-border bg-card p-0 text-card-foreground shadow-overlay backdrop:bg-foreground/55"
       onCancel={(event) => {
         // Esc: the owner closes the dialog by setting `open` to false, so the browser must not.
         event.preventDefault();
@@ -82,19 +82,19 @@ export function ConfirmDialog({
       }}
     >
       {open ? (
-        <div className="flex flex-col gap-4 p-4 sm:p-6">
-          <h2 id={titleId} className="break-words text-xl font-semibold leading-tight">
+        <div className="flex flex-col gap-3 p-5 sm:p-6">
+          <h2 id={titleId} className="break-words font-display text-[21px] font-bold leading-tight">
             {title}
           </h2>
-          <div id={bodyId} className="flex min-w-0 flex-col gap-2 break-words text-sm">
+          <div id={bodyId} className="flex min-w-0 flex-col gap-2 break-words text-[15px] leading-[1.55]">
             {children}
           </div>
           {/* Cancel is first in the DOM and on screen at every width: no reversed order at any breakpoint. */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-            <Button ref={cancelRef} type="button" variant="default" onClick={onCancel}>
+          <div className="mt-2 flex flex-col gap-2.5 sm:flex-row sm:justify-end">
+            <Button ref={cancelRef} type="button" variant="default" className="min-w-32 flex-1" onClick={onCancel}>
               {cancelLabel}
             </Button>
-            <Button type="button" variant={confirmVariant} disabled={pending} onClick={onConfirm}>
+            <Button type="button" variant={confirmVariant} className="min-w-32 flex-1" disabled={pending} onClick={onConfirm}>
               {pending ? pendingLabel : confirmLabel}
             </Button>
           </div>

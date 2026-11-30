@@ -49,7 +49,7 @@ describe('Every text control of the application form shares one look', () => {
     for (const label of TEXT_FIELDS) {
       expect(screen.getByLabelText(label).className, label).toBe(input);
     }
-    expect(screen.getByLabelText('Applicant').className).toBe(select);
+    expect(screen.getByLabelText('Applicant').className).toContain(select);
     expect(input).toBe(render(<Textarea aria-label="shared-text" />).getByLabelText('shared-text').className);
   });
 

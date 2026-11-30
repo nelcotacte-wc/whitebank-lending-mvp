@@ -77,7 +77,7 @@ export function OfferFigures({ offer, className }: OfferFiguresProps) {
         <Fact label="Processing fee">
           <Money amount={offer.processingFee} />
         </Fact>
-        <Fact label="Quote reference">{offer.quoteReference}</Fact>
+        <Fact label="Quote reference"><span className="break-all">{offer.quoteReference}</span></Fact>
         <Fact label="Quoted by">{offer.quoteProvider}</Fact>
       </FactList>
       <p className="break-words text-sm text-muted-foreground">{quoteDateText(offer.valueDate)}</p>

@@ -10,12 +10,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApplicationForm } from './components/application-form';
 import { INITIAL_APPLICATION_FORM_STATE } from './components/application-form-schema';
 import { SignInForm } from './components/sign-in-form';
+import { chooseApplicant } from './choose-applicant';
 
 // console-ux "Form errors are tied to their fields and announced politely": the Scenarios of the requirement,
 // tried with boundaries, one and many fields, a server-side refusal and a correction. form-errors.test.tsx has the
 // two headline Scenarios; these look for what they leave out.
 
 const MARIA = '11111111-1111-4111-8111-111111111111';
+const MARIA_LABEL = 'Maria Santos (SYN-0001)';
 const KEY = '33333333-3333-4333-8333-333333333333';
 
 const OPTIONS: ApplicationFormOptions = {
@@ -46,7 +48,7 @@ interface Entries {
 }
 
 async function fill(user: User, { amount = '150000.00', tenor = '24' }: Entries = {}) {
-  await user.selectOptions(screen.getByLabelText('Applicant'), MARIA);
+  await chooseApplicant(user, MARIA_LABEL);
   if (amount !== '') {
     await user.type(screen.getByLabelText('Loan amount (PHP)'), amount);
   }
@@ -191,7 +193,7 @@ describe('console-ux: Application form sent with missing fields (adversarial)', 
     await submitApplication(user);
 
     await screen.findByRole('status');
-    expect(screen.getByLabelText('Applicant')).toHaveValue(MARIA);
+    expect(screen.getByLabelText('Applicant')).toHaveTextContent(MARIA_LABEL);
     expect(screen.getByLabelText('Declared monthly income (PHP)')).toHaveValue('85000.00');
     expect(screen.getByLabelText('Verified monthly income (PHP)')).toHaveValue('85000.00');
     for (const type of CONSENT_TYPES) {

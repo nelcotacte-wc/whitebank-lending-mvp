@@ -63,9 +63,11 @@ export interface SignInFormProps {
   readonly action: (values: SignInFormValues) => Promise<SignInFailure | undefined>;
   /** A fixed message about why the user is here, e.g. the session expired. */
   readonly notice?: string | undefined;
+  /** Which kind of account the subtitle names: "staff" (default) or "admin". */
+  readonly accountLabel?: 'staff' | 'admin' | undefined;
 }
 
-export function SignInForm({ title, action, notice }: SignInFormProps) {
+export function SignInForm({ title, action, notice, accountLabel = 'staff' }: SignInFormProps) {
   const [formError, setFormError] = useState<Refusal | undefined>(undefined);
   // Stays true after a successful sign-in, so the button stays disabled until the page changes.
   const [navigating, setNavigating] = useState(false);
@@ -111,16 +113,16 @@ export function SignInForm({ title, action, notice }: SignInFormProps) {
   }
 
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader>
-        <h1 className="font-display text-xl font-semibold leading-tight">{title}</h1>
+    <Card className="w-full max-w-md p-1 sm:p-2">
+      <CardHeader className="items-start gap-2.5">
+        <h1 className="font-display text-3xl font-bold leading-tight">{title}</h1>
         <PrototypeLabel />
-        <CardDescription>Sign in with your WhiteBank staff account.</CardDescription>
+        <CardDescription>Sign in with your WhiteBank {accountLabel} account.</CardDescription>
       </CardHeader>
       <CardContent>
         <form
           noValidate
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-5"
           aria-label={`${title} sign-in`}
           onSubmit={(event) => void handleSubmit(submit)(event)}
         >
@@ -139,8 +141,8 @@ export function SignInForm({ title, action, notice }: SignInFormProps) {
             </Alert>
           ) : null}
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="email">Email</Label>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="email" className="font-bold">Email</Label>
             <Input
               id="email"
               type="email"
@@ -150,14 +152,14 @@ export function SignInForm({ title, action, notice }: SignInFormProps) {
               {...register('email')}
             />
             {errors.email ? (
-              <p id="email-error" className="text-sm text-destructive">
+              <p id="email-error" className="text-sm font-bold text-destructive">
                 {errors.email.message}
               </p>
             ) : null}
           </div>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="password">Password</Label>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="password" className="font-bold">Password</Label>
             <Input
               id="password"
               type="password"
@@ -167,7 +169,7 @@ export function SignInForm({ title, action, notice }: SignInFormProps) {
               {...register('password')}
             />
             {errors.password ? (
-              <p id="password-error" className="text-sm text-destructive">
+              <p id="password-error" className="text-sm font-bold text-destructive">
                 {errors.password.message}
               </p>
             ) : null}

@@ -72,25 +72,25 @@ export function RuleResultList({ rules, className }: RuleResultListProps) {
     return <p className={cn('text-sm text-muted-foreground', className)}>No rules were recorded for this decision.</p>;
   }
   return (
-    <ul className={cn('flex flex-col gap-2', className)}>
+    <ul className={cn('flex flex-col', className)}>
       {inResultOrder(rules).map((rule) => {
         const { label, glyph, className: tone } = RESULTS[rule.result];
         return (
-          <li key={rule.id} className="flex flex-col gap-1 rounded-md border border-border p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="min-w-0 break-words text-sm font-medium">{RULE_LABELS[rule.id]}</span>
-              <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-sm font-medium', tone)}>
-                <span aria-hidden="true" className="font-semibold">
-                  {glyph}
-                </span>
-                {label}
-              </span>
+          <li key={rule.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border py-2.5 first:border-t-0 first:pt-0">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="break-words text-[14.5px] font-bold">{RULE_LABELS[rule.id]}</span>
+              <p className="break-words text-[13px] text-muted-foreground">
+                {KINDS[rule.kind]}
+                {rule.value !== null ? ` · Value ${formatRuleValue(rule.id, rule.value)}` : ''}
+                {rule.threshold !== null ? ` · Limit ${formatRuleValue(rule.id, rule.threshold)}` : ''}
+              </p>
             </div>
-            <p className="break-words text-sm text-muted-foreground">
-              {KINDS[rule.kind]}
-              {rule.value !== null ? ` · Value ${formatRuleValue(rule.id, rule.value)}` : ''}
-              {rule.threshold !== null ? ` · Limit ${formatRuleValue(rule.id, rule.threshold)}` : ''}
-            </p>
+            <span className={cn('inline-flex h-[26px] items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12.5px] font-bold', tone)}>
+              <span aria-hidden="true" className="font-extrabold">
+                {glyph}
+              </span>
+              {label}
+            </span>
           </li>
         );
       })}

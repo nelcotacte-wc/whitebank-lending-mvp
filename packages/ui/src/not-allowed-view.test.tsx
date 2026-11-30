@@ -69,3 +69,11 @@ describe('RoleLabel', () => {
     expect(screen.queryByText(role)).not.toBeInTheDocument();
   });
 });
+
+describe('console-ux: Back links show an arrow (not allowed)', () => {
+  it('shows an aria-hidden arrow before "Back to sign-in" without changing its name', () => {
+    render(<NotAllowedView detail="Your role cannot open this page." />);
+    const link = screen.getByRole('link', { name: 'Back to sign-in' });
+    expect(link.querySelector('span[aria-hidden="true"]')?.textContent).toBe('←');
+  });
+});

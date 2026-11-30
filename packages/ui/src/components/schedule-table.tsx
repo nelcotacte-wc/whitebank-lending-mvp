@@ -21,7 +21,7 @@ const EMPTY_TEXT = 'No instalments were returned by the simulated core banking s
 /**
  * The repayment schedule, every line's due date, instalment, principal part and interest part, read from what the
  * simulated core banking service returned (nothing is computed here). It is a list of cards on a phone and a table from
- * 768 px up, so no line needs horizontal scrolling at 360 px. Every line stays in the page: a long schedule scrolls
+ * once its own container is 448 px wide (a container query, so a narrow column beside a rail still gets cards), so no line needs horizontal scrolling at 360 px. Every line stays in the page: a long schedule scrolls
  * inside a named region that a keyboard can reach, and the table's header row stays in view while it does.
  */
 export function ScheduleTable({ lines, provider, caption = DEFAULT_CAPTION, className }: ScheduleTableProps) {
@@ -34,7 +34,7 @@ export function ScheduleTable({ lines, provider, caption = DEFAULT_CAPTION, clas
     );
   }
   return (
-    <div className={cn('flex min-w-0 flex-col gap-3', className)}>
+    <div className={cn('@container flex min-w-0 flex-col gap-3', className)}>
       <SimulatedNote>{provider}</SimulatedNote>
 
       <div
@@ -43,7 +43,7 @@ export function ScheduleTable({ lines, provider, caption = DEFAULT_CAPTION, clas
         aria-label="Schedule lines"
         className="max-h-96 overflow-y-auto rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
-        <table className="hidden w-full border-collapse text-left text-sm md:table">
+        <table className="hidden w-full border-collapse text-left text-sm @md:table">
           <caption className="sr-only">{caption}</caption>
           {/* Each header cell carries the card fill: browsers do not paint a sticky thead's own background, so rows
               scrolling underneath would show through. */}
@@ -69,7 +69,7 @@ export function ScheduleTable({ lines, provider, caption = DEFAULT_CAPTION, clas
           </tbody>
         </table>
 
-        <ul aria-label={caption} role="list" className="flex flex-col gap-2 md:hidden">
+        <ul aria-label={caption} role="list" className="flex flex-col gap-2 @md:hidden">
           {lines.map((line) => (
             <li key={line.instalmentNumber} className="flex flex-col gap-1 rounded-md border border-border p-3 text-sm">
               <p className="break-words font-medium">
