@@ -110,19 +110,27 @@ flowchart LR
 | Re-check after an outage | Re-run the one service that was unavailable, decide again with the same engine on the stored inputs, the other service's stored result and the versions of the record it re-checks; append a new record, the current decision from then on (§5, §6, §8d) | In scope, started by a loan officer; no automatic retry (IH-003 partial). The database cannot check that the result is what the engine computes; replay does (G-52) |
 | Kill switch, shadow mode, model registry, test harness | PRD 7.5, AIS-007/008, DEC-004 | Deferred (mechanics: no production ML model, not the whole platform) |
 
-**Case view (LND-WF-006):** staff see a decision where they look for it. The case page shows three things together at the top:
-- the automated outcome, labelled "Automated decision";
-- its reasons and referral trigger, beside that outcome;
-- once a person has decided, that decision in the case header: who, the terms or the reason, and whether it was a counter-offer.
+**Case view (LND-WF-006):** staff see where a case stands and what to do next without scrolling. The case page has a header, a tab bar and one open tab. The header shows the reference, the status and, once a person has decided, that decision: who, the terms or the reason, and whether it was a counter-offer. Each tab is a plain link at its own address, rendered on the server from the one case load. No tab needs script, and nothing sits behind a control: a tab's content is one link away, at its own address.
 
-Below them come section links, then the rule results with failing and warning rules first and every rule shown, the score, the versions used, the service results labelled Simulated, the decision record with its replay, and the history.
+| Tab | Address | Holds |
+|---|---|---|
+| Overview | `/cases/<id>` or `?tab=overview`; an unknown value opens it | The progress row; the outcome banner, labelled "Automated decision", with its reasons and referral trigger; the Next step panel; the information panels (request and income, consents, earlier on this case, offer, loan account with every schedule line in a keyboard-scrollable region, records agree); the status notice after an action |
+| Decision | `?tab=decision` | The decision summary: reasons, rule results with failing and warning rules first and every rule shown, the score breakdown, recommended terms, versions used, service results labelled Simulated, earlier decision records |
+| Decision record | `?tab=record` | The stored record (inputs, versions, outcome; stored once, never changed) and "Run replay check" at `?tab=record&replay=1`. The older `?replay=1` opens the same tab. The result is scrolled into view and focused |
+| History | `?tab=history` | Every history entry, newest first: who, role, when, from, to, reason |
 
-After a re-check, the decision section reads the current decision: the re-check's result line, who asked and when, the service result labelled Simulated, and the earlier records listed as "Automated decision" or "Re-check of <service>". The status stays "Referred for review", and the automated outcome keeps its label.
+- **Progress row.** Decision, Review (only when the case went through review, read from its history), Offer, Booking, Payout. Each step reads done, current, stopped or not yet, in words and a mark, never colour alone. An auto-declined case shows Decision, stopped.
+- **Next step.** A panel headed "Next step · <role>" holds the signed-in role's existing action panels, shown only for the actions the API lists for that role on this case: recommend, approve, decline or return, prepare the offer and record acceptance, submit or check the booking, retry, re-check. With nothing to do on an open case, it says what the case waits for and who acts. On a closed case (declined, auto-declined, disbursed) it shows "Closed". On desktop it sits beside the information panels; on a phone, straight after the outcome banner.
+- **Notices.** A status notice after an action shows on the Overview only. Opening another tab drops it, so it never describes a tab or a later state it was not written for.
+- **Cross-references.** A sentence that points to another tab names it ("see Service results on the Decision tab").
 
-The page only reflects what the API returns. It never derives an outcome, a reason, a grade or an authority of its own. The approver's next step on a case outside their authority comes from the API's answer about that approver's authority. The rules stay in the API and the database (§9).
+After a re-check, the Decision tab reads the current decision: the re-check's result line, who asked and when, the service result labelled Simulated, and the earlier records listed as "Automated decision" or "Re-check of <service>". The status stays "Referred for review", and the automated outcome keeps its label.
+
+The page only reflects what the API returns. It never derives an outcome, a reason, a grade or an authority of its own. The progress row and the waiting and Closed cards restate the status and history the API returns; they decide nothing (one card's wording goes further, G-60). The approver's next step on a case outside their authority comes from the API's answer about that approver's authority. The rules stay in the API and the database (§9).
 
 | Element | PRD target | MVP |
 |---|---|---|
-| Outcome, reasons and the decision a person made, together | One case view with the decision, its rationale and the history (WF-006) | In scope |
-| Rule results, score, versions, decision record, replay | Same | In scope; every rule and every schedule line kept on the page, none hidden |
+| Outcome, reasons and the decision a person made, together | One case view with the decision, its rationale and the history (WF-006) | In scope: the outcome on the Overview, the decision a person made in the header on every tab |
+| Where the case stands and what to do next | Same view | In scope: the progress row and the Next step panel, from the status, the history and the API's actions for the role |
+| Rule results, score, versions, decision record, replay | Same | In scope, each on its tab; every rule and every schedule line kept, none behind a control |
 | Documents, relationship data, notes, credit memo | Same view | Deferred: no documents or relationship data in scope; credit memo not needed for the mechanics' review |

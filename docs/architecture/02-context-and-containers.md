@@ -37,7 +37,7 @@ flowchart LR
   AP -->|"approve, decline, return"| BO
   OPS -->|"submit booking"| BO
   SUP -->|"check booking and disbursement"| BO
-  TA -->|"set simulated faults"| AD
+  TA -->|"set simulated faults; read users and credit policy"| AD
   BO -->|"REST, bearer JWT"| API
   AD -->|"REST, bearer JWT"| API
   API -->|"SQL"| DB
@@ -87,7 +87,7 @@ flowchart LR
 | PRD element | MVP design | Mark and reason |
 |---|---|---|
 | Borrower apps and SDK (LND-INT-001, SS-*) | The loan officer records the borrower's acceptance and signature (A-15); `apps/web` is a labelled placeholder | Deferred: mechanics exclude a borrower-facing app |
-| One staff shell with configuration inside (PRD 5.1) | Staff console plus an admin console for the tenant administrator, each reached through header links and its landing page | MVP-only: AGENTS.md "Where to edit" names both apps; see G-9. A sidebar listing the pages a role can use is designed and Deferred (G-46) |
+| One staff shell with configuration inside (PRD 5.1) | Staff console plus an admin console for the tenant administrator. Each has one shell: a sidebar listing only the pages the role may open, a top bar with a menu on a phone, and no landing page; each console opens on its first page (the case list; Simulated services). The admin console shows users and credit policy read only | MVP-only: AGENTS.md "Where to edit" names both apps; see G-9 and G-46. Editing users, products, rules and scorecards is Deferred (mechanics: no configuration editors) |
 | Integration hub (LND-IH-*) | A port per service, a simulated adapter, a fault switch, a caller deadline | Simulated; §12 |
 | WhiteBank core (P2, §9.3) | Separate `core_sim` schema reached only through the core and disbursement ports; it quotes, creates accounts with schedules, and pays out | Simulated, same database: MVP-only (G-16) |
 | Backoffice identity and audit (LND-PLT-001, PLT-004) | The API issues sessions for seeded staff (ADR-002); per-case append-only history | MVP-only; full audit log Deferred (G-27) |
@@ -129,10 +129,10 @@ flowchart LR
 | `postgres` | Lending tables; the simulated core's `core_sim` schema; a test database | Data only; the API connects with a login that owns nothing |
 | `prepare-database` | Creates the API's login, applies migrations, loads the seed; refuses to seed in production | Owner credentials |
 | `api` | Identity authority, roles, workflow, decisions, money, simulated adapters. Serves business endpoints under `/api/v1`, health at `/api/health` | `JWT_SECRET` (random per process when unset), DB credentials |
-| `backoffice` | Staff pages: case list, case page, capture, recommend, approve, accept, book | The session cookie only |
-| `admin` | Tenant administrator pages: each simulated service's fault mode, switched at runtime behind a confirmation, and the recent mode changes. The API decides who may switch (tenant administrator only) and records every change (ADR-006). The controls appear only while the API's `SIM_CONTROLS_ENABLED` setting is on, which it cannot be in production; while off, the page says so (ADR-006, second 2026-11-29 amendment) | The session cookie only |
+| `backoffice` | Staff pages: case list (20 a page, newest first), case page (four tabs, §7), capture, recommend, approve, accept, book | The session cookie only |
+| `admin` | Tenant administrator pages: each simulated service's fault mode, switched at runtime behind a confirmation, and the recent mode changes. The API decides who may switch (tenant administrator only) and records every change (ADR-006). The controls appear only while the API's `SIM_CONTROLS_ENABLED` setting is on, which it cannot be in production; while off, the page says so (ADR-006, second 2026-11-29 amendment). Two read-only pages, Users and roles and Credit policy, show the tenant's staff with each approver's authority and the product, rule set and scorecard in force; they are served whatever that setting says | The session cookie only |
 
-Both consoles take their look from one shared UI package: the design tokens, the fonts (open-licensed, served by each console, never fetched from a font service), the primitives, and the one money format and one date format. The consoles stay thin. They show what the API returns and decide nothing: a notice after an action is worded from the refreshed case, and an approver's next step comes from the API's answer about that approver's authority (§7, §9).
+Both consoles take their look from one shared UI package: the design tokens, the fonts (open-licensed, served by each console, never fetched from a font service), the primitives, and the one money format and one date format. They share one shell too: each console's frame reads the session from the API once per full page load and draws the shell around the page only when the API accepts it (§9). The consoles stay thin. They show what the API returns and decide nothing: a notice after an action is worded from the refreshed case, and an approver's next step comes from the API's answer about that approver's authority (§7, §9).
 
 API paths (ADR-005):
 

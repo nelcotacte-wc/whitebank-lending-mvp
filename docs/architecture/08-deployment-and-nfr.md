@@ -47,7 +47,7 @@ Carries over unchanged: the images, the API as the only rule enforcer, tenant id
 | LND-NFR-001 | 99.9% availability | Deferred | One local instance; mechanics exclude production infrastructure. |
 | LND-NFR-002 | API p95 under 500 ms | Deferred | Not measured. |
 | LND-NFR-003 | Automated decision under 60 s p95 | Scaled down | Synchronous within the submit request; bureau and KYC/AML in parallel, 3 s deadline each (max 10 s). Not load-tested (G-10). |
-| LND-NFR-004 | 10,000 applications a day, 500 staff | Deferred | One instance; in-memory throttle and faults. |
+| LND-NFR-004 | 10,000 applications a day, 500 staff | Deferred | One instance; in-memory throttle and faults. The case list is read a page at a time with a keyset cursor, so a long queue stays reachable; the covering index for one ordered scan is deferred (G-57). |
 | LND-NFR-005 | No lost applications; outages degrade to referral | Met in part | Submit is one transaction; outage or timeout refers; booking retries safely by key. No high availability. |
 | LND-NFR-006 | RPO 15 min, RTO 4 h | Deferred | Local volume, no backups. |
 | LND-NFR-007 | Tenant id on every record | Met | Every lending and core row. Multi-tenant isolation is phase 2. |

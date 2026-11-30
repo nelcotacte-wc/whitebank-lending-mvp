@@ -4,7 +4,7 @@ Acceptance lives in each item's OpenSpec change as GIVEN/WHEN/THEN Scenarios, wr
 
 Sources: `docs/product/mvp-definition.md` (scope; "capability n" and "standard n" mean its §1 lists), `prd-analysis.md`, `prototype-analysis.md`, `brief.md`. PRD ids use the PRD's own `LND-` form. Users are seeded staff only; applicants are seeded synthetic data. Web only. The Must order splits the five slices in mvp-definition §8 into ten thinner items (see `decisions.md`, 2026-11-27), so the keys here replace the §8 keys.
 
-**Slices** (one OpenSpec change and one PR each; commits keep one ticket key each, see `decisions.md`): AIM-1 · AIM-2 + AIM-3 · AIM-4 + AIM-5 + AIM-6 · AIM-7 + AIM-8 4a (simulated core and disbursement) · AIM-7 + AIM-8 4b (booking and disbursement on the lending side) · AIM-9 · AIM-10 (parts 1 and 2 merged) · AIM-25 · AIM-26 (`aim-26-strict-routing`) · AIM-27 (`aim-27-outage-recheck`) · AIM-28 + AIM-29 (UI and UX hardening, `aim-28-29-ui-ux-hardening`) · AIM-30 (simulation controls, `aim-30-simulation-controls`). Each item's "Change:" names its slice's change once proposed.
+**Slices** (one OpenSpec change and one PR each; commits keep one ticket key each, see `decisions.md`): AIM-1 · AIM-2 + AIM-3 · AIM-4 + AIM-5 + AIM-6 · AIM-7 + AIM-8 4a (simulated core and disbursement) · AIM-7 + AIM-8 4b (booking and disbursement on the lending side) · AIM-9 · AIM-10 (parts 1 and 2 merged) · AIM-25 · AIM-26 (`aim-26-strict-routing`) · AIM-27 (`aim-27-outage-recheck`) · AIM-28 + AIM-29 (UI and UX hardening, `aim-28-29-ui-ux-hardening`) · AIM-30 (simulation controls, `aim-30-simulation-controls`) · AIM-32 (redesign slice 1: the console shell and screens, `aim-32-console-shell-redesign`) · AIM-33 (redesign slice 2: the case page, `aim-33-case-page-redesign`) · AIM-34 (case list pagination, `aim-34-case-list-pagination`) · AIM-35 (users and credit policy, read-only in the admin console, `aim-35-admin-read-only-views`). Exception: AIM-32, AIM-33, AIM-34 and AIM-35 ship in one PR from `feat/AIM-32-console-shell-redesign`, titled `[AIM-32][AIM-33][AIM-34][AIM-35] Add the console shell, redesign every screen, paginate the case list and show admin settings read-only`, with one review round and one full e2e run after all code changes; each keeps its own OpenSpec change and its own commits (`decisions.md`, 2026-11-30). All four are built and archived on the branch and wait for that PR. Hard stop: merged with a green e2e run by Tue 1 Dec 08:00; if it slips, AIM-35 comes out first, then AIM-34, then AIM-33, leaving AIM-32 alone. Each item's "Change:" names its slice's change once proposed.
 
 ## Definition of done (every item)
 An item is done only when all of these hold, on top of its own Scenarios:
@@ -159,7 +159,7 @@ An item is done only when all of these hold, on top of its own Scenarios:
 3. AIM-11 (slim).
 4. AIM-26, finished by Sun 18:00.
 
-Start nothing new after about Sun 16:00. The UI/UX lane, already running, carries on, but its sidebar group (the AIM-28 shell) is dropped and listed as a deferral if the AIM-10 part 2 gate isn't met by about Sun 20:00. Code freezes Sun 29 Nov 23:59. Every other Should and Could is deferred and goes into the AIM-21 design notes as a deliberate deferral.
+Start nothing new after about Sun 16:00. The UI/UX lane, already running, carries on, but its sidebar group (the AIM-28 shell) is dropped and listed as a deferral if the AIM-10 part 2 gate isn't met by about Sun 20:00. Code freezes Sun 29 Nov 23:59. Every other Should and Could is deferred and goes into the AIM-21 design notes as a deliberate deferral. Exception (recorded 2026-11-30): the console redesign (AIM-32, then AIM-33), case list pagination (AIM-34) and the read-only admin views (AIM-35) go ahead after the freeze as the top priority, in one PR. If time runs short, AIM-35 is cut first, then AIM-34, then AIM-33, leaving AIM-32 alone. Code freezes again Tue 1 Dec 08:00, and the video is recorded after that, on the frozen tag; see decisions.md 2026-11-30.
 
 ## AIM-29 Harden the console UX
 - Status: done
@@ -205,7 +205,7 @@ Start nothing new after about Sun 16:00. The UI/UX lane, already running, carrie
     - Tokens in `packages/ui/src/styles.css`: colours, radius, shadow and focus ring.
     - Fonts: self-hosted open-licensed fonts, only if the product owner approves the download (each file named with its source and size). Otherwise system fonts. Nothing is fetched from a font service at build or run time.
     - Primitives, then components: status pills, outcome and rule rows, grade badge, money and IDs, tables, page titles.
-    - The 248 px sidebar shell: deferred (product owner, 2026-11-29). AIM-10 part 2 had no branch, so its gate was not met. It moves to a follow-up change reconciled with AIM-10 part 2, with design D14 of `aim-28-29-ui-ux-hardening` as its brief.
+    - The 248 px sidebar shell: deferred (product owner, 2026-11-29). AIM-10 part 2 had no branch, so its gate was not met. It moves to a follow-up change reconciled with AIM-10 part 2, with design D14 of `aim-28-29-ui-ux-hardening` as its brief. Follow-up: AIM-32 (added 2026-11-30), widened to the redesign.
   - Rules:
     - Gold is for accents, never for text or focus rings on white.
     - Every text pair passes WCAG AA.
@@ -214,6 +214,86 @@ Start nothing new after about Sun 16:00. The UI/UX lane, already running, carrie
     - Frontend only, no new dependency without asking, and e2e wording frozen.
 - PRD: none (LND-PLT-003 theming at most)
 - Change: openspec/changes/archive/2026-11-29-aim-28-29-ui-ux-hardening (branch `feat/AIM-28-29-ui-ux-hardening`, one PR with AIM-29: `[AIM-28][AIM-29] Harden the console UX and apply the prototype design system`)
+
+## AIM-32 Redesign the console shell and screens (slice 1 of 2)
+- Status: in-progress (built, PR pending: the four-item PR, merged with a green e2e run by Tue 1 Dec 08:00; AIM-32 is the last item kept)
+- Priority: Should
+- Story: As a staff user or tenant administrator, I want one shared frame around every console page (navigation, who I am, Sign out, what is simulated), so that I can move between screens, recover from errors and see what is not built.
+- Proves:
+  - Score: none of its own, since the mechanics give visual polish no score. Its value is clarity and the demo: one place for identity and Sign out, a way back from every screen, and visible labels for what is simulated and what is not built.
+  - Source: the Claude Design redesign (7 pages, about 90 artboards at 1280 px and 360 px), kept local-only in "WhiteBank redesign (offline)" and never committed or quoted, read against `docs/product/claude-design-brief.md`. It is the follow-up AIM-28 deferred (the 248 px sidebar shell, design D14 of `aim-28-29-ui-ux-hardening`), widened to the redesign. It also closes manual-test finding F-2: New application has no way back.
+  - Scope, slice 1:
+    - Shell: a 248 px sidebar, and below 768 px a top bar with a Menu button. It carries role-filtered navigation, identity, Sign out, the "Prototype: services are simulated" label and a group headed "Not in this release".
+    - The staff landing page is removed (assumption (a), confirmed). Staff land on the case list; the admin lands on Simulated services.
+    - A shared page header, the case list as a table and as cards, and New application with "Back to cases" and Cancel.
+    - Redesigned sign-in and admin Simulated services page.
+    - Deferred: the customer-site placeholder restyle (`apps/web`, task 4.3, unticked in the archived change). It needs Tailwind and the UI package wired into `apps/web`, a new dependency the product owner has not approved for this release, so the placeholder stays as on main and design D13 lists the difference (`decisions.md`, 2026-11-30).
+    - The admin Simulated services page says plainly that its controls are for demos and testing only and are turned off in production (`SIM_CONTROLS_ENABLED`), so they don't read as an admin feature (product owner, 2026-11-30).
+    - The admin shell's "Not in this release" group also lists two administrator jobs this release defers (product owner, 2026-11-30; part of assumption (b)). AIM-32 built them as "User management" and "Product, rule and scorecard settings"; AIM-35 renames them "Editing users" and "Editing credit policy" (its `console-shell` delta supersedes AIM-32's two admin scenarios). If AIM-35 is cut, AIM-32's names return.
+    - A branded "Page not found" (new), redrawn error and not-allowed views, loading skeletons and a restyled confirm dialog.
+  - Out of scope, slice 2 (AIM-33): the case page (four tabs: Overview, Decision, Decision record, History; the "Next step" panel per role; the progress row; per-action confirmation wording).
+  - Not adopted from the design:
+    - Tab counts on the case list, because they need an API change.
+    - Any control with nothing behind it.
+  - Rules:
+    - Frontend only: packages/ui, apps/backoffice, apps/admin and apps/e2e (`apps/web` unchanged, see the deferral above).
+    - No API, database or token change. One dependency, `@radix-ui/react-select` in `packages/ui` for the styled Applicant list, approved by the product owner 2026-11-30 (`decisions.md`).
+    - Every string the specs and e2e journeys assert is kept, unless the change's delta says otherwise.
+    - Gold is never used as text.
+  - Spec impact: new `console-shell`; changed `role-access` (the landing page is replaced), `staff-sign-in`, `console-ux`, `loan-applications` and `browser-journeys`.
+  - Open for the product owner (assumptions built into the change, to confirm; also in `decisions.md`, "Open: calls still to make"):
+    - (a) the staff landing page is removed. Confirmed by the product owner 2026-11-30 and built: staff land on the case list, the admin on Simulated services.
+    - (b) the "Not in this release" items are always shown: the three shared ones ("Customer site", "Real credit bureau and KYC/AML", "Real core banking and payouts") in both consoles, plus, in the admin console, "Editing users" and "Editing credit policy" (AIM-35's names; AIM-32 alone shows "User management" and "Product, rule and scorecard settings"). Parked 2026-11-30: built as written, cheap to revert.
+    - (c) the long "services are simulated" sentence is replaced by the shell label. Parked 2026-11-30: built as written, cheap to revert.
+  - Timing: proposed after the 2026-11-29 code freeze (`decisions.md`, 2026-11-30).
+- PRD: none
+- Change: openspec/changes/archive/2026-11-30-aim-32-console-shell-redesign (archived on branch `feat/AIM-32-console-shell-redesign`, PR not yet opened: one PR with AIM-33, AIM-34 and AIM-35, `[AIM-32][AIM-33][AIM-34][AIM-35] Add the console shell, redesign every screen, paginate the case list and show admin settings read-only`; its task 4.3, the customer-site restyle, is deferred and unticked there; `decisions.md`, 2026-11-30)
+
+## AIM-33 Redesign the case page (slice 2 of 2)
+- Status: in-progress (built, PR pending: the four-item PR, merged with a green e2e run by Tue 1 Dec 08:00; third in the cut order, after AIM-35 and AIM-34)
+- Priority: Should
+- Story: As a loan officer, approver or loan operations user, I want the case page split into clear tabs with my next step shown, so that I can see where a case stands and what I should do without scrolling through everything.
+- Proves: slice 2 of the redesign: the case page with four tabs (Overview, Decision, Decision record, History), the "Next step" panel per role, the progress row and per-action confirmation wording. No score of its own, like AIM-32. Depends on AIM-32.
+- PRD: none
+- Change: openspec/changes/archive/2026-11-30-aim-33-case-page-redesign (built in full and archived on branch `feat/AIM-32-console-shell-redesign` in its own commits, in the four-item PR; if the PR is not merged with a green e2e run by Tue 1 Dec 08:00, it comes out after AIM-35 and AIM-34, and AIM-32 merges alone; `decisions.md`, 2026-11-30)
+
+## AIM-34 Paginate the case list with a cursor
+- Status: in-progress (built, PR pending: the four-item PR, merged with a green e2e run by Tue 1 Dec 08:00; second in the cut order, after AIM-35)
+- Priority: Should
+- Story: As a staff user, I want the case list and the booking exceptions list in pages, newest first, so that I can reach every case, not only the newest 200.
+- Proves:
+  - Why: `GET /api/v1/applications` returns at most 200 rows (`CASE_LIST_LIMIT` in `packages/base/src/applications/case-views.ts`) and says nothing when it cuts the list, so the 201st newest case and every older one can't be seen. Closes manual-test question Q-1 (pagination), decided by the product owner on 2026-11-30.
+  - Score: none of its own. It removes a silent limit on which cases each role can reach.
+  - Design: keyset (cursor) pagination on the existing order (created_at DESC, id DESC) and the existing index `applications_tenant_status_idx`.
+    - The cursor is the last row's case id. The server reads that case's created_at and id within the caller's tenant, so there is no millisecond and microsecond timestamp drift, and a cursor can't reach another tenant.
+    - An unknown or another tenant's id gets 422 VALIDATION_FAILED, the same answer either way.
+    - Not offset or page numbers: the queue changes all the time and cases leave a role's view as they move, so offsets would skip or repeat rows. A work queue needs no jump to a page.
+  - API, non-breaking under ADR-005 R3: two optional query inputs, `limit` (1 to 100) and `cursor`, and the next page in a `Link: <…>; rel="next"` header. A caller that sends neither keeps today's behaviour (up to 200).
+  - Consoles: 20 cases per page with "Show older cases" and "Back to newest", in the table and the phone cards. The Booking exceptions tab works the same way.
+  - Not in scope: a total count, pagination on the case page (AIM-33's tabs handle its length), and pagination of the admin console's mode-change log, which shows the newest 50 changes (`decisions.md`, 2026-11-30).
+  - Layers: API and packages/base (backend-dev), the backoffice case list (frontend-dev), browser journeys (apps/e2e). The security-reviewer joins, because the cursor is user input.
+  - Spec impact: `loan-applications` (case list), `loan-booking` (booking exceptions list) and `browser-journeys` (journeys count cases across pages).
+  - Risks: the demo seed has only a few cases, so a test must create more than one page. Journeys that look for an older case in the list may need the next page.
+- PRD: none (no PRD ID asks for paging)
+- Change: openspec/changes/archive/2026-11-30-aim-34-case-list-pagination (built and archived on branch `feat/AIM-32-console-shell-redesign` in its own commits, in the four-item PR; its task 4.1, the README and architecture docs, is still unticked there; `decisions.md`, 2026-11-30)
+
+## AIM-35 Show users and credit policy read-only in the admin console
+- Status: in-progress (built, PR pending: the four-item PR, merged with a green e2e run by Tue 1 Dec 08:00; first in the cut order)
+- Priority: Should
+- Story: As the tenant administrator, I want to see the staff users and the credit policy in force, read-only, so that the configured authority limits and decision versions are visible in one place.
+- Proves:
+  - Score: none of its own. It shows two scored capabilities in one place for the demo: capability 3 (every decision records its versions and can be reproduced) and capability 4 (the configured authority limit).
+  - Scope:
+    - "Users and roles" page: each seeded user's name, email, role and active status, grouped under "Staff console" and "Admin console" headings with a count each (redesign set 2, artboard 7). For approvers, the authority limit and the grades they may approve. Never passwords, password hashes or sessions.
+    - "Credit policy" page: the versions in force by name (product, rule set, scorecard). The product's amount and tenor limits, auto-approval limit, rates by grade and processing fee; the rule set's knockouts, referral triggers and decision bands; the scorecard's points and grade bands. A line says each decision records these versions and can be replayed.
+    - Both pages are labelled "Read only". The admin sidebar becomes Simulated services, Users and roles, Credit policy. Money is shown as exact strings (ADR-001).
+    - API: two admin-only read endpoints under `/api/v1/admin/`, with paths built from `API_V1_BASE_PATH` (ADR-005). Tenant-scoped, tenant administrator only (a staff user gets 403). They read existing tables, so there is no migration.
+  - Not in scope: editing users or the credit policy. The F8 rule and product editor stays in Won't. The admin shell's "Not in this release" group now lists the shared three plus "Editing users" and "Editing credit policy", in place of AIM-32's "User management" and "Product, rule and scorecard settings".
+  - Layers: API, packages/base and packages/core (backend-dev), the admin console (frontend-dev), tests from the Scenarios (qa-tester), browser journeys (web-e2e). The security-reviewer joins, because the endpoints expose the staff list and the credit policy.
+  - Spec impact: new `admin-read-only-views`, plus `role-access` (the route matrix) and `console-shell` (admin navigation and its "Not in this release" items).
+  - Risk and cut rule: time. If the PR is not merged with a green e2e run by Tue 1 Dec 08:00, AIM-35 comes out first (its own commits, with the shared-file hunks split) and is listed as a deferral in the AIM-21 design notes.
+- PRD: LND-PLT-001 (roles; read-only part only), LND-WF-004 (approval authority; read-only part only), LND-PC-006 (the config versions in force; read-only part only)
+- Change: openspec/changes/archive/2026-11-30-aim-35-admin-read-only-views (built after AIM-34 and archived on branch `feat/AIM-32-console-shell-redesign` in its own commits, in the four-item PR, review round and e2e run; its task 4.1, the security, delivery-view and README docs, is still unticked there; `decisions.md`, 2026-11-30)
 
 ## AIM-27 Re-check a case referred after a provider outage
 - Status: done
@@ -334,7 +414,7 @@ Start nothing new after about Sun 16:00. The UI/UX lane, already running, carrie
 - Branch officer role and branch intake: the mechanics name the loan officer as the one who creates applications.
 - Salary and home loans, collateral, credit committee (F5, LND-COL-*, LND-WF-010): one personal loan only; committee is unreachable for this product.
 - Collections and restructuring (F7, LND-CLX-*): after booking, outside application-to-booking.
-- Rule, product and model editors, test harness, kill switch, maker-checker on config (F8, LND-DEC-001, LND-DEC-004, LND-PC-005): rules and product stay versioned seed data.
+- Rule, product and model editors, test harness, kill switch, maker-checker on config (F8, LND-DEC-001, LND-DEC-004, LND-PC-005): rules and product stay versioned seed data. Viewing them read-only is AIM-35.
 - Email/file intake and OCR (F4, LND-INT-010, LND-DOC-002): not needed for the staff-entered journey.
 - Model registry, shadow mode, drift and fairness monitoring (LND-AIS-007…010): the scorecard is a cold-start stand-in, not a production model.
 - Notifications and reports (LND-NTF-*, LND-RPT-*; the decision-mix view AIM-20 is deferred): no demo or scoring value this weekend.

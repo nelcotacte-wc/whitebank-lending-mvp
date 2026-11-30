@@ -4,6 +4,137 @@ One entry per product or technical decision. Newest first. Binding technical dec
 
 The five entries from "Deploy to dev by pushing a version tag" downwards were made before the challenge materials were released; their detail notes (`engineering-setup.md`) stayed in the planning folder and are not in this repository. They stand unless the dev environment's deploy method or the mechanics say otherwise. The deploy and CI entries are superseded below; the Claude PR review and test-result snapshot entries are not set up.
 
+## 2026-11-30 The e2e workflow ships in the four-item PR; its trace upload is an open question
+- What happened: `.github/workflows/e2e.yml` (the on-demand browser run in the coverage entry below) was added to the AIM-32 to AIM-35 PR at the product owner's instruction. It is a human-owned file: agents do not edit CI pipelines. The code reviewer flagged it as outside the four OpenSpec changes; it stays in the PR because the product owner asked for it.
+- Open for the product owner: the workflow uploads the Playwright report and `apps/e2e/test-results/e2e` as an artifact on every run, kept for 14 days. Failure traces can hold the synthetic demo password and session cookies. Both are synthetic, the stack is removed at the end of the job, and a session expires within 60 minutes (ADR-002), but anyone with read access to the repository, the judges included, can download them. Options: keep it as is and say so in the README; shorten the retention; stop uploading traces, or upload only the HTML report. Also in "Open: calls still to make".
+
+## 2026-11-30 Case list pagination as built: keyset, 20 per page; the mode-change log is not paginated yet (AIM-34)
+- Options considered: offset or page numbers; a keyset cursor on the existing order. For the admin console's mode-change log: paginate it in AIM-34 too; leave it as it is.
+- Chosen because: the cursor reasons are in the AIM-34 entry below. As archived (`openspec/changes/archive/2026-11-30-aim-34-case-list-pagination`): the cursor is the last case id, read within the caller's tenant; `limit` 1 to 100 and `cursor` are optional, the next page is in a `Link` header, and the consoles ask for 20 per page on the case list and the Booking exceptions tab. The mode-change log is outside AIM-34's scope (the case list and the booking exceptions list).
+- Trade-off accepted: the mode-change log shows only the newest 50 changes (`DEFAULT_MODE_CHANGES_LIMIT` in `packages/base/src/simulated-service-modes/simulated-service-modes.service.ts`); older ones stay in the append-only table but can't be read in the console. A demo writes far fewer than 50.
+
+## 2026-11-30 The Applicant list uses `@radix-ui/react-select`, as approved (AIM-32)
+- Recorded as built: the dependency approved in the entry below is used for the Applicant field only (task 4.9 of `aim-32-console-shell-redesign`); every other select stays native. No other dependency was added by the four changes.
+
+## 2026-11-30 Admin console: read-only Users and roles and Credit policy, with the Users page grouped by console (AIM-35)
+- Options considered: for the Users page, a Console column in one table; one group per console under "Staff console" and "Admin console" headings with a count each, as the redesign draws it (set 2, artboard 7).
+- Chosen because: the grouping is what the redesign draws (`openspec/changes/archive/2026-11-30-aim-35-admin-read-only-views`, design D4). The read-only scope is the AIM-35 entry below.
+- What changes: the admin console's navigation is now Simulated services, Users and roles and Credit policy; the two new pages are labelled "Read only". The admin "Not in this release" group lists the shared three plus "Editing users" and "Editing credit policy", replacing AIM-32's "User management" and "Product, rule and scorecard settings" (assumption (b), still parked; if AIM-35 is cut, AIM-32's names return).
+- Trade-off accepted: no Console column, so a reader reads the console from the group heading.
+
+## 2026-11-30 The staff landing page is removed (AIM-32, assumption (a)), as built
+- Recorded as built: "/" in the staff console opens the case list and the admin console lands on Simulated services. Identity, Sign out and the items not in this release moved to the shell. Confirmed by the product owner in the "one PR with a hard stop" entry below.
+
+## 2026-11-30 One PR for four slices (AIM-32, AIM-33, AIM-34, AIM-35), with a cut order
+- Options considered: a PR per slice; one PR for all four, each slice in its own OpenSpec change and commits.
+- Chosen because: one review round and one e2e run cost less of the time left (entries below). All four changes are archived on `feat/AIM-32-console-shell-redesign` and wait for one PR, `[AIM-32][AIM-33][AIM-34][AIM-35] Add the console shell, redesign every screen, paginate the case list and show admin settings read-only`.
+- What changes:
+  - Hard stop: merged with a green e2e run by Tue 1 Dec 08:00. If it slips, AIM-35 comes out first, then AIM-34, then AIM-33, leaving AIM-32 alone.
+  - BACKLOG.md marks the four as in-progress (built, PR pending) and moves them to done when the PR merges, not at archive (this replaces "marked done at archive" in the "one PR with a hard stop" entry below).
+  - The customer-site restyle (`apps/web`, AIM-32 task 4.3) stays deferred: it needs Tailwind wired into `apps/web`, a dependency not approved for this release.
+- Trade-off accepted: pulling an item out after archive means reverting its commits, its archived spec merge in `openspec/specs/` included, then re-running the checks and journeys.
+
+## 2026-11-30 Coverage and the browser journeys run on demand in CI; PR and merge checks stay automatic (AIM-24)
+- Options considered: coverage on every PR; coverage after every merge to main; coverage and the browser journeys as manual (on-demand) workflows, with the PR and merge checks unchanged.
+- Chosen because: a coverage report and a green browser run are evidence for the tests criterion, but the merge run already reaches its 15-minute limit, and the browser journeys need a full Docker stack. Running both on demand keeps the automatic checks fast. The PR check (affected packages) and the full check after a merge stay automatic: they are the gate before and after a human merges, and the secrets scan stays on both. Product owner decision, 2026-11-30, including the new dev dependency `@vitest/coverage-v8` in the four Vitest packages (Jest has coverage built in).
+- What changes: a `test:cov` script in every package with tests and a `test:cov` turbo task; two manual workflows added by the product owner, `coverage.yml` (coverage table in the job summary, reports kept as an artifact) and `e2e.yml` (a fresh stack, desktop and phone journeys, the report kept); `ci.yml` can also be run by hand for a full check on any branch, and its limit goes from 15 to 20 minutes so a passing run is no longer cut off at cache cleanup.
+- Trade-off accepted: coverage and the browser journeys only run when someone starts them, so they are run before the freeze and before submission, and their run links go in the evidence log. Manual workflows can only be started once they are on `main`. No thresholds yet: the first run's numbers are recorded as the baseline in `docs/ai-evidence/log.md`, and coverage is never lowered after that. API line coverage includes the API e2e specs, which run under Jest; say so when quoting it.
+
+## 2026-11-30 Add `@radix-ui/react-select` to `packages/ui` for the styled Applicant list (AIM-32)
+- Options considered: keep the native `<select>`, whose open list the operating system draws and the design can't style; add Radix Select, the same headless family as the `@radix-ui/react-label` and `@radix-ui/react-slot` packages already in use.
+- Chosen because: the redesign's Applicant list needs a styled, keyboard-accessible open list, and Radix keeps the existing component family. Product owner approval, 2026-11-30.
+- What changes: one new dependency in `packages/ui` (lockfile updated through pnpm), and Vitest setup shims for the browser APIs jsdom lacks (pointer capture, `scrollIntoView`, `ResizeObserver`). This is an exception to AIM-32's "no dependency change" rule; the change's proposal records it.
+- Trade-off accepted: a larger lockfile and one more package to keep up to date, the day before submission. The shims are test-only and change no runtime behaviour.
+
+## 2026-11-30 Show users and credit policy read-only in the admin console (AIM-35), in the same PR; the first item cut at 08:00
+- Options considered:
+  - Admin settings: keep them deferred and show configuration only where it is used (the approver's authority limit on the case, the versions in the decision record); read-only views of the users and the credit policy in the admin console; an editor for users and credit policy.
+  - Delivery: its own PR after the redesign PR; in the redesign PR, in its own commits.
+- Chosen because:
+  - Read-only: the configured authority limit (capability 4) and versioned, reproducible decisions (capability 3) are required capabilities. Showing configuration only where it is used leaves no one place to see the limits and the versions in force. Read-only pages give that visibility for the demo without the risk of editing credit policy, which would need draft and publish, maker-checker on the change and an audit trail (PRD F8, which stays Won't). Product owner decision.
+  - Same PR: one review round and one e2e run cost less of the time left than another round, as for AIM-34 (entry below). Its own commits keep it separable. Product owner decision.
+- What changes:
+  - AIM-35 (Should) is added after AIM-34, to be proposed as its own OpenSpec change and built after AIM-34 on `feat/AIM-32-console-shell-redesign`.
+    - "Users and roles" page: each seeded user's name, email, role, console and active status; for approvers, the authority limit and the grades they may approve. Never passwords, hashes or sessions.
+    - "Credit policy" page: the versions in force by name (product, rule set, scorecard), with the product's amount and tenor limits, auto-approval limit, rates by grade and processing fee; the rule set's knockouts, referral triggers and decision bands; the scorecard's points and grade bands; and a line saying each decision records these versions and can be replayed.
+    - Both pages are labelled "Read only". The admin sidebar becomes Simulated services, Users and roles, Credit policy. Money is shown as exact strings (ADR-001).
+    - Two admin-only read endpoints under `/api/v1/admin/`, paths built from `API_V1_BASE_PATH` (ADR-005). Tenant-scoped, tenant administrator only (staff get 403), reading existing tables with no migration.
+  - Once AIM-35 ships, the admin shell's "Not in this release" group lists "Editing users" and "Editing credit policy" instead of AIM-32's "User management" and "Product, rule and scorecard settings". Until then AIM-32 lists them as written.
+  - The PR is titled `[AIM-32][AIM-33][AIM-34][AIM-35] Add the console shell, redesign every screen, paginate the case list and show admin settings read-only`. The security-reviewer covers AIM-35 too, because it exposes the staff list and the credit policy.
+  - Cut rule: if AIM-35 is not merged with a green e2e run by Tue 1 Dec 08:00, its commits come out of the PR and it is listed as a deferral in the AIM-21 design notes. It is the first item cut if time runs short.
+  - This widens the PR in the entry below from three items to four.
+- Trade-off accepted:
+  - Another API change the day before submission, about 3 to 4 hours of work, in a PR that is already large.
+  - A new read path to staff data (names, emails, roles, limits), so it needs the same tenant and role checks as every admin route and a security review.
+  - If it is cut at 08:00, its commits come out, including its archived spec merge in `openspec/specs/` if it was already archived. The admin console then shows only Simulated services, and the sidebar keeps AIM-32's wording.
+
+## 2026-11-30 Cursor pagination for the case list (AIM-34); AIM-32, AIM-33 and AIM-34 in one PR and one review round; code freeze Tue 1 Dec 08:00 (widened to AIM-35, see the entry above)
+- Options considered:
+  - Case list cap: no pagination, with the 200-row cap recorded as a limitation; offset or page numbers; a cursor (keyset) on the list's existing order.
+  - Delivery: AIM-34 as its own PR and review round after AIM-32 and AIM-33; one PR and one review round for all three.
+  - Video timing: record it while the PR is still changing; freeze the code first and record it on the frozen tag.
+- Chosen because:
+  - Cursor: `GET /api/v1/applications` returns at most 200 rows (`CASE_LIST_LIMIT` in `packages/base/src/applications/case-views.ts`) and says nothing when it cuts the list, so the 201st newest case and every older one can't be reached. A recorded limitation would leave staff unable to see cases their role allows. Offsets would skip or repeat rows, because the queue changes all the time and cases leave a role's view as they move, and a work queue needs no jump to a page. A cursor on the existing order (created_at DESC, id DESC) stays correct while the list moves. This closes manual-test question Q-1 (pagination). Product owner decision.
+  - One PR: one review round and one full e2e run cost less of the time left than reviewing twice. Product owner decision. It is an exception to AGENTS.md's "one OpenSpec change and one PR per slice": each item keeps its own OpenSpec change and its own commits.
+  - Freeze: the video should show the code that is submitted, so it is recorded on the frozen tag. Product owner decision.
+- What changes:
+  - AIM-34 (Should) is added after AIM-33, to be proposed as its own OpenSpec change.
+    - The cursor is the last row's case id. The server reads that case's created_at and id within the caller's tenant, which avoids millisecond and microsecond timestamp drift and can't reach another tenant. An unknown or another tenant's id gets 422 VALIDATION_FAILED, the same answer either way.
+    - The API change is non-breaking under ADR-005 R3: two optional query inputs, `limit` (1 to 100) and `cursor`, and the next page in a `Link: <…>; rel="next"` header. A caller that sends neither keeps today's behaviour (up to 200).
+    - The consoles show 20 cases per page with "Show older cases" and "Back to newest", in the table and the phone cards, and the Booking exceptions tab works the same way. No total count, and no pagination on the case page.
+  - One PR from `feat/AIM-32-console-shell-redesign`, titled `[AIM-32][AIM-33][AIM-34] Add the console shell, redesign every screen and paginate the case list`. One review round (the security-reviewer included, because the cursor is user input) and one full e2e run, after all code changes.
+  - Code freezes Tue 1 Dec 08:00. The video (AIM-23) is recorded after that, on the frozen tag.
+  - This widens the PR in the entry below from two items to three.
+- Trade-off accepted:
+  - A bigger diff to review in one round. AIM-33 and AIM-34 stay in their own commits so either can be pulled out.
+  - AIM-34 is the first change in the redesign PR that touches the API and the database queries, so the PR is no longer frontend only.
+  - The demo seed has only a few cases, so tests must create more than one page; browser journeys that look for an older case may need the next page.
+  - The freeze leaves about four hours before the 12:00 submission deadline for the video, the final pass on the design notes and the submission.
+
+## 2026-11-30 AIM-32 and AIM-33 ship in one PR with a hard stop; the landing page removal is confirmed; the customer site stays as on main (widened to AIM-34 and AIM-35, see the entries above)
+- Options considered:
+  - AIM-32 assumptions (a), (b) and (c): confirm, reject, or leave parked as built.
+  - Delivery: two review rounds and two PRs, as planned in the entry below; one review round and one PR for both slices, with AIM-33 kept separable.
+  - Customer site (`apps/web`): restyle it per the redesign by wiring Tailwind and the UI package in; leave it as on main.
+- Chosen because:
+  - Assumptions: the product owner confirmed (a) in the session. (b) and (c) are built as written and cheap to revert, so they stay parked rather than holding up the slice. Product owner decision.
+  - Delivery: one review round and one PR take less of the time left before the challenge's Tue 1 Dec 12:00 submission deadline (`brief.md`, Schedule) than two; the PR's own hard stop is 08:00 (below). Building AIM-33 as its own change, in its own commits, keeps what the two-slice plan was for: AIM-32 can still merge alone. Product owner decision.
+  - Customer site: restyling it needs Tailwind and the UI package wired into `apps/web`, which is a new dependency and config. That needs the human's approval (AGENTS.md; no dependency without asking), and it was not given for this release. Product owner decision.
+- What changes:
+  - Assumption (a) is confirmed: the staff landing page is removed; staff land on the case list and the admin lands on Simulated services.
+  - Assumptions (b) and (c) stay parked, built as written: (b) the "Not in this release" items are always shown in the sidebar (three shared, plus two in the admin console); (c) the long "services are simulated" sentence is replaced by the shell label, with the full statement on both sign-in pages.
+  - One review round and one PR for both slices, titled `[AIM-32][AIM-33] Add the console shell and redesign every screen`, from branch `feat/AIM-32-console-shell-redesign`.
+  - AIM-33 (the whole case page: four tabs, the "Next step" panel per role, the progress row, the confirmation wording) is built on the same branch as its own OpenSpec change, `aim-33-case-page-redesign`, in its own commits so it can be pulled out.
+  - Hard stop: the PR is merged by Tue 1 Dec 08:00. Otherwise AIM-33 comes out and AIM-32 merges alone, and AIM-33 becomes a deferral in the AIM-21 design notes (the contingency in the entry below).
+  - Both changes are archived before the PR is opened. The solutions-architect updates `docs/architecture/` at the end.
+  - `apps/web` stays exactly as on main. It is listed as a known difference in design D13 of `aim-32-console-shell-redesign` (task 4.3 stays deferred).
+  - BACKLOG.md: AIM-32 and AIM-33 are in-progress, each pointing at its change folder. They are marked done at archive.
+- Trade-off accepted:
+  - One PR carries both slices, so the review is larger, and a problem in AIM-33 can hold up AIM-32 until the hard stop.
+  - Pulling AIM-33 out at 08:00 means reverting its commits, including its archived spec merge in `openspec/specs/` if it was already archived, then re-running the checks and browser journeys on AIM-32 alone, with about four hours to the 12:00 submission deadline.
+  - If the product owner later rejects (b) or (c), the sidebar group or the shell label is reverted, and the specs with it.
+  - In the demo the customer site does not match the consoles. The difference is stated in design D13, not hidden.
+
+## 2026-11-30 The console redesign goes ahead after the code freeze, in two slices: AIM-32 (shell and screens), then AIM-33 (the case page) (delivery plan superseded: one PR with a hard stop, see the "one PR with a hard stop" entry above)
+- Options considered:
+  - Timing: hold the redesign until after the submission and list it as a deferral; build it after the 2026-11-29 code freeze.
+  - Slicing: one change for the whole redesign; two slices, the shell and screens first and the case page second.
+  - Key: fold it into AIM-28 as the shell follow-up; a new key.
+- Chosen because:
+  - Timing: the product owner treats the redesign as required for the challenge and wants it finished as soon as possible, so it goes ahead after the freeze as the top priority. Product owner decision.
+  - Slicing: the shell touches every console page, and the case page is where the recommend, approve, accept and book actions happen. Splitting them keeps each PR small enough to review and lets the shell merge even if the case page isn't ready.
+  - Key: AIM-32 is the product owner's choice. It is the follow-up AIM-28 deferred (design D14 of `aim-28-29-ui-ux-hardening`), widened to the redesign, and it closes manual-test finding F-2 (New application has no way back).
+- What changes:
+  - AIM-32 (Should): the shell (248 px sidebar, top bar with a Menu button below 768 px), the staff landing page removed, the case list, New application, sign-in, the admin Simulated services page, the customer-site placeholder and the error, not-allowed and not-found views. Change `aim-32-console-shell-redesign`, branch `feat/AIM-32-console-shell-redesign`.
+  - AIM-33 (Should): the case page (four tabs, the "Next step" panel per role, the progress row, per-action confirmation wording). No change yet; depends on AIM-32.
+  - Not adopted from the design: tab counts on the case list (they need an API change) and any control with nothing behind it.
+  - Three assumptions built into AIM-32 wait for the product owner's confirmation (see "Open: calls still to make").
+- Trade-off accepted:
+  - Work after the freeze touches screens the browser journeys walk, so a slip could break a journey the video relies on. Mitigated by keeping the slice frontend only (no API, database, token or dependency change), keeping every string the specs and e2e assert unless the change's delta says otherwise, and re-running the browser journeys before merge.
+  - Time spent on the redesign comes out of the time left for the design notes, the AI evidence and the video (AIM-21, AIM-22, AIM-23) before the Tue 1 Dec 12:00 deadline.
+  - Visual polish has no score of its own, so the value is clarity in the demo, not points.
+  - Contingency: the product owner decided to build every redesign screen, including the whole case page. AIM-33 is built in full; if it is not merged with a green e2e run by Tue 1 Dec 08:00, it comes out of the PR and AIM-32 merges alone.
+
 ## 2026-11-29 AIM-27 re-check: no case history entry, and a re-check that finds a decline stays decline-only
 - Options considered: for the history, write a case history entry for each re-check, as a literal reading of AGENTS.md's "every state change appends history", or write none and let the re-check's decision record carry who, role, when, service and outcome. For the outcome, let an approver approve or counter-offer after a re-check that declined, or keep the case decline-only as S3-1 already does for an unchecked outage referral.
 - Chosen because: the history question takes the G-34 reading the product owner accepted on 2026-11-28. A re-check moves no status, and its record already carries who, role, when, service and outcome. The outcome question keeps the case decline-only: a re-check that declines has found a sanctions match, an existing default or a decline-band score, so an approval would contradict the decision just recorded. (A re-check that finds the identity not verified refers, and S3-1 already keeps that case from approval.) Product owner decisions, 2026-11-29 (Q1 and Q2 of AIM-27).
@@ -85,6 +216,11 @@ These were decided in earlier changes or documents but had no entry here (archit
 - **Review reason codes fixed in code (G-37).** Built as assumption S3-7 in the slice 3 change, with the five codes shared by recommendations and approver declines. No product owner confirmation that this is MVP-only (PRD principle P1 deferred for them) was found. Confirm, or move the codes into a versioned configuration row.
 - **G-34 follow-up.** Closed 2026-11-29: the security-reviewer confirmed the history reading (status moves only) for re-checks during AIM-27, once the database checked the requester's real role, active status and tenant. See the AIM-27 entry above and `docs/ai-evidence/log.md`.
 - **AIM-11.** Is the borrower's acknowledgement of the disclosure stored, or only confirmed on screen?
+- **AIM-32 assumptions (added 2026-11-30).** Built into `aim-32-console-shell-redesign`; confirm each or say otherwise:
+  - (a) the staff landing page is removed, and staff land on the case list. Closed 2026-11-30: confirmed by the product owner (the admin lands on Simulated services). See the 2026-11-30 "one PR with a hard stop" entry.
+  - (b) the "Not in this release" items are always shown in the sidebar: three shared, plus two in the admin console ("Editing users" and "Editing credit policy" with AIM-35; "User management" and "Product, rule and scorecard settings" if AIM-35 is cut). Parked 2026-11-30: built as written, cheap to revert.
+  - (c) the long "services are simulated" sentence is replaced by the shell's "Prototype: services are simulated" label, with the full statement on both sign-in pages. Parked 2026-11-30: built as written, cheap to revert.
+- **E2E trace artifacts (added 2026-11-30).** `.github/workflows/e2e.yml` keeps the Playwright report and test results for 14 days, and failure traces can hold the synthetic demo password and session cookies. Keep, shorten the retention, or stop uploading traces? See the 2026-11-30 e2e workflow entry.
 
 ## 2026-11-28 F1 and F2 through offer acceptance stay in AIM-10 part 2
 - Options considered: add the browser F1 and F2 journeys through OFFER_ACCEPTED to part 1 now; keep them in part 2, with booking, disbursement and failure-and-retry, once slice 4b is on main.

@@ -11,19 +11,20 @@ Part of the [solution architecture](README.md). Section numbers (§n) are the sa
 ```mermaid
 flowchart TB
   subgraph APP["apps/api"]
-    CTRL["Controllers: sign-in, cases, decision replay,<br/>recommend, approve, accept, book, faults"]
+    CTRL["Controllers: sign-in, cases, decision replay,<br/>recommend, approve, accept, book, faults,<br/>admin reads"]
     ADS["Adapters: credit bureau, KYC/AML, e-signature,<br/>core banking with schedule, disbursement<br/>all Simulated"]
     FS["Fault switch per service<br/>normal, outage, timeout, timeout after commit"]
   end
   subgraph BASE["packages/base - lending modules"]
     M1["Identity and access: staff, sessions, tenancy"]
-    M2["Applications: capture, consents, duplicates, case views"]
+    M2["Applications: capture, consents, duplicates,<br/>case views, case list a page at a time"]
     M3["Lifecycle: transition table, guards, case history"]
     M4["Decisioning: pure engine, service caller, decision records, replay"]
     M5["Review and approval: recommendation, override reason, authority"]
     M6["Offer: core quote, acceptance, e-signature, disclosure"]
     M7["Booking and disbursement: maker-checker, keys, retries, agreement check"]
     CFG["Configuration versions: product, rule set, scorecard, authorities"]
+    M8["Admin reads: staff list and credit policy in force,<br/>read only, whitelisted fields"]
   end
   subgraph PORTS["packages/contracts - ports"]
     P1["CreditBureauPort"]
@@ -42,6 +43,8 @@ flowchart TB
   M7 -->|"re-screen, Deferred"| P2
   M7 -->|"create, find"| P4
   M7 -->|"disburse"| P5
+  M8 -->|"read"| M1
+  M8 -->|"read newest versions"| CFG
   ADS -.->|"implement"| PORTS
   ADS --> FS
   BASE --> CORE
@@ -49,6 +52,10 @@ flowchart TB
   classDef sim fill:#e8eefc,stroke:#435289,stroke-dasharray:5 3,color:#1e1e29
   class ADS,FS sim
 ```
+
+Two module notes:
+- **M2 case views.** The case list is read a page at a time: a keyset on `created_at DESC, id DESC`, where the cursor is the id of the last case on the page, checked against the caller's tenant and compared inside SQL. The next page goes in a `Link` header; the body stays the same array of summaries. With no `limit` or `cursor` the list returns up to 200, as before. Booking exceptions are filtered after the read, so they are scanned in batches and paged by the `Link`, not by the page length. The case page itself is one read; its tabs choose what to show (§7).
+- **M8 admin reads.** The tenant administrator's read-only view of the staff list (with each approver's authority) and the product, rule set and scorecard in force (the newest versions, which a new decision would use). It selects named columns only and maps through whitelists, so no password hash or tenant id can leave it (§9). It writes nothing; editing users or policy is Deferred.
 
 | Port | Operations | Fault modes | Notes |
 |---|---|---|---|
