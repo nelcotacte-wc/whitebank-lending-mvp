@@ -11,6 +11,7 @@ import {
   section,
   SIMULATED_OUTCOME_NOTE,
 } from '../helpers/case-page';
+import { openCaseTab } from '../helpers/case-tabs';
 import { expectNoHorizontalScroll } from '../helpers/layout';
 import { confirmOpenDialog } from '../helpers/offer';
 import { expectCaseStatus, mainArea, mainButton, waitUntilHydrated, watchActionRequests } from '../helpers/main-area';
@@ -89,6 +90,7 @@ test.describe.serial('above the approver\'s authority at phone width @phone-only
 
     ({ caseUrl } = await submitApplication(page, input));
 
+    await openCaseTab(page, 'Overview');
     const banner = section(page, 'Decision outcome');
     await expect(banner.getByRole('heading', { level: 2 })).toHaveText('Referred for review');
     await expect(banner.getByText('Score 722, grade B', { exact: true })).toBeVisible();
@@ -97,7 +99,8 @@ test.describe.serial('above the approver\'s authority at phone width @phone-only
     await expect(request.getByText('₱500,000.00 over 36 months', { exact: true })).toBeVisible();
     await expect(fact(request, 'Declared monthly income')).toHaveText('₱120,000.00');
     await expect(fact(request, 'Verified monthly income')).toHaveText('₱120,000.00');
-    // One reason, and the spec names it by its code (automated-decision).
+    // One reason, and the spec names it by its code (automated-decision). The reasons are on the Decision tab.
+    await openCaseTab(page, 'Decision');
     const reasons = afterHeading(decisionSummary(page), 'Reasons').getByRole('listitem');
     await expect(reasons).toHaveCount(1);
     await expect(reasons.getByText('REF_ABOVE_AUTO_LIMIT', { exact: true })).toBeVisible();

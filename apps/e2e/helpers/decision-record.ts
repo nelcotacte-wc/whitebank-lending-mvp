@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { afterHeading, decisionSummary, fact, factLabels, factValues, section, SIMULATED_OUTCOME_NOTE } from './case-page';
+import { caseTab, openCaseTab } from './case-tabs';
 
 // Assertions for the decision record and the replay check on the case page.
 
@@ -7,10 +8,12 @@ const RECORD_HEADINGS = ['Rule results', 'Score breakdown', 'Recommended terms',
 const VERSION_LABELS = ['Product', 'Rule set', 'Scorecard', 'Engine'] as const;
 
 /**
- * The decision record of a scored case: the five headings, the service results each labelled
- * "Simulated", the score breakdown total, and the outcome's simulated-results note.
+ * The decision record of a scored case: on the Decision tab the five headings, the service results each labelled
+ * "Simulated" and the score breakdown total; then, on the Overview, the outcome's simulated-results note.
+ * Leaves the Overview open.
  */
 export async function expectDecisionRecord(page: Page, expected: { readonly totalScore: string }): Promise<void> {
+  await openCaseTab(page, 'Decision');
   const summary = decisionSummary(page);
   for (const heading of RECORD_HEADINGS) {
     await expect(summary.getByRole('heading', { level: 3, name: heading, exact: true })).toBeVisible();
@@ -28,6 +31,7 @@ export async function expectDecisionRecord(page: Page, expected: { readonly tota
   await expect(totalRow.getByRole('rowheader', { name: 'Total score', exact: true })).toBeVisible();
   await expect(totalRow.getByRole('cell')).toHaveText(expected.totalScore);
 
+  await openCaseTab(page, 'Overview');
   await expect(section(page, 'Decision outcome').getByText(SIMULATED_OUTCOME_NOTE, { exact: true })).toBeVisible();
 }
 
@@ -41,14 +45,17 @@ async function versionsIn(list: Locator): Promise<{ readonly labels: string[]; r
 }
 
 /**
- * Chooses "Run replay check" and expects the match message, with the versions the replay used
- * equal to the versions stored in the decision record, each present.
+ * Reads the stored versions on the Decision tab, then opens the Decision record tab, chooses "Run replay check"
+ * and expects the match message there, with the versions the replay used equal to the stored ones, each present.
  */
 export async function runReplayCheckAndExpectMatch(page: Page): Promise<void> {
+  await openCaseTab(page, 'Decision');
   const recorded = await versionsIn(afterHeading(decisionSummary(page), 'Versions used'));
 
+  await openCaseTab(page, 'Decision record');
   await page.getByRole('link', { name: 'Run replay check' }).click();
-  await expect(page).toHaveURL(/[?&]replay=1$/);
+  await expect(page).toHaveURL((url) => url.searchParams.get('tab') === 'record' && url.searchParams.get('replay') === '1');
+  await expect(caseTab(page, 'Decision record')).toHaveAttribute('aria-current', 'page');
 
   const replay = section(page, 'Replay result');
   await expect(replay.getByText('Replay matches the stored decision', { exact: true })).toBeVisible();
@@ -64,7 +71,7 @@ export async function runReplayCheckAndExpectMatch(page: Page): Promise<void> {
   expect(replayed.values).toEqual(recorded.values);
 }
 
-/** The value next to `label` in the case page's "Decision record" section. */
+/** The value next to `label` in the case page's "Decision record" section. Open the Decision record tab first (`openCaseTab`). */
 export function recordFact(page: Page, label: string): Locator {
   return fact(section(page, 'Decision record'), label);
 }

@@ -3,6 +3,7 @@ import { allocation, type ApplicantInput, destinations } from '../fixtures/appli
 import { expect, test } from '../fixtures';
 import { requireCaseUrl, submitApplication } from '../helpers/application';
 import { expectCasePage, historyTime, section, type ExpectedCase } from '../helpers/case-page';
+import { CASE_TABS, type CaseTab, expectTabBarReachable, openCaseTab } from '../helpers/case-tabs';
 import { expectDecisionRecord, recordFact, runReplayCheckAndExpectMatch } from '../helpers/decision-record';
 import { screenshotEvidence } from '../helpers/evidence';
 import { expectEachOnScreen, expectNoHorizontalScroll } from '../helpers/layout';
@@ -103,6 +104,7 @@ async function expectHistoryOfAnAutoApprovedCase(page: Page): Promise<void> {
       reason: 'Application captured by the loan officer.',
     },
   ];
+  await openCaseTab(page, 'History');
   const items = section(page, 'History').getByRole('listitem');
   await expect(items).toHaveCount(entries.length);
   for (const [index, entry] of entries.entries()) {
@@ -261,6 +263,7 @@ test.describe.serial('auto-approved case, decision record and replay at desktop 
     await page.goto(requireCaseUrl(caseUrl, SUBMISSION_STEP));
 
     await expectDecisionRecord(page, { totalScore: maria.totalScore });
+    await openCaseTab(page, 'Decision');
     await screenshotEvidence(page, '1-02-f1-decision-record-maria-santos');
   });
 
@@ -320,6 +323,7 @@ test.describe.serial('auto-approved case, decision record and replay at phone wi
     await page.goto(requireCaseUrl(caseUrl, SUBMISSION_STEP));
 
     await expectDecisionRecord(page, { totalScore: rafael.totalScore });
+    await openCaseTab(page, 'Decision');
     await screenshotEvidence(page, '1-02-f1-decision-record-rafael-gomez');
   });
 
@@ -338,14 +342,24 @@ test.describe.serial('auto-approved case, decision record and replay at phone wi
 
     // The outcome, the amounts, the reasons, the decision record and the history are all on screen.
     await expectCasePage(page, rafael.expected);
+    await openCaseTab(page, 'Decision record');
     await expect(recordFact(page, 'Amount')).toHaveText(rafael.expected.request);
     await expectDecisionRecord(page, { totalScore: rafael.totalScore });
     await expectHistoryOfAnAutoApprovedCase(page);
 
-    await expectEachOnScreen(
-      ['Decision outcome', 'Request and income', 'Decision summary', 'Decision record', 'History'].map((name) => section(page, name)),
-    );
-    await expectNoHorizontalScroll(page);
+    // Each tab is reachable from the tab bar, holds its sections on screen, and the page never scrolls sideways.
+    await expectTabBarReachable(page);
+    const sectionsByTab: Record<CaseTab, readonly string[]> = {
+      Overview: ['Decision outcome', 'Request and income'],
+      Decision: ['Decision summary'],
+      'Decision record': ['Decision record'],
+      History: ['History'],
+    };
+    for (const tab of CASE_TABS) {
+      await openCaseTab(page, tab);
+      await expectEachOnScreen(sectionsByTab[tab].map((name) => section(page, name)));
+      await expectNoHorizontalScroll(page);
+    }
     await screenshotEvidence(page, '1-04-f1-decision-record-phone-rafael-gomez');
   });
 

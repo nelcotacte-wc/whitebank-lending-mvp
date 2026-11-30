@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { openCaseTab } from './case-tabs';
 
 // Shared assertions for the case page, with the wording the page renders. The spec's tables are
 // shorthand ("742, A" is rendered "Score 742, grade A"), so callers pass the rendered wording and
@@ -96,9 +97,13 @@ export function afterHeading(scope: Locator, heading: string): Locator {
   return scope.getByRole('heading', { level: 3, name: heading, exact: true }).locator('xpath=following-sibling::*[1]');
 }
 
-/** Asserts the case page for a freshly submitted application: header, outcome banner, amounts and reasons. */
+/**
+ * Asserts the case page for a freshly submitted application: header, outcome banner and amounts (Overview tab),
+ * then the reasons (Decision tab). Leaves the Decision tab open.
+ */
 export async function expectCasePage(page: Page, expected: ExpectedCase): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: /^APP-/ })).toBeVisible();
+  await openCaseTab(page, 'Overview');
   await expect(fact(caseHeader(page), 'Applicant')).toHaveText(expected.applicant);
 
   const banner = section(page, 'Decision outcome');
@@ -111,6 +116,7 @@ export async function expectCasePage(page: Page, expected: ExpectedCase): Promis
   await expect(fact(request, 'Declared monthly income')).toHaveText(expected.declaredIncome);
   await expect(fact(request, 'Verified monthly income')).toHaveText(expected.verifiedIncome);
 
+  await openCaseTab(page, 'Decision');
   const reasons = afterHeading(decisionSummary(page), 'Reasons');
   if (expected.reasons.length === 0) {
     await expect(reasons).toHaveText(NO_REASONS_TEXT);

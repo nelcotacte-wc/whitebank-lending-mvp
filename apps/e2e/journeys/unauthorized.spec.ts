@@ -4,7 +4,10 @@ import { expect, test } from '../fixtures';
 import { applicationForm, FORM_LABELS, NEW_APPLICATION_ADDRESS, submitApplication } from '../helpers/application';
 import { CASE_LIST_NAME } from '../helpers/cases';
 import { section } from '../helpers/case-page';
+import { openCaseTab } from '../helpers/case-tabs';
 import { screenshotEvidence } from '../helpers/evidence';
+import { mainArea } from '../helpers/main-area';
+import { mainNavigation, openShellMenu } from '../helpers/shell';
 import { marco, paolo, rina } from '../helpers/users';
 
 // Every seeded applicant a journey uses, from the allocation: none may show on a "not allowed" page.
@@ -28,16 +31,18 @@ async function expectNotAllowed(page: Page, message: string): Promise<void> {
 test('approver has no way to start an application', async ({ as }) => {
   const { page } = await as(rina);
 
+  // The console's root address opens the case list (role-access: no landing page).
   await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Case list' })).toBeVisible();
-  await expect(page.getByText('New application')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'New application' })).toHaveCount(0);
-
-  await page.getByRole('link', { name: 'Case list' }).click();
   await expect(page).toHaveURL(/\/cases$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Cases' })).toBeVisible();
-  await expect(page.getByText('New application')).toHaveCount(0);
+  await expect(mainArea(page).getByRole('heading', { level: 1, name: 'Cases' })).toBeVisible();
+
+  // Neither the case list nor the shell's navigation offers "New application". Below 768 px the navigation is in the menu.
+  await expect(mainArea(page).getByText('New application')).toHaveCount(0);
+  await expect(mainArea(page).getByRole('link', { name: 'New application' })).toHaveCount(0);
+  await openShellMenu(page);
+  await expect(mainNavigation(page).getByRole('link')).toHaveText(['Case list']);
   await expect(page.getByRole('link', { name: 'New application' })).toHaveCount(0);
+  await expect(page.getByText('New application')).toHaveCount(0);
 });
 
 test('approver opens the new application page by its address and sees "not allowed"', async ({ as }) => {
@@ -71,6 +76,7 @@ test('approver opens a case outside her view by its address and sees "not allowe
   // Paolo creates the case in this test: Ramon Cruz's application is auto-declined, so it is
   // outside the approver's view.
   const { caseUrl, reference } = await submitApplication(officer.page, ramon);
+  await openCaseTab(officer.page, 'Overview');
   await expect(section(officer.page, 'Decision outcome').getByRole('heading', { level: 2 })).toHaveText('Auto-declined');
 
   await approver.page.goto(caseUrl);
@@ -89,6 +95,7 @@ test('loan operations opens a case outside his view by its address and sees "not
   // Paolo creates the case in this test: Ramon Cruz's application is auto-declined, so it is
   // outside loan operations' view. The test runs at desktop and at phone width, one per project.
   const { caseUrl, reference } = await submitApplication(officer.page, ramon);
+  await openCaseTab(officer.page, 'Overview');
   await expect(section(officer.page, 'Decision outcome').getByRole('heading', { level: 2 })).toHaveText('Auto-declined');
 
   await operator.page.goto(caseUrl);

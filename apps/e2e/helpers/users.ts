@@ -7,7 +7,7 @@ export interface SeededUser {
   readonly key: string;
   readonly name: string;
   readonly email: string;
-  /** The role as the landing page words it. */
+  /** The role as the shell words it. */
   readonly role: string;
   readonly console: ConsoleName;
 }

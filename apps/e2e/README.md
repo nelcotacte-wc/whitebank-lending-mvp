@@ -138,12 +138,12 @@ A saved session is a stateless 30-minute token (`SESSION_TTL_MINUTES`). Signing 
 
 The API limits sign-ins to 5 per email per 60 s, counted per API process. The journeys stay under it (design D5):
 
-| User | Setup | Landing (desktop + phone) | Wrong console | Sign out | Total |
+| User | Setup | First page (desktop + phone) | Wrong console | Sign out | Total |
 |---|---|---|---|---|---|
-| Paolo Tan | 1 | 2 | 1 (admin) | none | 4 |
-| Rina Aquino | 1 | 2 | none | none | 3 |
+| Paolo Tan | 1 | 2 | 1 (admin) | none | 4 (`back-and-sign-in` uses the saved session) |
+| Rina Aquino | 1 | 2 | none | none | 4 (1 in `back-and-sign-in`, desktop only) |
 | Marco Bautista | 1 | 2 | none | none | 3 |
-| Ben Castro | 1 | 2 | none | 1 | 4 |
+| Ben Castro | 1 | 2 | none | 1 | 4 (`back-and-sign-in` signs out with the saved session, no new sign-in) |
 | Ella Reyes | 1 | 2 | none | none | 3 (+1 in `selfcheck`, a separate run) |
 | Leo Santiago | 1 | 2 | 1 (staff) | none | 4 |
 
@@ -170,7 +170,11 @@ unhappy-paths Nico: decline recommended            unhappy-paths Rafael #2: 500k
 sign-in       (no applicant; runs last)            sign-in       (no applicant; runs last)
 ```
 
-The files in `journeys/` are `capture`, `duplicates`, `outcomes` (Ramon Cruz only), `referred-case` (F2), `scored-case` (F1), `sign-in`, `simulated-failures` (C1, C2 and the phone page), `unauthorized` and `unhappy-paths` (D1, D2). The table gives each file's applicants in the order they run.
+The files in `journeys/` are `admin-read-only` (AIM-35: Leo Santiago's Users and roles and Credit policy pages and the admin navigation, read only, at both widths; saved session, no sign-in, no applicant), `back-and-sign-in` (desktop only: Back and the sign-in page; no applicant), `capture`, `case-tabs` (the case page tabs; Ramon Cruz only, no sign-in beyond the saved Paolo Tan session), `duplicates`, `older-cases` (desktop only; creates no case, see below), `outcomes` (Ramon Cruz only), `referred-case` (F2), `scored-case` (F1), `sign-in`, `simulated-failures` (C1, C2 and the phone page), `unauthorized` and `unhappy-paths` (D1, D2). The table gives each file's applicants in the order they run.
+
+`older-cases` ("Older cases in the browser", AIM-34) takes no applicant and creates no case: as Paolo Tan, at 1280 px, it counts the cases across the list's pages and asserts "Show older cases" is there exactly when the stack holds more than 20, then follows it, expects "Back to newest", and follows that back to the newest 20. It never skips. It needs the cases the other journeys create, so it sets `test.use({ trace: 'retain-on-failure' })` (the config's own value) only to be scheduled after the other files, like `sign-in.spec.ts`; on a stack with 20 cases or fewer it asserts the one-page state instead. The case list helpers (`helpers/cases.ts`, `helpers/booking-failure.ts`) and the fresh-stack checks read the list across its pages by following "Show older cases" until it is gone, since the suite itself reaches more than 20 cases.
+
+The timeline leaves out the files that take no applicant from F1 to D2: `admin-read-only` (both widths), and `back-and-sign-in` and `older-cases` (desktop only). `case-tabs` (both widths) creates its own case for Ramon Cruz, whose applications are auto-declined and so are not open, so it does not wait for the other files either.
 
 Within a file, a case's steps form a `test.describe.serial` group: if one step fails, the later steps are skipped rather than run on the wrong state. A journey that continues another file's case finds its applicant on the case list and checks the expected state first. If the check fails, it stops with a message naming the journey that should have left the case that way, and never works around the state. Fix the earlier failure first.
 
@@ -214,19 +218,23 @@ Password inputs are `type="password"`, so any screenshot shows them masked. `scr
 
 What else a kept trace may hold:
 
-- A session cookie. Traces of other journeys can hold it in request headers. It is a 30-minute token for a local stack of synthetic data, in ignored folders, and with `JWT_SECRET` unset in `.env.example` each API process signs with a random key, so a captured cookie dies when that stack restarts. CI artifacts are kept for 7 days.
-- The tenant administrator's session. `apps/e2e/.auth/leo-santiago.json`, and the traces of a failing failure journey or of the fault-reset self-check, hold Leo Santiago's session cookie, which can switch simulated fault modes. Don't share these files or attach them anywhere. If the pipeline job below is added, upload traces only as private, short-retention artifacts. If you set `JWT_SECRET` in a local `.env`, both local stacks sign with the same key, so a captured cookie stays valid on the other stack until it expires.
+- A session cookie. Traces of other journeys can hold it in request headers. It is a 30-minute token for a local stack of synthetic data, in ignored folders, and with `JWT_SECRET` unset in `.env.example` each API process signs with a random key, so a captured cookie dies when that stack restarts. The e2e workflow's artifact is kept for 14 days (see "Pipeline").
+- The tenant administrator's session. `apps/e2e/.auth/leo-santiago.json`, and the traces of a failing failure journey or of the fault-reset self-check, hold Leo Santiago's session cookie, which can switch simulated fault modes. Don't share these files or attach them anywhere. The e2e workflow uploads its report and traces on every run, so keep the artifact access private. If you set `JWT_SECRET` in a local `.env`, both local stacks sign with the same key, so a captured cookie stays valid on the other stack until it expires.
 - Synthetic data only, from the seed and the fixtures.
 
 `.dockerignore` excludes `apps/e2e/.auth`, `**/test-results` and `**/playwright-report`, so `up --build` never sends saved sessions or reports to the Docker daemon.
 
-## Pipeline (recommended, added by the human)
+## Pipeline
 
-Add a job `e2e` to `.github/workflows/ci.yml` that runs after the existing build job:
+`.github/workflows/e2e.yml` runs the browser journeys in GitHub Actions. It is a separate workflow from `ci.yml`, and it runs only when someone starts it by hand (`workflow_dispatch`). A new run for the same ref cancels the one still running. Its steps, in order:
 
 1. Check out, set up pnpm and Node 22, and run `pnpm install --frozen-lockfile`.
-2. `docker compose -p whitebank-lending-e2e -f compose.yaml -f apps/e2e/compose.e2e.yaml up --build -d --wait`
+2. Load the synthetic settings of `.env.example` into the job's environment (its `NAME=value` lines only).
 3. `pnpm --filter @whitebank-lending-mvp/e2e exec playwright install --with-deps chromium`
-4. `pnpm --filter @whitebank-lending-mvp/e2e e2e`
-5. On failure only, upload `apps/e2e/playwright-report` and `apps/e2e/test-results` as an artifact kept for 7 days.
-6. Always run `docker compose -p whitebank-lending-e2e -f compose.yaml -f apps/e2e/compose.e2e.yaml down -v`.
+4. `docker compose -p whitebank-lending-e2e -f compose.yaml -f apps/e2e/compose.e2e.yaml up --build -d --wait`
+5. `pnpm --filter @whitebank-lending-mvp/e2e e2e` (the `desktop` and `phone` projects)
+6. Always upload `apps/e2e/playwright-report/e2e` and `apps/e2e/test-results/e2e` as the artifact `e2e-report`, kept for 14 days.
+7. On failure only, print the last 300 lines of the stack's logs.
+8. Always run `docker compose -p whitebank-lending-e2e -f compose.yaml -f apps/e2e/compose.e2e.yaml down -v`.
+
+The uploaded traces of a failing journey can hold Leo Santiago's session cookie (see "What else a kept trace may hold"), so the artifact is for people with access to this repository's runs only.

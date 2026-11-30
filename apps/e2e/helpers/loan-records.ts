@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { escapeRegExp, fact, factLabels, factValues, historyTime, section, SIMULATED_OUTCOME_NOTE } from './case-page';
+import { openCaseTab } from './case-tabs';
 import { mainArea, panel } from './main-area';
 import { expectStatusNotice } from './notices';
 import { simulatedNote } from './offer';
@@ -77,6 +78,7 @@ export interface ScheduleGroup {
  * number, in the "SIM-LA-" and six digits shape. For the journeys that have no notice to take it from (a retry).
  */
 export async function readLoanAccount(page: Page): Promise<string> {
+  await openCaseTab(page, 'Overview');
   const number = fact(panel(page, 'Loan account'), 'Account number');
   await expect(number).toHaveCount(1);
   const account = number.getByText(new RegExp(`^${LOAN_ACCOUNT}$`));
@@ -87,6 +89,7 @@ export async function readLoanAccount(page: Page): Promise<string> {
 
 /** The loan account panel: the account number from the check's notice, value and maturity dates, and its label. */
 export async function expectLoanAccount(page: Page, expected: { readonly accountNumber: string }): Promise<void> {
+  await openCaseTab(page, 'Overview');
   const account = panel(page, 'Loan account');
   await expect(account).toBeVisible();
   const number = fact(account, 'Account number');
@@ -97,7 +100,7 @@ export async function expectLoanAccount(page: Page, expected: { readonly account
   await expect(simulatedNote(account, SIMULATED_CORE)).toBeVisible();
 }
 
-/** The area "Schedule lines", found inside `main`. */
+/** The area "Schedule lines", found inside `main`. It is on the Overview tab. */
 export function scheduleLines(page: Page): Locator {
   return mainArea(page).getByRole('region', { name: 'Schedule lines', exact: true });
 }
@@ -108,6 +111,7 @@ export function scheduleLines(page: Page): Locator {
  * no scrolling into view. Each line has its number, a due date and the three amounts, matched in full.
  */
 export async function expectSchedule(page: Page, groups: readonly ScheduleGroup[]): Promise<void> {
+  await openCaseTab(page, 'Overview');
   const lines = groups.flatMap((group) => Array.from({ length: group.lines }, () => group));
   const numbers = lines.map((_, index) => String(index + 1));
   const region = scheduleLines(page);
@@ -148,6 +152,7 @@ export interface ExpectedDisbursement {
  * for the history to match.
  */
 export async function expectDisbursement(page: Page, expected: ExpectedDisbursement): Promise<string> {
+  await openCaseTab(page, 'Overview');
   const disbursement = panel(page, 'Disbursement');
   await expect(disbursement).toBeVisible();
   await expect(simulatedNote(disbursement, SIMULATED_DISBURSEMENT)).toBeVisible();
@@ -171,6 +176,7 @@ const RECORDS_AGREE_LABELS = ['Decision or approved terms and the offer', 'Offer
  * labelled in full as the console words it and reading exactly "Agrees".
  */
 export async function expectRecordsAgree(page: Page): Promise<void> {
+  await openCaseTab(page, 'Overview');
   const agree = panel(page, 'Records agree');
   await expect(agree).toBeVisible();
   await expect(factLabels(agree)).toHaveText(RECORDS_AGREE_LABELS);
@@ -182,6 +188,7 @@ export async function expectRecordsAgree(page: Page): Promise<void> {
  * heading, the score line and the simulated-results note (aim-28-29-ui-ux-hardening, automated-decision).
  */
 export async function expectDecisionBanner(page: Page, expected: { readonly heading: string; readonly scoreLine: string }): Promise<void> {
+  await openCaseTab(page, 'Overview');
   const banner = section(page, 'Decision outcome');
   await expect(banner.getByText('Automated decision', { exact: true })).toBeVisible();
   await expect(banner.getByRole('heading', { level: 2 })).toHaveText(expected.heading);
@@ -226,6 +233,7 @@ export interface HistoryEntry {
  * time.
  */
 export async function expectHistory(page: Page, entries: readonly HistoryEntry[]): Promise<void> {
+  await openCaseTab(page, 'History');
   const items = section(page, 'History').getByRole('listitem');
   await expect(items).toHaveCount(entries.length);
   for (const [index, entry] of entries.entries()) {

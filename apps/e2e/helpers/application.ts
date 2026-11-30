@@ -56,17 +56,20 @@ export async function openApplicationForm(page: Page): Promise<void> {
   await waitForFormHydrated(page);
 }
 
-/** Chooses the applicant by name and returns the option's value, so the choice can be checked later. */
+/**
+ * Chooses the applicant by name, from the styled list (loan-applications "The applicant is chosen from a styled
+ * list"): click the field, then the option. Returns the applicant's name as the field shows it, so the choice can be checked later.
+ */
 async function selectApplicant(page: Page, name: string): Promise<string> {
-  const applicant = page.getByLabel(FORM_LABELS.applicant);
-  const option = applicant.getByRole('option', { name });
+  await page.getByRole('combobox', { name: FORM_LABELS.applicant }).click();
+  const option = page.getByRole('option', { name });
   await expect(option).toHaveCount(1);
-  const applicantId = await option.getAttribute('value');
-  if (applicantId === null || applicantId === '') {
+  const shown = (await option.textContent())?.trim();
+  if (!shown) {
     throw new Error(`The form has no applicant named ${name}.`);
   }
-  await applicant.selectOption(applicantId);
-  return applicantId;
+  await option.click();
+  return shown;
 }
 
 /** Types the amount, the tenor and both incomes, once each. */
@@ -88,9 +91,9 @@ async function giveConsents(page: Page): Promise<void> {
 }
 
 /** Asserts, once, that the form holds every value that was entered. */
-async function expectFormHolds(page: Page, input: ApplicantInput, amount: string, applicantId: string): Promise<void> {
+async function expectFormHolds(page: Page, input: ApplicantInput, amount: string, applicantShown: string): Promise<void> {
   const within = { timeout: FORM_READY_TIMEOUT_MS };
-  await expect(page.getByLabel(FORM_LABELS.applicant)).toHaveValue(applicantId, within);
+  await expect(page.getByRole('combobox', { name: FORM_LABELS.applicant })).toHaveText(applicantShown, within);
   await expect(page.getByLabel(FORM_LABELS.amount)).toHaveValue(amount, within);
   await expect(page.getByLabel(FORM_LABELS.tenorMonths)).toHaveValue(String(input.tenorMonths), within);
   await expect(page.getByLabel(FORM_LABELS.declaredIncome)).toHaveValue(input.declaredIncome, within);
@@ -112,10 +115,10 @@ export async function fillApplicationForm(
   overrides: { readonly amount?: string } = {},
 ): Promise<void> {
   const amount = overrides.amount ?? input.amount;
-  const applicantId = await selectApplicant(page, input.applicant);
+  const applicantShown = await selectApplicant(page, input.applicant);
   await fillAmounts(page, input, amount);
   await giveConsents(page);
-  await expectFormHolds(page, input, amount, applicantId);
+  await expectFormHolds(page, input, amount, applicantShown);
 }
 
 export function submitButton(page: Page): Locator {
