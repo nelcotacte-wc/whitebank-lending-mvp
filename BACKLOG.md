@@ -216,7 +216,7 @@ Start nothing new after about Sun 16:00. The UI/UX lane, already running, carrie
 - Change: openspec/changes/archive/2026-11-29-aim-28-29-ui-ux-hardening (branch `feat/AIM-28-29-ui-ux-hardening`, one PR with AIM-29: `[AIM-28][AIM-29] Harden the console UX and apply the prototype design system`)
 
 ## AIM-32 Redesign the console shell and screens (slice 1 of 2)
-- Status: in-progress (built, PR pending: the four-item PR, merged with a green e2e run by Tue 1 Dec 08:00; AIM-32 is the last item kept)
+- Status: done (merged in PR #25, with AIM-32, AIM-33, AIM-34 and AIM-35 in one PR)
 - Priority: Should
 - Story: As a staff user or tenant administrator, I want one shared frame around every console page (navigation, who I am, Sign out, what is simulated), so that I can move between screens, recover from errors and see what is not built.
 - Proves:
@@ -247,18 +247,18 @@ Start nothing new after about Sun 16:00. The UI/UX lane, already running, carrie
     - (c) the long "services are simulated" sentence is replaced by the shell label. Parked 2026-11-30: built as written, cheap to revert.
   - Timing: proposed after the 2026-11-29 code freeze (`decisions.md`, 2026-11-30).
 - PRD: none
-- Change: openspec/changes/archive/2026-11-30-aim-32-console-shell-redesign (archived on branch `feat/AIM-32-console-shell-redesign`, PR not yet opened: one PR with AIM-33, AIM-34 and AIM-35, `[AIM-32][AIM-33][AIM-34][AIM-35] Add the console shell, redesign every screen, paginate the case list and show admin settings read-only`; its task 4.3, the customer-site restyle, is deferred and unticked there; `decisions.md`, 2026-11-30)
+- Change: openspec/changes/archive/2026-11-30-aim-32-console-shell-redesign (archived on branch `feat/AIM-32-console-shell-redesign` and merged in PR #25, `[AIM-32][AIM-33][AIM-34][AIM-35] Add the console shell, redesign every screen, paginate the case list and show admin settings read-only`; its task 4.3, the customer-site restyle, is deferred and unticked there; `decisions.md`, 2026-11-30)
 
 ## AIM-33 Redesign the case page (slice 2 of 2)
-- Status: in-progress (built, PR pending: the four-item PR, merged with a green e2e run by Tue 1 Dec 08:00; third in the cut order, after AIM-35 and AIM-34)
+- Status: done (merged in PR #25, with AIM-32, AIM-33, AIM-34 and AIM-35 in one PR)
 - Priority: Should
 - Story: As a loan officer, approver or loan operations user, I want the case page split into clear tabs with my next step shown, so that I can see where a case stands and what I should do without scrolling through everything.
 - Proves: slice 2 of the redesign: the case page with four tabs (Overview, Decision, Decision record, History), the "Next step" panel per role, the progress row and per-action confirmation wording. No score of its own, like AIM-32. Depends on AIM-32.
 - PRD: none
-- Change: openspec/changes/archive/2026-11-30-aim-33-case-page-redesign (built in full and archived on branch `feat/AIM-32-console-shell-redesign` in its own commits, in the four-item PR; if the PR is not merged with a green e2e run by Tue 1 Dec 08:00, it comes out after AIM-35 and AIM-34, and AIM-32 merges alone; `decisions.md`, 2026-11-30)
+- Change: openspec/changes/archive/2026-11-30-aim-33-case-page-redesign (built in full and archived in its own commits; merged in PR #25 with AIM-32, AIM-34 and AIM-35; `decisions.md`, 2026-11-30)
 
 ## AIM-34 Paginate the case list with a cursor
-- Status: in-progress (built, PR pending: the four-item PR, merged with a green e2e run by Tue 1 Dec 08:00; second in the cut order, after AIM-35)
+- Status: done (merged in PR #25, with AIM-32, AIM-33, AIM-34 and AIM-35 in one PR)
 - Priority: Should
 - Story: As a staff user, I want the case list and the booking exceptions list in pages, newest first, so that I can reach every case, not only the newest 200.
 - Proves:
@@ -275,10 +275,10 @@ Start nothing new after about Sun 16:00. The UI/UX lane, already running, carrie
   - Spec impact: `loan-applications` (case list), `loan-booking` (booking exceptions list) and `browser-journeys` (journeys count cases across pages).
   - Risks: the demo seed has only a few cases, so a test must create more than one page. Journeys that look for an older case in the list may need the next page.
 - PRD: none (no PRD ID asks for paging)
-- Change: openspec/changes/archive/2026-11-30-aim-34-case-list-pagination (built and archived on branch `feat/AIM-32-console-shell-redesign` in its own commits, in the four-item PR; its task 4.1, the README and architecture docs, is still unticked there; `decisions.md`, 2026-11-30)
+- Change: openspec/changes/archive/2026-11-30-aim-34-case-list-pagination (built and archived in its own commits; merged in PR #25; its README and architecture docs task was done in the PR's docs commit; `decisions.md`, 2026-11-30)
 
 ## AIM-35 Show users and credit policy read-only in the admin console
-- Status: in-progress (built, PR pending: the four-item PR, merged with a green e2e run by Tue 1 Dec 08:00; first in the cut order)
+- Status: done (merged in PR #25, with AIM-32, AIM-33, AIM-34 and AIM-35 in one PR)
 - Priority: Should
 - Story: As the tenant administrator, I want to see the staff users and the credit policy in force, read-only, so that the configured authority limits and decision versions are visible in one place.
 - Proves:
@@ -293,7 +293,7 @@ Start nothing new after about Sun 16:00. The UI/UX lane, already running, carrie
   - Spec impact: new `admin-read-only-views`, plus `role-access` (the route matrix) and `console-shell` (admin navigation and its "Not in this release" items).
   - Risk and cut rule: time. If the PR is not merged with a green e2e run by Tue 1 Dec 08:00, AIM-35 comes out first (its own commits, with the shared-file hunks split) and is listed as a deferral in the AIM-21 design notes.
 - PRD: LND-PLT-001 (roles; read-only part only), LND-WF-004 (approval authority; read-only part only), LND-PC-006 (the config versions in force; read-only part only)
-- Change: openspec/changes/archive/2026-11-30-aim-35-admin-read-only-views (built after AIM-34 and archived on branch `feat/AIM-32-console-shell-redesign` in its own commits, in the four-item PR, review round and e2e run; its task 4.1, the security, delivery-view and README docs, is still unticked there; `decisions.md`, 2026-11-30)
+- Change: openspec/changes/archive/2026-11-30-aim-35-admin-read-only-views (built after AIM-34 and archived in its own commits; merged in PR #25 after its review round and e2e run; its security, delivery-view and README docs task was done in the PR's docs commit; `decisions.md`, 2026-11-30)
 
 ## AIM-27 Re-check a case referred after a provider outage
 - Status: done
