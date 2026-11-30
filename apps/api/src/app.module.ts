@@ -3,6 +3,7 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import {
+  AdminReadModule,
   ApplicationReadModule,
   AuthenticationGuard,
   BookingFlowModule,
@@ -21,6 +22,8 @@ import {
 import { AccessGuard, type Clock, CLOCK, ClockModule, ProblemDetailsFilter } from '@whitebank-lending-mvp/core';
 import { SimulatedServicesModule } from './adapters';
 import { CORE_SIM_ENTITIES, SimulatedCoreModule } from './adapters/core-sim';
+import { AdminCreditPolicyController } from './admin/admin-credit-policy.controller';
+import { AdminUsersController } from './admin/admin-users.controller';
 import { ApplicationsController } from './applications/applications.controller';
 import { ClockThrottlerStorage } from './auth/clock-throttler.storage';
 import { SignInController } from './auth/sign-in.controller';
@@ -73,8 +76,9 @@ export class AppModule {
         ReferralReviewModule,
         BookingFlowModule.register({ serviceTimeoutMs: config.simulatedServices.timeoutMs, corePorts }),
         SimulatedServiceModesModule.register({ switchModule: servicePorts }),
+        AdminReadModule,
       ],
-      controllers: [HealthController, SignInController, BackofficeHomeController, AdminHomeController, ApplicationsController, ...simulationControls],
+      controllers: [HealthController, SignInController, BackofficeHomeController, AdminHomeController, ApplicationsController, AdminUsersController, AdminCreditPolicyController, ...simulationControls],
       providers: [
         SignInThrottlerGuard,
         ModeChangeThrottlerGuard,

@@ -38,5 +38,11 @@ export function caseOutsideViewDetail(role: Role): string {
   return `Your role (${ROLE_LABELS[role]}) can't open this case at its current stage.`;
 }
 
-/** The most rows the case list returns. There is no paging yet; this is a recorded limitation (design D8). */
+/** The most rows the case list returns when no `limit` is sent (AIM-34 D5); with a `limit` the list is paged. */
 export const CASE_LIST_LIMIT = 200;
+
+/** The most rows one booking exceptions request scans, so it never reads a tenant's whole history (AIM-34 D3). */
+export const EXCEPTIONS_SCAN_BOUND = 500;
+
+/** How many rows the booking exceptions scan reads at a time (AIM-34 D3). */
+export const EXCEPTIONS_SCAN_BATCH = 100;

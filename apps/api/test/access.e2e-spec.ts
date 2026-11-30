@@ -824,3 +824,26 @@ describe('staff-sign-in: sessions expire', () => {
     expect(decodePayload(token)).toMatchObject({ iss: ISSUER, aud: AUDIENCE.backoffice, sub: SEED_IDS.staff.paoloTan });
   });
 });
+
+describe('role-access: the admin users and credit policy endpoints are for the tenant administrator only', () => {
+  const ADMIN_READ_PATHS = [v1('/admin/users'), v1('/admin/credit-policy')];
+
+  it.each(ADMIN_READ_PATHS)('Tenant administrator reads both: %s answers 200', async (path) => {
+    const response = await get(path, await sessionFor(STAFF.leo));
+
+    expect(response.status).toBe(200);
+  });
+
+  it.each(ADMIN_READ_PATHS.flatMap((path) => [STAFF.paolo, STAFF.rina, STAFF.marco, STAFF.ella].map((user) => [path, user] as const)))(
+    'Staff roles are refused: %s for %j is 403 ROLE_NOT_ALLOWED',
+    async (path, user) => {
+      const response = await get(path, await sessionFor(user));
+
+      expectProblem(response, 403, 'ROLE_NOT_ALLOWED');
+    },
+  );
+
+  it.each(ADMIN_READ_PATHS)('No session is refused: %s is 401 AUTHENTICATION_REQUIRED', async (path) => {
+    expectProblem(await get(path), 401, 'AUTHENTICATION_REQUIRED');
+  });
+});

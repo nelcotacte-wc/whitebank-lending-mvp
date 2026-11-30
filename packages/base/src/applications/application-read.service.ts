@@ -12,12 +12,14 @@ import {
   type CasePricingView,
   formatAmount,
   NotFoundError,
+  PAGINATION_MESSAGES,
   type LoanAccountView,
   type Principal,
   type RecordsAgreeView,
   type ReplayResult,
   Role,
   RoleNotAllowedError,
+  ValidationFailedError,
   type ViewerAuthorityView,
 } from '@whitebank-lending-mvp/core';
 import { In, Repository } from 'typeorm';
@@ -73,7 +75,34 @@ import {
 import { ApplicationConsentsRepository } from './application-consents.repository';
 import { Application } from './application.entity';
 import { ApplicationsRepository } from './applications.repository';
-import { CASE_LIST_LIMIT, caseOutsideViewDetail, caseViewFor, isInCaseView } from './case-views';
+import {
+  CASE_LIST_LIMIT,
+  caseOutsideViewDetail,
+  EXCEPTIONS_SCAN_BATCH,
+  EXCEPTIONS_SCAN_BOUND,
+  caseViewFor,
+  isInCaseView,
+} from './case-views';
+
+/** The query of a paged list: every part is optional and already validated by the DTO. */
+interface ScanOptions {
+  readonly principal: Principal;
+  readonly statuses: readonly ApplicationStatus[];
+  readonly limit: number;
+  readonly cursor: string | undefined;
+}
+
+export interface ListPageQuery {
+  readonly view?: ApplicationListView | undefined;
+  readonly limit?: number | undefined;
+  readonly cursor?: string | undefined;
+}
+
+/** A page of a list and the id to continue from, or null when there is no next page. */
+export interface ListPage<T> {
+  readonly items: T[];
+  readonly nextCursor: string | null;
+}
 
 /** The statuses the booking exceptions list draws from (loan-booking and loan-disbursement specs). */
 const EXCEPTION_STATUSES: readonly ApplicationStatus[] = [ApplicationStatus.BookingFailed, ApplicationStatus.Booked];
@@ -159,11 +188,39 @@ export class ApplicationReadService {
     return view === ApplicationListView.BookingExceptions ? this.listBookingExceptions(principal) : this.list(principal);
   }
 
+  /**
+   * The list for a `?view=`, `limit` and `cursor` query (AIM-34). With neither `limit` nor `cursor` it is
+   * `listForView` and there is no next page. A `limit` pages the list: the page and the id of its last case when
+   * older cases may remain, else `nextCursor` is null. A `cursor` without a `limit` reads up to CASE_LIST_LIMIT
+   * cases after it, with no next page (design D5).
+   * @throws ValidationFailedError (422, field `cursor`) when the cursor is not a case of the caller's tenant (D6).
+   */
+  async listPageForView(principal: Principal, query: ListPageQuery): Promise<ListPage<ApplicationSummary>> {
+    const { view, limit, cursor } = query;
+    if (cursor !== undefined) {
+      await this.requireCursorCase(principal, cursor);
+    }
+    if (limit === undefined && cursor === undefined) {
+      return { items: await this.listForView(principal, view), nextCursor: null };
+    }
+    const bookingExceptions = view === ApplicationListView.BookingExceptions;
+    const statuses = bookingExceptions ? this.bookingExceptionStatuses(principal) : caseViewFor(principal.role);
+    if (limit === undefined) {
+      const rows = await this.applications.listPage({ tenantId: principal.tenantId, statuses, limit: CASE_LIST_LIMIT, cursorId: cursor });
+      return { items: bookingExceptions ? await this.toExceptionRows(principal, rows) : await this.toSummaries(principal, rows), nextCursor: null };
+    }
+    if (bookingExceptions) {
+      return this.scanBookingExceptions({ principal, statuses, limit, cursor });
+    }
+    const rows = await this.applications.listPage({ tenantId: principal.tenantId, statuses, limit: limit + 1, cursorId: cursor });
+    const page = rows.slice(0, limit);
+    return { items: await this.toSummaries(principal, page), nextCursor: rows.length > limit ? (page[page.length - 1]?.id ?? null) : null };
+  }
+
   /** The cases in the caller's role view, newest first, at most CASE_LIST_LIMIT. */
   async list(principal: Principal): Promise<ApplicationSummary[]> {
     const rows = await this.applications.listInStatuses(principal.tenantId, caseViewFor(principal.role), CASE_LIST_LIMIT);
-    const summarise = await this.summariser(principal, rows);
-    return rows.map((row) => summarise(row));
+    return this.toSummaries(principal, rows);
   }
 
   /**
@@ -173,8 +230,68 @@ export class ApplicationReadService {
    * of its case page. A role whose view holds neither status, such as the approver, gets an empty list.
    */
   async listBookingExceptions(principal: Principal): Promise<BookingExceptionRow[]> {
-    const statuses = caseViewFor(principal.role).filter((status) => EXCEPTION_STATUSES.includes(status));
-    const rows = await this.applications.listInStatuses(principal.tenantId, statuses, CASE_LIST_LIMIT);
+    const rows = await this.applications.listInStatuses(principal.tenantId, this.bookingExceptionStatuses(principal), CASE_LIST_LIMIT);
+    return this.toExceptionRows(principal, rows);
+  }
+
+  /** Within the role's view, the booking exception statuses. */
+  private bookingExceptionStatuses(principal: Principal): readonly ApplicationStatus[] {
+    return caseViewFor(principal.role).filter((status) => EXCEPTION_STATUSES.includes(status));
+  }
+
+  /** A cursor must name a case of the caller's tenant; unknown and another tenant's id answer the same (D6). */
+  private async requireCursorCase(principal: Principal, cursor: string): Promise<void> {
+    const found = await this.applications.findByIdInTenant(cursor, principal.tenantId);
+    if (found === null) {
+      throw new ValidationFailedError([{ field: 'cursor', message: PAGINATION_MESSAGES.cursorUnknown }]);
+    }
+  }
+
+  /**
+   * One page of the booking exceptions (design D3): reads the view's BOOKING_FAILED and BOOKED rows in batches of
+   * EXCEPTIONS_SCAN_BATCH with the keyset query and keeps the exceptions. It stops (1) with `limit + 1`
+   * exceptions: the page is the first `limit` and the cursor is the last of them; (2) when the rows run out: no
+   * next page; (3) after EXCEPTIONS_SCAN_BOUND rows when one more row exists (one lookahead read): the page is
+   * what was found, possibly short or empty, and the cursor is the last row scanned.
+   */
+  private async scanBookingExceptions(options: ScanOptions): Promise<ListPage<BookingExceptionRow>> {
+    const { principal, statuses, limit } = options;
+    const found: BookingExceptionRow[] = [];
+    let scanned = 0;
+    let position = options.cursor;
+    while (scanned < EXCEPTIONS_SCAN_BOUND) {
+      const size = Math.min(EXCEPTIONS_SCAN_BATCH, EXCEPTIONS_SCAN_BOUND - scanned);
+      const rows = await this.applications.listPage({ tenantId: principal.tenantId, statuses, limit: size, cursorId: position });
+      found.push(...(await this.exceptionsInOrder(principal, rows)));
+      if (found.length > limit) {
+        const page = found.slice(0, limit);
+        return { items: page, nextCursor: page[limit - 1]?.id ?? null };
+      }
+      if (rows.length < size) {
+        return { items: found, nextCursor: null };
+      }
+      scanned += rows.length;
+      position = rows[rows.length - 1]?.id;
+    }
+    const lookahead = await this.applications.listPage({ tenantId: principal.tenantId, statuses, limit: 1, cursorId: position });
+    return { items: found, nextCursor: lookahead.length > 0 ? (position ?? null) : null };
+  }
+
+  /** The exception rows among one scanned batch, in the batch's order. */
+  private async exceptionsInOrder(principal: Principal, rows: readonly Application[]): Promise<BookingExceptionRow[]> {
+    const batch = await this.toExceptionRows(principal, rows);
+    const exceptionById = new Map(batch.map((row) => [row.id, row]));
+    return rows.flatMap((row) => exceptionById.get(row.id) ?? []);
+  }
+
+  /** The summaries of rows read in order; empty rows read as an empty list. */
+  private async toSummaries(principal: Principal, rows: readonly Application[]): Promise<ApplicationSummary[]> {
+    const summarise = await this.summariser(principal, rows);
+    return rows.map((row) => summarise(row));
+  }
+
+  /** The exception rows among the given rows, in their order: each with the wording of its case page. */
+  private async toExceptionRows(principal: Principal, rows: readonly Application[]): Promise<BookingExceptionRow[]> {
     const attempts = await this.bookingAttempts.listForApplications(
       principal.tenantId,
       rows.map((row) => row.id),
