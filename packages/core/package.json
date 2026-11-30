@@ -21,7 +21,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "test": "jest"
+    "test": "jest",
+    "test:cov": "jest --coverage --coverageReporters=text-summary --coverageReporters=json-summary --coverageReporters=html"
   },
   "dependencies": {
     "@nestjs/common": "^11",

@@ -1,0 +1,67 @@
+name: Coverage
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: whitebank
+          POSTGRES_DB: whitebank
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U whitebank -d whitebank"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Load the local, synthetic settings from .env.example
+        run: grep -E '^[A-Z_]+=' .env.example >> "$GITHUB_ENV"
+
+      - name: Test with coverage
+        run: pnpm turbo test:cov
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          echo "| Package | Lines | Branches | Functions |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          for f in apps/*/coverage/coverage-summary.json packages/*/coverage/coverage-summary.json; do
+            [ -f "$f" ] || continue
+            node -e "const t=require('./$f').total;console.log('| ${f%%/coverage/*} | '+t.lines.pct+'% | '+t.branches.pct+'% | '+t.functions.pct+'% |')" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Keep the coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: |
+            apps/*/coverage
+            packages/*/coverage
+          retention-days: 14

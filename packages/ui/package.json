@@ -11,7 +11,8 @@
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:cov": "vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.reporter=html"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^8.0.0",
@@ -20,6 +21,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.0.1",
     "tailwindcss": "^4",
     "vitest": "^5.1.2"
@@ -27,6 +29,7 @@
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",
     "@radix-ui/react-label": "^2.1.17",
+    "@radix-ui/react-select": "^2.4.1",
     "@radix-ui/react-slot": "^1.5.0",
     "@whitebank-lending-mvp/core": "workspace:*",
     "class-variance-authority": "^0.7.1",
