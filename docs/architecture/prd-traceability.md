@@ -5,7 +5,7 @@ Every requirement ID in the WhiteBank Lending PRD (Draft v0.1, 139 IDs), mapped 
 Columns:
 - **Coverage** (design scope for this release): **MVP** the design covers it within the mechanics' scope; **Partial** some of it, the rest deferred; **Deferred** not in this release, with the reason.
 - **Design element**: the architecture section (§n) that answers it; the [README](README.md) maps each section to its file.
-- **Delivery or reason**: the AIM item and its state, or why it is deferred. States: Built (`main`, at 2f07ce2, including slice 4a, slice 3 and AIM-25); Built (main, PR #15) for AIM-9, merged at 97107a3; Built (main, PR #16) for AIM-30; Built (main, PR #17) for AIM-28 and AIM-29, whose archive followed in PR #18 (§13, G-47 closed); Built (main, PR #23) for AIM-27, merged at b35cc7e; Built (branch, awaiting the PR) for AIM-32 to AIM-35, archived on `feat/AIM-32-console-shell-redesign` and not yet merged (§13); Planned. These states reflect `main` at be83236 (updated 2026-11-29), plus that branch (2026-11-30). Slice 4b has since merged (PR #12), but its rows still read Planned until they are reviewed (G-42). "No item" means the design covers it but no ticket does yet (a gap in §14).
+- **Delivery or reason**: the AIM item and its state, or why it is deferred. States: Built (main) for items merged by 2f07ce2, including slice 4a, slice 3 and AIM-25; Built (main, PR #15) for AIM-9, merged at 97107a3; Built (main, PR #16) for AIM-30; Built (main, PR #17) for AIM-28 and AIM-29, whose archive followed in PR #18 (§13, G-47 closed); Built (main, PR #23) for AIM-27, merged at b35cc7e; Built (main, PR #25) for AIM-32 to AIM-35, merged at 3de64dd (§13); Planned. These states reflect `main` at c2e70a5 (updated 2026-11-30). Slice 4b has since merged (PR #12), but its rows still read Planned until they are reviewed (G-42). "No item" means the design covers it but no ticket does yet (a gap in §14).
 
 Deferral reasons:
 - *Mechanics scope*: one personal loan from application to booking, staff only, web only; no borrower-facing app, rest of the platform, production ML model, production infrastructure, real providers, real money or regulatory reports.
@@ -44,7 +44,7 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 | LND-PC-002 | Amount, tenor, pricing grid, fees | Partial | §1 P1, §5 | Limits, grade rates, 2% fee seeded: AIM-1, Built. No segment, channel or promo pricing. |
 | LND-PC-003 | Configurable form fields | Deferred | — | Won't: configuration editors (mechanics scope). |
 | LND-PC-004 | Document checklists per product | Deferred | — | No documents in scope (mechanics scope). |
-| LND-PC-005 | Versioned config with publish workflow and maker-checker | Partial | §1 P1, §9 immutable versions | Immutable versions: AIM-1 Built, scorecard AIM-3 Built (main). The versions in force shown read only to the tenant administrator: AIM-35, Built (branch, awaiting the PR). Publish workflow Won't (F8). |
+| LND-PC-005 | Versioned config with publish workflow and maker-checker | Partial | §1 P1, §9 immutable versions | Immutable versions: AIM-1 Built, scorecard AIM-3 Built (main). The versions in force shown read only to the tenant administrator: AIM-35, Built (main, PR #25). Publish workflow Won't (F8). |
 | LND-PC-006 | In-flight applications keep their version | MVP | §5 pinned versions | AIM-2, Built (main). |
 | LND-PC-007 | Export and import config | Deferred | — | One local environment; seed data only. |
 | LND-PC-008 | Eligibility pre-check API | Deferred | — | Mechanics scope: no borrower or marketing channel. |
@@ -69,11 +69,11 @@ The PRD skips LND-INT-008 and LND-INT-009; the 139 count does not include them.
 | ID | Topic | Coverage | Design element | Delivery or reason |
 |---|---|---|---|---|
 | LND-WF-001 | Configurable workflow stages | Partial | §6 status machine | One fixed machine: AIM-2, Built (main). Per-product configuration Deferred. |
-| LND-WF-002 | Queues and assignment | Partial | §9 case visibility | Case list by role and status: AIM-2, Built (main); 20 a page with a cursor, booking exceptions too: AIM-34, Built (branch, awaiting the PR). Queues AIM-17 (Should), Planned. |
+| LND-WF-002 | Queues and assignment | Partial | §9 case visibility | Case list by role and status: AIM-2, Built (main); 20 a page with a cursor, booking exceptions too: AIM-34, Built (main, PR #25). Queues AIM-17 (Should), Planned. |
 | LND-WF-003 | SLA timers and escalation | Partial | — | SLA chips AIM-17 (Should), Planned. Escalation and calendars Won't. |
 | LND-WF-004 | Approval matrix with delegated authority | Partial | §6 approve guard | Amount being approved and grade, authority applied stored: AIM-5, Built (main); authority rows AIM-1, Built. Product and exception dimensions Deferred. |
 | LND-WF-005 | Maker-checker on approval, override, booking, disbursement | MVP | §6, §9 | Override and approval, recommender ≠ approver in the service and the database: AIM-4/AIM-5, Built (main); booking and payout under one check AIM-7/AIM-8 (slice 4b), Planned (G-5). |
-| LND-WF-006 | Unified case view | Partial | §7 case view, §9 | Case page: AIM-2/AIM-3, Built (main); review, approver and offer panels AIM-4 to AIM-6, Built (main). The outcome with its reasons, labelled as the automated decision; the decision a person made in the header; failing rules first with all shown, the schedule in a scroll region: AIM-29, Built (main, PR #17). Four tabs (Overview, Decision, Decision record, History), each at its own address, the progress row and the Next step panel per role: AIM-33, Built (branch, awaiting the PR). The page reflects the API and decides nothing (one card's wording, G-60). No documents, relationship data or notes. |
+| LND-WF-006 | Unified case view | Partial | §7 case view, §9 | Case page: AIM-2/AIM-3, Built (main); review, approver and offer panels AIM-4 to AIM-6, Built (main). The outcome with its reasons, labelled as the automated decision; the decision a person made in the header; failing rules first with all shown, the schedule in a scroll region: AIM-29, Built (main, PR #17). Four tabs (Overview, Decision, Decision record, History), each at its own address, the progress row and the Next step panel per role: AIM-33, Built (main, PR #25). The page reflects the API and decides nothing (one card's wording, G-60). No documents, relationship data or notes. |
 | LND-WF-007 | Information requests to the borrower | Partial | §6 INFO_REQUESTED (Deferred) | AIM-14 (Should), Planned; status missing from delivery (G-22). |
 | LND-WF-008 | Credit memo | Deferred | — | Not needed for the mechanics' review. |
 | LND-WF-009 | Counter-offer accepted or rejected | Partial | §6, §8b | Counter-offer AIM-4 and its acceptance AIM-6, Built (main). Rejection Deferred (no borrower channel). |
@@ -226,7 +226,7 @@ Detail in [§11](08-deployment-and-nfr.md#11-non-functional-targets).
 | LND-NFR-001 | Availability | Deferred | §10 | Mechanics scope: no production infrastructure. |
 | LND-NFR-002 | API latency | Deferred | §11 | Not measured. |
 | LND-NFR-003 | Decision time | Partial | §7, §8d, §11 | Deadlines: AIM-3, Built (main). Not load-tested (G-10). |
-| LND-NFR-004 | Volume and concurrency | Deferred | §10 | One instance. The case list read a page at a time: AIM-34, Built (branch, awaiting the PR); covering index deferred (G-57). |
+| LND-NFR-004 | Volume and concurrency | Deferred | §10 | One instance. The case list read a page at a time: AIM-34, Built (main, PR #25); covering index deferred (G-57). |
 | LND-NFR-005 | No lost applications; outage → referral | Partial | §6, §8c, §8d | AIM-3; AIM-7 core side, Built (main); offer and acceptance store nothing while a service is down, AIM-6, Built (main); outage and timeout triggered at runtime for the failure demo, AIM-9, Built (main, PR #15); an outage referral can be re-checked and then reviewed on evidence, not only declined, AIM-27, Built (main, PR #23; closes G-30). No HA. |
 | LND-NFR-006 | RPO and RTO | Deferred | §10 | No backups. |
 | LND-NFR-007 | Tenant id on every record | MVP | §5 | AIM-1, Built, and every later table. |
