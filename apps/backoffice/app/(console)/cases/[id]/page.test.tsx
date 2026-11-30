@@ -3,7 +3,7 @@ import {
   ProblemCode,
   type ReplayResult as ReplayResultData,
 } from '@whitebank-lending-mvp/core/api';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@/lib/api-client';
 
@@ -199,10 +199,13 @@ const MATCH: ReplayResultData = {
   differences: [],
 };
 
-function props(id: string, replay?: string) {
+function props(id: string, replay?: string, tab?: string) {
   return {
     params: Promise.resolve({ id }),
-    searchParams: Promise.resolve(replay === undefined ? {} : { replay }),
+    searchParams: Promise.resolve({
+      ...(replay === undefined ? {} : { replay }),
+      ...(tab === undefined ? {} : { tab }),
+    }),
   };
 }
 
@@ -230,7 +233,6 @@ describe('Case page for a referred case (loan-applications: Referred case page)'
     expect(screen.getByRole('heading', { level: 1, name: 'APP-1002' })).toBeVisible();
     expect(screen.getByText('Joel Reyes')).toBeVisible();
     expect(screen.getByText('SYN-0002')).toBeVisible();
-    expect(screen.getAllByText('41').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Personal loan v1').length).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: 'Back to cases' })).toHaveAttribute('href', '/cases');
 
@@ -243,6 +245,8 @@ describe('Case page for a referred case (loan-applications: Referred case page)'
     expect(request).toHaveTextContent('₱60,000.00');
     expect(request).toHaveTextContent('₱58,000.00');
 
+    cleanup();
+    render(await CasePage(props(JOEL.id, undefined, 'decision')));
     const decision = screen.getByRole('region', { name: 'Decision summary' });
     expect(within(decision).getByText('Debt-to-income 43% is above 40%.')).toBeVisible();
     expect(within(decision).getByText('REF_DTI')).toBeVisible();
@@ -253,12 +257,18 @@ describe('Case page for a referred case (loan-applications: Referred case page)'
     expect(decision).toHaveTextContent('Personal loan v1');
     expect(decision).toHaveTextContent('engine-1.0.0');
 
+    cleanup();
+    render(await CasePage(props(JOEL.id, undefined, 'record')));
+    expect(screen.getAllByText('41').length).toBeGreaterThan(0);
+
+    cleanup();
+    render(await CasePage(props(JOEL.id, undefined, 'history')));
     const history = screen.getByRole('region', { name: 'History' });
     expect(within(history).getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('shows the history newest first with who, role, time and reason (application-lifecycle: History on the case page)', async () => {
-    render(await CasePage(props(JOEL.id)));
+    render(await CasePage(props(JOEL.id, undefined, 'history')));
 
     const entries = within(screen.getByRole('region', { name: 'History' })).getAllByRole('listitem');
     expect(entries[0]).toHaveTextContent('Submitted → to Referred for review');
@@ -288,7 +298,7 @@ describe('Case page for a referred case (loan-applications: Referred case page)'
   });
 
   it('labels every service result "Simulated" beside its service name (simulated-services: Labels on the case page)', async () => {
-    render(await CasePage(props(JOEL.id)));
+    render(await CasePage(props(JOEL.id, undefined, 'decision')));
 
     const services = within(screen.getByRole('region', { name: 'Decision summary' })).getAllByRole('heading', { level: 4 });
     expect(services.map((heading) => heading.textContent)).toEqual(['Credit bureau', 'KYC/AML screening']);
@@ -299,13 +309,13 @@ describe('Case page for a referred case (loan-applications: Referred case page)'
     expect(screen.getByText('established')).toBeVisible();
   });
 
-  it('has the decision record with the stored inputs and a "Run replay check" link to ?replay=1', async () => {
-    render(await CasePage(props(JOEL.id)));
+  it('has the decision record with the stored inputs and a "Run replay check" link to ?tab=record&replay=1', async () => {
+    render(await CasePage(props(JOEL.id, undefined, 'record')));
 
     const record = screen.getByRole('region', { name: 'Decision record' });
     expect(record).toHaveTextContent('Debt-to-income43%');
     expect(record).toHaveTextContent('₱200,000.00 over 24 months');
-    expect(within(record).getByRole('link', { name: 'Run replay check' })).toHaveAttribute('href', '?replay=1');
+    expect(within(record).getByRole('link', { name: 'Run replay check' })).toHaveAttribute('href', '?tab=record&replay=1');
     expect(within(record).queryByRole('region', { name: 'Replay result' })).not.toBeInTheDocument();
   });
 
@@ -336,6 +346,8 @@ describe('Case page for an auto-declined case (automated-decision: Auto-declined
     expect(within(banner).getByRole('heading', { name: 'Auto-declined' })).toBeVisible();
     expect(banner).toHaveTextContent('Not scored');
 
+    cleanup();
+    render(await CasePage(props(RAMON.id, undefined, 'decision')));
     const decision = screen.getByRole('region', { name: 'Decision summary' });
     expect(within(decision).getByText('Possible match on the simulated sanctions list.')).toBeVisible();
     expect(within(decision).getAllByText('Not scored').length).toBeGreaterThan(0);
@@ -354,7 +366,7 @@ describe('Case page for an auto-declined case (automated-decision: Auto-declined
       },
     });
 
-    render(await CasePage(props(JOEL.id)));
+    render(await CasePage(props(JOEL.id, undefined, 'decision')));
 
     expect(screen.getByText('Verified income supports less than the product minimum.')).toBeVisible();
   });
@@ -385,7 +397,7 @@ describe('Case page rule results (automated-decision: The case page explains the
   it('words every engine rule and never shows a raw rule id or calls the decline band a referral trigger', async () => {
     getCase.mockResolvedValue(BAND_DECLINED);
 
-    const { container } = render(await CasePage(props(BAND_DECLINED.id)));
+    const { container } = render(await CasePage(props(BAND_DECLINED.id, undefined, 'decision')));
 
     expect(screen.getByText('Decline band (score)')).toBeVisible();
     expect(screen.getByText('Credit bureau available')).toBeVisible();
@@ -491,15 +503,16 @@ describe('Case page replay check (automated-decision: Replay result on the case 
 
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('The decision record is unchanged.');
-    expect(within(alert).getByRole('link', { name: 'Run the replay check again' })).toHaveAttribute('href', '?replay=1');
+    expect(within(alert).getByRole('link', { name: 'Run the replay check again' })).toHaveAttribute('href', '?tab=record&replay=1');
   });
 
-  it('labels the case page as a prototype under the reference', async () => {
+  it('leaves the prototype label to the shell: it is not in the page and the page has exactly one main', async () => {
     getCase.mockResolvedValue(JOEL);
 
-    render(await CasePage(props(JOEL.id)));
+    const { container } = render(await CasePage(props(JOEL.id)));
 
-    expect(screen.getByText('Prototype: services are simulated')).toBeVisible();
+    expect(screen.queryByText('Prototype: services are simulated')).not.toBeInTheDocument();
+    expect(container.querySelectorAll('main')).toHaveLength(1);
   });
 
   it('ends the session when the replay gets a 401', async () => {

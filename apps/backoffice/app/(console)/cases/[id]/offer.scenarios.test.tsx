@@ -132,9 +132,10 @@ function mariaAccepted(acceptance: AcceptanceView = MARIA_ACCEPTANCE): Applicati
   });
 }
 
-async function renderCase(application: ApplicationDetail) {
+async function renderCase(application: ApplicationDetail, tab?: string) {
   getMock.mockResolvedValue(application);
-  return render(await CasePage({ params: Promise.resolve({ id: application.id }), searchParams: Promise.resolve({}) }));
+  const query = tab === undefined ? {} : { tab };
+  return render(await CasePage({ params: Promise.resolve({ id: application.id }), searchParams: Promise.resolve(query) }));
 }
 
 /** The user-event package is not a dependency of this app, so the tests drive the DOM with fireEvent. */
@@ -728,7 +729,7 @@ describe('simulated-e-signature: every e-signature is labelled as simulated on t
     });
 
     it('shows the history entry for the acceptance, naming the simulated e-signature', async () => {
-      await renderCase(mariaAccepted());
+      await renderCase(mariaAccepted(), 'history');
 
       const history = screen.getByRole('region', { name: 'History' });
       const newest = within(history).getAllByRole('listitem')[0];

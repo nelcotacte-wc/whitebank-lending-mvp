@@ -3,7 +3,7 @@ import {
   ApplicationStatus,
   BOOKING_EXCEPTION_LABELS,
   BOOKING_MESSAGES,
-  type BookingAttemptKind,
+  BookingAttemptKind,
   BookingAttemptOutcome,
   type BookingAttemptView,
   type BookingView,
@@ -137,4 +137,18 @@ export function payoutStatusText(attempt: BookingAttemptView | null): { readonly
     case BookingAttemptOutcome.Succeeded:
       return { label, message: 'The payout succeeded.' };
   }
+}
+
+/**
+ * Whether calling again can help a BOOKING_FAILED or BOOKED case, from the latest attempt's cause, whoever is viewing
+ * (the API's `actions.retry*` also depend on the viewer's role, so they cannot say what the case waits for). Mirrors the
+ * API's read rules: only an `unavailable` attempt is retried, and a booked case with no payout attempt yet.
+ */
+export function retryHelps(application: Pick<ApplicationDetail, 'status' | 'booking'>): boolean {
+  const { status, booking } = application;
+  if (status === ApplicationStatus.Booked) {
+    const payout = latestAttempt(booking, BookingAttemptKind.Disburse);
+    return payout === null || payout.outcome === BookingAttemptOutcome.Unavailable;
+  }
+  return latestAttempt(booking, BookingAttemptKind.Book)?.outcome === BookingAttemptOutcome.Unavailable;
 }

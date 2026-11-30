@@ -15,12 +15,6 @@ export const RECHECK_BUTTON_LABELS: Readonly<Record<SimulatedServiceKey, string>
   kyc_aml: 'Re-check KYC/AML',
 };
 
-/** The service in a sentence: "the credit bureau", "KYC/AML". */
-export const RECHECK_SERVICE_IN_SENTENCE: Readonly<Record<SimulatedServiceKey, string>> = {
-  credit_bureau: 'the credit bureau',
-  kyc_aml: 'KYC/AML',
-};
-
 /** The part of a decision record the labels read. */
 export interface RecordLabelParts {
   readonly kind: DecisionRecordKind;

@@ -13,6 +13,7 @@ import {
   decideApplication,
   getDecisionReplay,
   listApplications,
+  listApplicationsPage,
   listBookingExceptions,
   prepareOffer,
   recheckApplication,
@@ -1327,5 +1328,78 @@ describe('listBookingExceptions', () => {
 
     expect(await failureOf(listBookingExceptions())).toMatchObject({ status: 401 });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('listApplicationsPage', () => {
+  const NEXT_ID = '9f000000-0000-4000-8000-000000001099';
+
+  function pageResponse(body: unknown, link?: string): Response {
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json', ...(link !== undefined ? { Link: link } : {}) },
+    });
+  }
+
+  function requestedUrl(): URL {
+    const [target] = fetchMock.mock.calls[0] ?? [];
+    return new URL(typeof target === 'string' ? target : '');
+  }
+
+  it('asks for the limit and returns the cursor of the rel="next" link', async () => {
+    fetchMock.mockResolvedValue(
+      pageResponse([SUMMARY], `<${API_V1_BASE_PATH}/applications?limit=20&cursor=${NEXT_ID}>; rel="next"`),
+    );
+
+    const page = await listApplicationsPage({ limit: 20 });
+
+    expect(page.items.map((row) => row.id)).toEqual([CASE_ID]);
+    expect(page.next).toBe(NEXT_ID);
+    const url = requestedUrl();
+    expect(url.pathname).toBe(`${API_V1_BASE_PATH}/applications`);
+    expect(url.searchParams.get('limit')).toBe('20');
+    expect(url.searchParams.has('cursor')).toBe(false);
+    expect(url.searchParams.has('view')).toBe(false);
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toMatchObject({ Authorization: 'Bearer jwt-token' });
+  });
+
+  it('sends the cursor and the booking-exceptions view and still reads the cursor when the link names the view', async () => {
+    fetchMock.mockResolvedValue(
+      pageResponse([], `<${API_V1_BASE_PATH}/applications?limit=20&cursor=${NEXT_ID}&view=booking-exceptions>; rel="next"`),
+    );
+
+    const page = await listApplicationsPage({ view: 'booking-exceptions', cursor: CASE_ID, limit: 20 });
+
+    expect(page).toEqual({ items: [], next: NEXT_ID });
+    const url = requestedUrl();
+    expect(url.searchParams.get('limit')).toBe('20');
+    expect(url.searchParams.get('cursor')).toBe(CASE_ID);
+    expect(url.searchParams.get('view')).toBe('booking-exceptions');
+  });
+
+  it('has no next page when the API sent no Link header', async () => {
+    fetchMock.mockResolvedValue(pageResponse([SUMMARY]));
+
+    await expect(listApplicationsPage({ limit: 20 })).resolves.toMatchObject({ next: null });
+  });
+
+  it.each([
+    ['a header that is not a link', 'next page please'],
+    ['a rel that is not next', `<${API_V1_BASE_PATH}/applications?limit=20&cursor=${NEXT_ID}>; rel="prev"`],
+    ['a link with no cursor', `<${API_V1_BASE_PATH}/applications?limit=20>; rel="next"`],
+    ['a cursor that is not a uuid', `<${API_V1_BASE_PATH}/applications?limit=20&cursor=not-an-id>; rel="next"`],
+    ['a cursor that is only uuid-like text', `<${API_V1_BASE_PATH}/applications?cursor=${NEXT_ID}%2F..%2Fx>; rel="next"`],
+  ])('has no next page for %s', async (_name, link) => {
+    fetchMock.mockResolvedValue(pageResponse([SUMMARY], link));
+
+    await expect(listApplicationsPage({ limit: 20 })).resolves.toMatchObject({ next: null });
+  });
+
+  it('maps the API refusal of a cursor to an ApiProblem', async () => {
+    fetchMock.mockResolvedValue(problem(422, 'VALIDATION_FAILED', 'The cursor is not a case you can page from.'));
+
+    const result = await failureOf(listApplicationsPage({ cursor: CASE_ID, limit: 20 }));
+
+    expect(result).toMatchObject({ status: 422, code: ProblemCode.ValidationFailed });
   });
 });

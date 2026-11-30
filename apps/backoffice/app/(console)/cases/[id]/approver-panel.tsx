@@ -11,7 +11,7 @@ import {
   REVIEW_REASON_CODES,
   REVIEW_REASON_TEXT,
 } from '@whitebank-lending-mvp/core/api';
-import { Alert, Button, ConfirmDialog, Label, ReasonList, Select } from '@whitebank-lending-mvp/ui';
+import { Alert, Button, ConfirmDialog, Label, LINK_CLASS, ReasonList, Select } from '@whitebank-lending-mvp/ui';
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
 import { approverDecisionAction } from './actions';
 import { useReportingAction } from './case-notices';
@@ -169,6 +169,9 @@ export function ApproverPanel({ application, idempotencyKey, monthlyRatePercent 
         </p>
         <SimulatedServicesNote />
         <ReasonList reasons={record.reasons} />
+        <a href="?tab=decision" className={LINK_CLASS}>
+          Open the full decision summary
+        </a>
       </div>
 
       {authority ? (
@@ -277,7 +280,13 @@ export function ApproverPanel({ application, idempotencyKey, monthlyRatePercent 
         {confirming === 'decline' && isReviewReasonCode(reasonCode) ? <p>{REVIEW_REASON_TEXT[reasonCode]}</p> : null}
         {confirming === 'decline' || confirming === 'return' ? <p>Note: {note.trim()}</p> : null}
         {confirming === 'approve' && !monthlyRatePercent ? <p>{NO_RATE_TEXT}</p> : null}
-        {confirming === 'approve' ? <p>The case moves to Approved. The terms are those of the recommendation.</p> : null}
+        {confirming === 'approve' ? <p>The loan officer prepares the offer next.</p> : null}
+        {confirming === 'decline' ? (
+          <p>The case closes and the applicant is not offered a loan. Your reason and note are kept in the case history.</p>
+        ) : null}
+        {confirming === 'return' ? (
+          <p>The loan officer gets the case back with your note and can send a new recommendation.</p>
+        ) : null}
       </ConfirmDialog>
     </PanelCard>
   );

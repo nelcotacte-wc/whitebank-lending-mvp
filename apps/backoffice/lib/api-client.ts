@@ -699,6 +699,65 @@ export async function listBookingExceptions(): Promise<readonly BookingException
   );
 }
 
+/** One page of a case list: the rows, and the cursor of the next (older) page when the API named one. */
+export interface CasePage<Row> {
+  readonly items: readonly Row[];
+  /** The case id to pass as `cursor` for the next page, or null on the last page. Only a uuid is ever returned. */
+  readonly next: string | null;
+}
+
+export interface ListPageRequest {
+  readonly cursor?: string | undefined;
+  readonly limit: number;
+}
+
+const NEXT_LINK_PATTERN = /<([^<>]*)>\s*;[^,]*\brel\s*=\s*"?next"?/i;
+const NEXT_LINK_BASE = 'http://link.invalid';
+
+/**
+ * The `cursor` value of the `rel="next"` entry of a Link header, or null when there is none, it cannot be read or the
+ * cursor is not a uuid. Only that one value is taken: the console builds its own link and never follows the API's.
+ */
+function nextCursorFrom(link: string | null): string | null {
+  const target = link === null ? undefined : NEXT_LINK_PATTERN.exec(link)?.[1];
+  if (target === undefined) {
+    return null;
+  }
+  try {
+    const cursor = new URL(target, NEXT_LINK_BASE).searchParams.get('cursor');
+    return cursor !== null && uuid.safeParse(cursor).success ? cursor : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * GET /api/v1/applications with `limit`, and optionally `cursor` and `view`: one page, newest first, and the cursor
+ * of the next page read from the `Link: <...>; rel="next"` header.
+ */
+export async function listApplicationsPage(
+  request: ListPageRequest & { readonly view: typeof ApplicationListView.BookingExceptions },
+): Promise<CasePage<BookingExceptionRow>>;
+export async function listApplicationsPage(request: ListPageRequest & { readonly view?: undefined }): Promise<CasePage<ApplicationSummary>>;
+export async function listApplicationsPage(
+  request: ListPageRequest & { readonly view?: typeof ApplicationListView.BookingExceptions | undefined },
+): Promise<CasePage<ApplicationSummary | BookingExceptionRow>> {
+  const token = await requireToken();
+  const params = new URLSearchParams({ limit: String(request.limit) });
+  if (request.cursor !== undefined) {
+    params.set('cursor', request.cursor);
+  }
+  if (request.view !== undefined) {
+    params.set('view', request.view);
+  }
+  const path = `${API_V1_BASE_PATH}/applications?${params.toString()}`;
+  const { data, response } =
+    request.view === undefined
+      ? await callWithResponse({ method: 'GET', path, token }, z.array(applicationSummarySchema))
+      : await callWithResponse({ method: 'GET', path, token }, z.array(bookingExceptionRowSchema));
+  return { items: data, next: nextCursorFrom(response.headers.get('Link')) };
+}
+
 /** GET /api/v1/applications/:id. A case outside the role's view is a 403 ApiProblem. */
 export async function getApplication(id: string): Promise<ApplicationDetail> {
   const token = await requireToken();

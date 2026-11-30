@@ -8,7 +8,7 @@ import {
   type SignInFailure,
   signInFormSchema,
 } from '@whitebank-lending-mvp/ui';
-import { redirect } from 'next/navigation';
+import { redirect, RedirectType } from 'next/navigation';
 import { ApiProblem, signIn } from '@/lib/api-client';
 import { writeSessionCookie } from '@/lib/session-cookie';
 
@@ -42,5 +42,6 @@ export async function signInAction(values: unknown): Promise<SignInFailure | und
   }
 
   await writeSessionCookie(session);
-  redirect('/');
+  // Replace, so Back from the console does not return to the sign-in form.
+  redirect('/', RedirectType.replace);
 }

@@ -62,6 +62,30 @@ describe('Staff console sign-in page', () => {
     expect(document.querySelector('script, b')).toBeNull();
   });
 
+  describe('simulation statement (staff-sign-in: Staff sign-in page states the simulation)', () => {
+    const STATEMENT =
+      'The credit bureau, KYC/AML, core banking, e-signature and disbursement services are simulated. Nothing connects to a real provider.';
+
+    it.each([
+      ['no notice', undefined],
+      ['a session-ended notice', 'ended'],
+    ])('is on the page with %s, and is not an alert or status (The statement is not an alert)', async (_name, reason) => {
+      await renderPage(reason);
+
+      const statement = screen.getByText(STATEMENT);
+      expect(statement).toBeVisible();
+      expect(statement.closest('[role="alert"], [role="status"]')).toBeNull();
+    });
+  });
+
+  it('has no shell: no Main navigation, no Sign out button, no user name (console-shell: Sign-in has no shell)', async () => {
+    await renderPage('ended');
+
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Paolo Tan|Rina Aquino/)).not.toBeInTheDocument();
+  });
+
   it('offers no link to the other console or elsewhere', async () => {
     await renderPage('ended');
 

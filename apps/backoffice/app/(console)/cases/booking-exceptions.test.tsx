@@ -5,12 +5,15 @@ import type * as ApiClient from '@/lib/api-client';
 
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }) }));
-vi.mock('@/lib/api-client', async (importOriginal) => ({
+vi.mock('@/lib/api-client', async (importOriginal) => {
+  const { withListPage } = await import('../../../test-support/list-page-double');
+  return withListPage({
   ...(await importOriginal<typeof ApiClient>()),
   getConsoleHome: vi.fn(),
   listApplications: vi.fn(),
   listBookingExceptions: vi.fn(),
-}));
+  });
+});
 
 import { ApiProblem, getConsoleHome, listApplications, listBookingExceptions } from '@/lib/api-client';
 import CasesPage from './page';
@@ -166,10 +169,10 @@ describe('Booking exceptions tab (loan-booking: Booked cases in the exceptions t
     expect(payoutFailed).toHaveTextContent('₱150,000.00 over 24 months');
   });
 
-  it('also renders stacked cards, shown below 768 px, with the same wording and no fixed width', async () => {
+  it('also renders stacked cards, shown below 1024 px, with the same wording and no fixed width', async () => {
     const { container } = render(await CasesPage(pageProps('booking-exceptions')));
 
-    expect(screen.getByRole('table', { hidden: true })).toHaveClass('hidden', 'md:table');
+    expect(screen.getByRole('table', { hidden: true })).toHaveClass('hidden', 'lg:table');
     const cards = within(screen.getByRole('list', { name: 'Booking exceptions, newest first', hidden: true })).getAllByRole('listitem');
     expect(cards).toHaveLength(3);
     expect(cards[0]).toHaveTextContent('Booking failed');

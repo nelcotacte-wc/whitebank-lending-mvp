@@ -98,8 +98,8 @@ const RETURN: ApproverDecisionView = { ...BEN_DECLINE, id: '7e000000-0000-4000-8
 
 afterEach(cleanup);
 
-function renderCase(application: ApplicationDetail) {
-  return render(<CaseDetailView application={{ ...application, actions: NO_CASE_ACTIONS }} idempotencyKey={KEY} />);
+function renderCase(application: ApplicationDetail, tab: 'overview' | 'decision' = 'overview') {
+  return render(<CaseDetailView application={{ ...application, actions: NO_CASE_ACTIONS }} tab={tab} idempotencyKey={KEY} />);
 }
 
 const banner = () => screen.getByRole('region', { name: 'Decision outcome' });
@@ -141,7 +141,7 @@ describe('automated-decision: The outcome banner shows its reasons (case page)',
   });
 
   it('Referred case: the decision summary keeps its Reasons list with both reasons', () => {
-    renderCase(joelReferredCase());
+    renderCase(joelReferredCase(), 'decision');
 
     const summary = screen.getByRole('region', { name: 'Decision summary' });
     const heading = within(summary).getByRole('heading', { level: 3, name: 'Reasons' });
@@ -154,6 +154,7 @@ describe('automated-decision: The outcome banner shows its reasons (case page)',
 
   it('Referred case: the reasons are listed once in the banner and once in the summary, no more', () => {
     renderCase(joelReferredCase());
+    renderCase(joelReferredCase(), 'decision');
 
     expect(screen.getAllByText('Thin credit bureau file: 1 trade line.')).toHaveLength(2);
     expect(screen.getAllByText('REF_SCORE_BAND')).toHaveLength(2);
@@ -178,6 +179,7 @@ describe('automated-decision: The outcome banner shows its reasons (case page)',
 
   it('Approved case: the banner has the score line and no reasons list, and the summary still says nothing triggered', () => {
     renderCase(mariaApprovedCase());
+    renderCase(mariaApprovedCase(), 'decision');
 
     expect(within(banner()).getByRole('heading', { name: 'Auto-approved' })).toBeVisible();
     expect(within(banner()).getByText('Score 742, grade A')).toBeVisible();

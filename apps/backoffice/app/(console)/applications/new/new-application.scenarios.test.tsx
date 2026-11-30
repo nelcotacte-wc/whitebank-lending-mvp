@@ -29,10 +29,10 @@ vi.mock('next/navigation', () => ({ redirect: nav.redirect }));
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }) }));
 vi.mock('@/lib/api-client', async (importOriginal) => {
   const actual = await importOriginal<typeof ApiClient>();
-  return { ...actual, getApplicationFormOptions: vi.fn(), submitApplication: vi.fn() };
+  return { ...actual, getApplicationFormOptions: vi.fn(), getConsoleHome: vi.fn(), submitApplication: vi.fn() };
 });
 
-import { ApiProblem, getApplicationFormOptions, submitApplication } from '@/lib/api-client';
+import { ApiProblem, getApplicationFormOptions, getConsoleHome, submitApplication } from '@/lib/api-client';
 import { submitApplicationAction } from './actions';
 import NewApplicationPage from './page';
 
@@ -67,7 +67,16 @@ interface Entered {
   consents?: readonly string[];
 }
 
+const APPLICANT_LABELS: Record<string, string> = { [JOEL_ID]: 'Joel Reyes (SYN-0002)', [MARIA_ID]: 'Maria Santos (SYN-0001)' };
+
 const ALL_CONSENTS = ['Credit bureau check', 'Data processing (Data Privacy Act)', 'Terms and conditions'];
+
+/** The Applicant field is a styled list (loan-applications "The applicant is chosen from a styled list"): open it from the keyboard, then choose the option. */
+function chooseApplicant(optionName: string): void {
+  const trigger = screen.getByRole('combobox', { name: 'Applicant' });
+  fireEvent.keyDown(trigger, { key: 'Enter' });
+  fireEvent.click(screen.getByRole('option', { name: optionName }));
+}
 
 function fill(entered: Entered = {}) {
   const values = {
@@ -79,7 +88,7 @@ function fill(entered: Entered = {}) {
     consents: ALL_CONSENTS,
     ...entered,
   };
-  fireEvent.change(screen.getByLabelText('Applicant'), { target: { value: values.applicantId } });
+  chooseApplicant(APPLICANT_LABELS[values.applicantId] ?? values.applicantId);
   fireEvent.change(screen.getByLabelText('Loan amount (PHP)'), { target: { value: values.amount } });
   fireEvent.change(screen.getByLabelText('Tenor (months)'), { target: { value: values.tenor } });
   fireEvent.change(screen.getByLabelText('Declared monthly income (PHP)'), { target: { value: values.declared } });
@@ -100,6 +109,7 @@ beforeEach(() => {
   optionsMock.mockReset();
   submitMock.mockReset();
   optionsMock.mockResolvedValue(FORM_OPTIONS);
+  vi.mocked(getConsoleHome).mockResolvedValue({ user: { id: 'u-paolo', displayName: 'Paolo Tan', role: 'loan_officer' }, console: 'backoffice', available: [], upcoming: [] });
   // React logs errors it hands to a boundary; the redirect signal is expected here.
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -157,8 +167,11 @@ describe('The loan officer gets the form', () => {
 
     expect(screen.getByRole('heading', { name: 'New application' })).toBeVisible();
     expect(screen.getByText('Product: Personal loan v1')).toBeVisible();
-    const applicants = within(screen.getByLabelText('Applicant')).getAllByRole('option').map((option) => option.textContent);
-    expect(applicants).toEqual(['Choose an applicant', 'Maria Santos (SYN-0001)', 'Joel Reyes (SYN-0002)', 'Ramon Cruz (SYN-0003)']);
+    expect(screen.getByRole('combobox', { name: 'Applicant' })).toHaveTextContent('Choose an applicant');
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Applicant' }), { key: 'Enter' });
+    const applicants = screen.getAllByRole('option').map((option) => option.textContent);
+    expect(applicants).toEqual(['Maria Santos (SYN-0001)', 'Joel Reyes (SYN-0002)', 'Ramon Cruz (SYN-0003)']);
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
     expect(screen.getByText('₱20,000.00 to ₱500,000.00')).toBeVisible();
     expect(screen.getByText('6 to 36 months')).toBeVisible();
     for (const label of ALL_CONSENTS) {
@@ -201,7 +214,7 @@ describe('Out-of-limit amount in the form (loan-applications)', () => {
     expect(message).toHaveAttribute('id', 'amount-error');
     expect(screen.getByLabelText('Loan amount (PHP)')).toHaveAccessibleDescription(expect.stringContaining(OUT_OF_LIMIT));
     expect(screen.getByLabelText('Loan amount (PHP)')).toHaveValue('600000');
-    expect(screen.getByLabelText('Applicant')).toHaveValue(JOEL_ID);
+    expect(screen.getByLabelText('Applicant')).toHaveTextContent('Joel Reyes (SYN-0002)');
     expect(screen.getByLabelText('Tenor (months)')).toHaveValue('24');
     expect(screen.getByLabelText('Declared monthly income (PHP)')).toHaveValue('40000.00');
     expect(screen.getByLabelText('Verified monthly income (PHP)')).toHaveValue('40000.00');
@@ -225,7 +238,7 @@ describe('Out-of-limit amount in the form (loan-applications)', () => {
     const message = await screen.findByText(OUT_OF_LIMIT);
     expect(message).toHaveAttribute('id', 'amount-error');
     expect(screen.getByLabelText('Loan amount (PHP)')).toHaveValue('600000');
-    expect(screen.getByLabelText('Applicant')).toHaveValue(JOEL_ID);
+    expect(screen.getByLabelText('Applicant')).toHaveTextContent('Joel Reyes (SYN-0002)');
     expect(screen.getByLabelText('Tenor (months)')).toHaveValue('24');
     expect(screen.getByLabelText('Declared monthly income (PHP)')).toHaveValue('40000.00');
     expect(screen.getByLabelText('Verified monthly income (PHP)')).toHaveValue('40000.00');
@@ -333,7 +346,7 @@ describe('Duplicate shown in the form (loan-applications)', () => {
     fireEvent.click(submitButton());
 
     await screen.findByRole('alert');
-    expect(screen.getByLabelText('Applicant')).toHaveValue(JOEL_ID);
+    expect(screen.getByLabelText('Applicant')).toHaveTextContent('Joel Reyes (SYN-0002)');
     expect(screen.getByLabelText('Loan amount (PHP)')).toHaveValue('200000.00');
     expect(nav.redirect).not.toHaveBeenCalled();
   });

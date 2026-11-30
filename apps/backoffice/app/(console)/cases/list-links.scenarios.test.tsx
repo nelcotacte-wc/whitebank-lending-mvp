@@ -14,26 +14,24 @@ import { CaseListView } from './case-list-view';
 afterEach(cleanup);
 
 describe('Badge and back link do not touch', () => {
-  it('stacks the Prototype badge and the back link with a gap of at least 8 px (gap-2)', () => {
-    render(<CaseListView cases={[]} role={Role.LoanOfficer} />);
+  it('keeps the Prototype label out of the page, and the case list draws no back link (the label sits once in the shell)', () => {
+    const { container } = render(<CaseListView cases={[]} role={Role.LoanOfficer} />);
 
-    const badge = screen.getByText('Prototype: services are simulated');
-    const back = screen.getByRole('link', { name: 'Back to the console home' });
-    expect(badge.parentElement).toBe(back.parentElement);
-    expect(badge.parentElement).toHaveClass('flex', 'flex-col', 'gap-2');
+    expect(screen.queryByText('Prototype: services are simulated')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Back to the console home' })).not.toBeInTheDocument();
+    expect(container.querySelectorAll('main')).toHaveLength(1);
   });
 });
 
 describe('Tap targets at phone width', () => {
-  it('gives the "Back to …" link and every case reference link a 44 px minimum height', () => {
+  it('gives every case reference link a 44 px minimum height', () => {
     render(<CaseListView cases={[JOEL_SUMMARY, MARIA_SUMMARY]} role={Role.LoanOfficer} />);
 
     const links = [
-      screen.getByRole('link', { name: 'Back to the console home' }),
       ...screen.getAllByRole('link', { name: JOEL_SUMMARY.reference, hidden: true }),
       ...screen.getAllByRole('link', { name: MARIA_SUMMARY.reference, hidden: true }),
     ];
-    expect(links).toHaveLength(5);
+    expect(links).toHaveLength(4);
     for (const link of links) {
       expect(link).toHaveClass('min-h-touch', 'inline-flex', 'items-center');
     }

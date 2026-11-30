@@ -19,9 +19,8 @@ import {
   ramonDeclinedCase,
 } from '@/test-support/application-fixtures';
 
-// console-ux "The case page is navigable": which section links appear for each stage, no duplicate link names,
-// rule order with every rule shown, nothing behind a control, and the schedule area. Adversarial gaps beyond
-// case-readability.scenarios.test.tsx.
+// case-page-layout (AIM-33): rule order with every rule shown, nothing hidden behind a control, headings on their tabs,
+// and the schedule area. The section links were removed with console-ux "The case page is navigable".
 
 vi.mock('./actions', () => ({
   recommendAction: vi.fn(),
@@ -39,16 +38,6 @@ import { CaseDetailView } from './case-detail-view';
 
 const KEY = '66666666-6666-4666-8666-666666666666';
 
-/** The headings that exist only when their section is on the page, mapped to the link that must point at them. */
-const SECTION_HEADINGS: Readonly<Record<string, readonly string[]>> = {
-  Decision: ['decision-heading'],
-  Review: ['recommendation-heading', 'approver-heading', 'review-heading'],
-  Offer: ['offer-heading'],
-  Booking: ['booking-heading', 'booking-check-heading', 'booking-failure-heading', 'disbursement-heading'],
-  'Loan account': ['loan-account-heading'],
-  History: ['history-heading'],
-};
-
 const STAGES: readonly (readonly [string, ApplicationDetail])[] = [
   ['auto-approved', mariaApprovedCase()],
   ['referred, loan officer may recommend', joelReferredCase({ actions: { ...NO_CASE_ACTIONS, recommend: true } })],
@@ -61,75 +50,26 @@ const STAGES: readonly (readonly [string, ApplicationDetail])[] = [
   ['disbursed', joelDisbursedCase()],
 ];
 
-function nav(): HTMLElement {
-  return screen.getByRole('navigation', { name: 'Case sections' });
-}
-
-function sectionLinkNames(): readonly string[] {
-  return within(nav())
-    .getAllByRole('link')
-    .map((link) => link.textContent ?? '');
-}
-
 afterEach(cleanup);
 
-describe('Section links at every stage', () => {
-  it.each(STAGES)('link exactly the sections present, each to one heading, for a case that is %s', (_stage, application) => {
-    render(<CaseDetailView application={application} idempotencyKey={KEY} />);
-
-    const links = within(nav()).getAllByRole('link');
-    const linked = new Set(links.map((link) => link.textContent ?? ''));
-    for (const [label, headings] of Object.entries(SECTION_HEADINGS)) {
-      const present = headings.some((id) => document.getElementById(id) !== null);
-      expect(linked.has(label), `${label}: link exists iff the section is on the page`).toBe(present);
-    }
-    for (const link of links) {
-      const id = (link.getAttribute('href') ?? '').slice(1);
-      expect(document.querySelectorAll(`[id="${id}"]`), `${link.textContent} target "${id}"`).toHaveLength(1);
-    }
-  });
-
-  it.each(STAGES)('keep Decision first and History last, each once, for a case that is %s', (_stage, application) => {
-    render(<CaseDetailView application={application} idempotencyKey={KEY} />);
-
-    const names = sectionLinkNames();
-    expect(names[0]).toBe('Decision');
-    expect(names[names.length - 1]).toBe('History');
-    expect(new Set(names).size).toBe(names.length);
-  });
-
-  it.each(STAGES)('never repeat a section link name as another link on the page, for a case that is %s', (_stage, application) => {
-    render(<CaseDetailView application={application} idempotencyKey={KEY} />);
-
-    for (const name of sectionLinkNames()) {
-      expect(screen.getAllByRole('link', { name }), `link "${name}"`).toHaveLength(1);
-    }
-  });
-
+describe('Element ids at every stage', () => {
   it.each(STAGES)('leave no element id used twice on the page, for a case that is %s', (_stage, application) => {
     render(<CaseDetailView application={application} idempotencyKey={KEY} />);
 
     const ids = [...document.querySelectorAll('[id]')].map((element) => element.id);
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
+});
 
-  it('keeps the Loan account link when the core could not be read, because the section still shows', () => {
+describe('The loan account section when the core could not be read', () => {
+  it('still shows the Loan account section without a schedule', () => {
     const application = joelDisbursedCase({
       loanAccount: { status: 'unavailable', cause: 'outage', accountNumber: 'SIM-LA-482914' },
     });
     render(<CaseDetailView application={application} idempotencyKey={KEY} />);
 
-    expect(sectionLinkNames()).toContain('Loan account');
     expect(document.getElementById('loan-account-heading')).not.toBeNull();
     expect(screen.queryByRole('region', { name: 'Schedule lines' })).not.toBeInTheDocument();
-  });
-
-  it('lists no Review, Offer, Booking or Loan account link for an auto-approved case with nothing started', () => {
-    render(<CaseDetailView application={mariaApprovedCase()} idempotencyKey={KEY} />);
-
-    for (const absent of ['Review', 'Booking', 'Loan account']) {
-      expect(sectionLinkNames()).not.toContain(absent);
-    }
   });
 });
 
@@ -150,7 +90,7 @@ describe('Rule results on the case page', () => {
     ['auto-approved', mariaApprovedCase()],
     ['auto-declined', ramonDeclinedCase()],
   ])('shows every rule of a %s case under "Rule results", Fail then Warning then Pass', (_name, application) => {
-    render(<CaseDetailView application={application} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={application} tab="decision" idempotencyKey={KEY} />);
 
     const states = stateOrder(rulesSection());
     expect(states).toHaveLength(application.decision.rules.length);
@@ -160,7 +100,7 @@ describe('Rule results on the case page', () => {
   });
 
   it('shows all 12 rules of the referred case, with 2 Warnings ahead of 10 Passes', () => {
-    render(<CaseDetailView application={joelReferredCase()} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={joelReferredCase()} tab="decision" idempotencyKey={KEY} />);
 
     const states = stateOrder(rulesSection());
     expect(states).toEqual(['Warning', 'Warning', ...Array.from({ length: 10 }, () => 'Pass')]);
@@ -171,7 +111,7 @@ describe('Rule results on the case page', () => {
     const rules: readonly RuleResultView[] = base.decision.rules.map((rule) =>
       rule.id === 'kyc_aml_unavailable' ? { ...rule, result: 'fail' as const } : rule,
     );
-    render(<CaseDetailView application={{ ...base, decision: { ...base.decision, rules } }} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={{ ...base, decision: { ...base.decision, rules } }} tab="decision" idempotencyKey={KEY} />);
 
     const states = stateOrder(rulesSection());
     expect(states[0]).toBe('Fail');
@@ -184,7 +124,7 @@ describe('Rule results on the case page', () => {
     const rules: readonly RuleResultView[] = base.decision.rules.map((rule) =>
       rule.id === 'age' ? { ...rule, result: 'not_evaluated' as const } : rule,
     );
-    render(<CaseDetailView application={{ ...base, decision: { ...base.decision, rules } }} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={{ ...base, decision: { ...base.decision, rules } }} tab="decision" idempotencyKey={KEY} />);
 
     const states = stateOrder(rulesSection());
     expect(states).toHaveLength(12);
@@ -193,7 +133,7 @@ describe('Rule results on the case page', () => {
 
   it('shows the empty sentence, not a broken list, when no rule was recorded', () => {
     const base = mariaApprovedCase();
-    render(<CaseDetailView application={{ ...base, decision: { ...base.decision, rules: [] } }} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={{ ...base, decision: { ...base.decision, rules: [] } }} tab="decision" idempotencyKey={KEY} />);
 
     expect(within(rulesSection()).getByText('No rules were recorded for this decision.')).toBeVisible();
     expect(within(rulesSection()).queryAllByRole('listitem')).toHaveLength(0);
@@ -202,24 +142,44 @@ describe('Rule results on the case page', () => {
 
 describe('Nothing is hidden behind a control', () => {
   it.each(STAGES)('has no disclosure, collapsed region or show-more button on a case that is %s', (_stage, application) => {
-    const { container } = render(<CaseDetailView application={application} idempotencyKey={KEY} />);
+    for (const tab of ['overview', 'decision', 'record', 'history'] as const) {
+      const { container, unmount } = render(<CaseDetailView application={application} tab={tab} idempotencyKey={KEY} />);
 
-    expect(container.querySelectorAll('details, summary, [hidden], [aria-expanded], [inert]')).toHaveLength(0);
-    expect(screen.queryByRole('button', { name: /show (more|all)|hide|expand|collapse|see all/i })).not.toBeInTheDocument();
+      expect(container.querySelectorAll('details, summary, [hidden], [aria-expanded], [inert]'), tab).toHaveLength(0);
+      expect(screen.queryByRole('button', { name: /show (more|all)|hide|expand|collapse|see all/i }), tab).not.toBeInTheDocument();
+      unmount();
+    }
   });
 });
 
 describe('Headings the browser journeys use', () => {
-  it('keeps the section headings at the levels the journeys read', () => {
-    render(<CaseDetailView application={joelDisbursedCase()} idempotencyKey={KEY} />);
+  const ALL_H2 = ['Decision outcome', 'Request and income', 'Consents', 'Loan account', 'Decision summary', 'Decision record', 'History'];
+  const H3 = ['Reasons', 'Rule results', 'Score breakdown', 'Recommended terms', 'Versions used', 'Service results'];
+
+  it.each<readonly ['overview' | 'decision' | 'record' | 'history', readonly string[]]>([
+    ['overview', ['Request and income', 'Consents', 'Loan account']],
+    ['decision', ['Decision summary']],
+    ['record', ['Decision record']],
+    ['history', ['History']],
+  ])('keeps the headings of the %s tab at the levels the journeys read, and no other tab heading', (tab, h2) => {
+    render(<CaseDetailView application={joelDisbursedCase()} tab={tab} idempotencyKey={KEY} />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'APP-1002' })).toBeVisible();
-    for (const name of ['Decision summary', 'Decision record', 'History', 'Loan account', 'Request and income', 'Consents']) {
+    for (const name of h2) {
       expect(screen.getByRole('heading', { level: 2, name }), name).toBeVisible();
     }
-    for (const name of ['Reasons', 'Rule results', 'Score breakdown', 'Recommended terms', 'Versions used', 'Service results']) {
-      expect(screen.getByRole('heading', { level: 3, name }), name).toBeVisible();
+    for (const name of H3) {
+      expect(screen.queryByRole('heading', { level: 3, name }) !== null, name).toBe(tab === 'decision');
     }
+    const others = ALL_H2.filter((name) => !h2.includes(name) && !(tab === 'overview' && name === 'Decision outcome'));
+    for (const name of others) {
+      expect(screen.queryByRole('heading', { level: 2, name }), `${name} is not on ${tab}`).not.toBeInTheDocument();
+    }
+  });
+
+  it('keeps the outcome banner heading on the Overview', () => {
+    render(<CaseDetailView application={joelDisbursedCase()} idempotencyKey={KEY} />);
+
     expect(within(screen.getByRole('region', { name: 'Decision outcome' })).getByRole('heading', { level: 2, name: 'Referred for review' })).toBeVisible();
   });
 });
@@ -288,11 +248,10 @@ describe('Schedule area on the case page', () => {
   });
 });
 
-describe('The Offer link follows the offer panel', () => {
-  it('lists Offer for an accepted case whose offer is on the page, and its target exists', () => {
+describe('The offer panel on the Overview', () => {
+  it('shows the offer section for an accepted case', () => {
     render(<CaseDetailView application={joelOfferAcceptedCase()} idempotencyKey={KEY} />);
 
-    expect(sectionLinkNames()).toContain('Offer');
     expect(document.getElementById('offer-heading')).not.toBeNull();
   });
 });

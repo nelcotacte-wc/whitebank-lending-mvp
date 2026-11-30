@@ -28,7 +28,9 @@ vi.mock('./cases/[id]/actions', () => ({
   retryBookingAction: vi.fn(),
   retryDisbursementAction: vi.fn(),
 }));
-vi.mock('@/lib/api-client', async (importOriginal) => ({
+vi.mock('@/lib/api-client', async (importOriginal) => {
+  const { withListPage } = await import('../../test-support/list-page-double');
+  return withListPage({
   ...(await importOriginal<typeof ApiClient>()),
   getApplication: vi.fn(),
   getDecisionReplay: vi.fn(),
@@ -36,7 +38,8 @@ vi.mock('@/lib/api-client', async (importOriginal) => ({
   listApplications: vi.fn(),
   listBookingExceptions: vi.fn(),
   getApplicationFormOptions: vi.fn(),
-}));
+  });
+});
 
 import {
   ApiProblem,
@@ -108,6 +111,47 @@ describe('A refused page has a way back to the cases', () => {
   });
 });
 
+describe('An unexpected failure offers both ways forward (console-ux: Unexpected error has two ways forward)', () => {
+  const HOME = { user: { id: 'u', displayName: 'Synthetic', role: 'loan_officer' as const }, console: 'backoffice' as const, available: [], upcoming: [] };
+  const refusals = [
+    [HTTP_STATUS.InternalServerError, ProblemCode.InternalError],
+    [HTTP_STATUS.ServiceUnavailable, ProblemCode.DependencyUnavailable],
+  ] as const;
+
+  function expectBothWays(retryHref: string): void {
+    expect(screen.getByRole('heading', { level: 1, name: 'Something went wrong' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', retryHref);
+    expect(screen.getByRole('link', { name: 'Back to cases' })).toHaveAttribute('href', '/cases');
+  }
+
+  it.each(refusals)('on a case page for a %i %s', async (status, code) => {
+    vi.mocked(getApplication).mockRejectedValue(new ApiProblem(status, code, 'Try again shortly.'));
+    vi.mocked(getDecisionReplay).mockRejectedValue(new ApiProblem(status, code, 'Try again shortly.'));
+    vi.mocked(getConsoleHome).mockResolvedValue(HOME);
+
+    render(await CasePage({ params: Promise.resolve({ id: CASE_ID }), searchParams: Promise.resolve({}) }));
+
+    expectBothWays(`/cases/${CASE_ID}`);
+  });
+
+  it.each(refusals)('on the case list for a %i %s', async (status, code) => {
+    vi.mocked(listApplications).mockRejectedValue(new ApiProblem(status, code, 'Try again shortly.'));
+    vi.mocked(getConsoleHome).mockResolvedValue(HOME);
+
+    render(await CasesPage());
+
+    expectBothWays('/cases');
+  });
+
+  it.each(refusals)('on New application for a %i %s', async (status, code) => {
+    vi.mocked(getApplicationFormOptions).mockRejectedValue(new ApiProblem(status, code, 'Try again shortly.'));
+
+    render(await NewApplicationPage());
+
+    expectBothWays('/applications/new');
+  });
+});
+
 describe('Case not found only for a missing case', () => {
   it('shows "Case not found" with "Back to cases" and no retry for a 404 on the case route', () => {
     render(problemView(new ApiProblem(HTTP_STATUS.NotFound, ProblemCode.NotFound, 'No case has that address.', { requestId: 'req-9' }), '/cases/x', { caseRoute: true }));
@@ -141,13 +185,13 @@ describe('Case not found only for a missing case', () => {
     [HTTP_STATUS.Conflict, ProblemCode.ConcurrentUpdate],
     [HTTP_STATUS.UnprocessableEntity, ProblemCode.ValidationFailed],
     [HTTP_STATUS.TooManyRequests, ProblemCode.InternalError],
-  ])('keeps "Try again" for a %i %s on the case route', (status, code) => {
+  ])('offers "Try again" and "Back to cases" for a %i %s on the case route', (status, code) => {
     render(problemView(new ApiProblem(status, code, 'Try again shortly.'), '/cases/abc', { caseRoute: true }));
 
     expect(screen.getByRole('heading', { level: 1, name: 'Something went wrong' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/cases/abc');
     expect(screen.queryByText('Case not found')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Back to cases' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to cases' })).toHaveAttribute('href', '/cases');
   });
 
   it('ends the session for a 401, whatever the route, and renders nothing', () => {
@@ -198,5 +242,33 @@ describe('The case page for a missing or unreadable case', () => {
 
     expect(screen.getByRole('link', { name: 'Back to cases' })).toHaveAttribute('href', '/cases');
     expect(screen.queryByRole('link', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+});
+
+describe('console-ux: Unexpected error has two ways forward', () => {
+  it('offers "Try again" and "Back to cases" for an unexpected error', async () => {
+    const { default: ConsoleError } = await import('./error');
+    const retry = vi.fn();
+    render(<ConsoleError error={new Error('boom')} retry={retry} />);
+
+    screen.getByRole('button', { name: 'Try again' }).click();
+    expect(retry).toHaveBeenCalledOnce();
+    expect(screen.getByRole('link', { name: 'Back to cases' })).toHaveAttribute('href', '/cases');
+  });
+});
+
+describe('console-ux: Refused case has a way back / Unknown case', () => {
+  it('keeps "Back to cases" for a signed-in refusal on the case route', () => {
+    render(problemView(new ApiProblem(HTTP_STATUS.Forbidden, ProblemCode.RoleNotAllowed, 'Not yours.'), '/cases/x', { caseRoute: true }));
+
+    expect(screen.getByRole('link', { name: 'Back to cases' })).toHaveAttribute('href', '/cases');
+  });
+
+  it('says "Case not found" with "Back to cases" and no "Try again" for an unknown case', () => {
+    render(problemView(new ApiProblem(HTTP_STATUS.NotFound, ProblemCode.NotFound, 'No case.'), '/cases/x', { caseRoute: true }));
+
+    expect(screen.getByRole('heading', { name: 'Case not found' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to cases' })).toHaveAttribute('href', '/cases');
+    expect(screen.queryByText('Try again')).not.toBeInTheDocument();
   });
 });

@@ -24,13 +24,16 @@ import {
 
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }) }));
-vi.mock('@/lib/api-client', async (importOriginal) => ({
+vi.mock('@/lib/api-client', async (importOriginal) => {
+  const { withListPage } = await import('../../../test-support/list-page-double');
+  return withListPage({
   ...(await importOriginal<typeof ApiClient>()),
   getApplication: vi.fn(),
   getConsoleHome: vi.fn(),
   listApplications: vi.fn(),
   listBookingExceptions: vi.fn(),
-}));
+  });
+});
 
 import { getApplication, getConsoleHome, listApplications, listBookingExceptions } from '@/lib/api-client';
 import CaseDetailPage from './[id]/page';
@@ -176,15 +179,15 @@ describe('loan-booking: Loan operations finds failed bookings in the booking exc
       expect(screen.getByRole('link', { name: 'All cases' })).toHaveAttribute('href', '/cases');
     });
 
-    it('is readable at 360 px: stacked cards with the same wording, a wide table hidden below 768 px and no fixed widths', async () => {
+    it('is readable at 360 px: stacked cards with the same wording, a wide table hidden below 1024 px and no fixed widths', async () => {
       const { container } = await openExceptionsTab();
 
-      expect(screen.getByRole('table', { name: LIST_NAME, hidden: true })).toHaveClass('hidden', 'md:table');
+      expect(screen.getByRole('table', { name: LIST_NAME, hidden: true })).toHaveClass('hidden', 'lg:table');
       const card = cardOf('APP-1001');
       expect(card).toHaveTextContent('Booking failed');
       expect(card).toHaveTextContent('timeout');
       expect(within(card).getByRole('link', { name: 'APP-1001', hidden: true })).toHaveAttribute('href', `/cases/${MARIA_CASE_ID}`);
-      expect(screen.getByRole('list', { name: LIST_NAME, hidden: true })).toHaveClass('md:hidden');
+      expect(screen.getByRole('list', { name: LIST_NAME, hidden: true })).toHaveClass('lg:hidden');
       for (const element of container.querySelectorAll('*')) {
         expect(element.getAttribute('class') ?? '').not.toMatch(/(^|\s)(min-w|w)-\[\d+px\]/);
         expect(element.getAttribute('class') ?? '').not.toMatch(/overflow-x-(auto|scroll)/);

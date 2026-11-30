@@ -40,16 +40,18 @@ afterEach(cleanup);
 
 describe('Grade badge in the decision summary', () => {
   it('shows the Grade value as a badge "C" named "Grade C" while the banner still reads "Score 612, grade C"', () => {
-    render(<CaseDetailView application={{ ...joelReferredCase(), actions: NO_CASE_ACTIONS }} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={{ ...joelReferredCase(), actions: NO_CASE_ACTIONS }} tab="decision" idempotencyKey={KEY} />);
 
     const summary = screen.getByRole('region', { name: 'Decision summary' });
     const value = within(summary).getByText('Grade', { selector: 'dt' }).nextElementSibling as HTMLElement;
     expect(within(value).getByRole('img', { name: 'Grade C' })).toHaveTextContent('C');
+    cleanup();
+    render(<CaseDetailView application={{ ...joelReferredCase(), actions: NO_CASE_ACTIONS }} idempotencyKey={KEY} />);
     expect(within(screen.getByRole('region', { name: 'Decision outcome' })).getByText('Score 612, grade C')).toBeVisible();
   });
 
   it('shows a dash, not a badge, when there is no grade', () => {
-    render(<CaseDetailView application={{ ...ramonDeclinedCase(), actions: NO_CASE_ACTIONS }} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={{ ...ramonDeclinedCase(), actions: NO_CASE_ACTIONS }} tab="decision" idempotencyKey={KEY} />);
 
     const summary = screen.getByRole('region', { name: 'Decision summary' });
     expect(within(summary).queryByRole('img')).not.toBeInTheDocument();

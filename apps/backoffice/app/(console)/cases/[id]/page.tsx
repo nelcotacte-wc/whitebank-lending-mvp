@@ -1,8 +1,9 @@
 import { HTTP_STATUS } from '@whitebank-lending-mvp/core/api';
-import { Alert, LINK_CLASS } from '@whitebank-lending-mvp/ui';
+import { Alert, caseTabFromParam, LINK_CLASS } from '@whitebank-lending-mvp/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ApiProblem, getApplication, getDecisionReplay } from '@/lib/api-client';
+import { loadConsoleHome } from '@/lib/console-home';
 import { loadOrProblem } from '@/lib/load-or-problem';
 import { problemView } from '../../problem-view';
 import { CaseDetailView } from './case-detail-view';
@@ -23,11 +24,14 @@ export default async function CasePage({ params, searchParams }: CasePageProps) 
     return problemView(application, `/cases/${encodeURIComponent(id)}`, { caseRoute: true });
   }
 
+  // `?replay=1` with no tab is the older replay address: it opens the Decision record tab (design D7).
+  const tab = query.tab === undefined && query.replay === '1' ? 'record' : caseTabFromParam(query.tab);
+
   let replay: ReactNode = null;
-  if (query.replay === '1') {
+  if (tab === 'record' && query.replay === '1') {
     const outcome = await loadOrProblem(() => getDecisionReplay(id));
     if (outcome instanceof ApiProblem) {
-      // A refused session still ends; any other failure is shown in the record section, not instead of the case.
+      // A refused session still ends; any other failure is shown on the Decision record tab, not instead of the case.
       if (outcome.status === HTTP_STATUS.Unauthorized) {
         return problemView(outcome, `/cases/${encodeURIComponent(id)}`);
       }
@@ -37,7 +41,7 @@ export default async function CasePage({ params, searchParams }: CasePageProps) 
             {outcome.detail}
             {outcome.requestId ? ` Request id: ${outcome.requestId}` : ''} The decision record is unchanged.
           </p>
-          <Link href="?replay=1" className={LINK_CLASS}>
+          <Link href="?tab=record&replay=1" className={LINK_CLASS}>
             Run the replay check again
           </Link>
         </Alert>
@@ -51,5 +55,10 @@ export default async function CasePage({ params, searchParams }: CasePageProps) 
   // One key per rendered page: a double submit or a retry after a network error of a recommendation, a decision,
   // an acceptance or a booking step sends the same key. A success re-renders the page with a new one.
   const idempotencyKey = crypto.randomUUID();
-  return <CaseDetailView application={application} replay={replay} idempotencyKey={idempotencyKey} />;
+  // The frame has already read the session (loadConsoleHome shares that one read); the role only names the Next step eyebrow, so a failed read leaves it out.
+  const home = tab === 'overview' ? await loadConsoleHome() : null;
+  const viewerRole = home === null || home instanceof ApiProblem ? undefined : home.user.role;
+  return (
+    <CaseDetailView application={application} tab={tab} replay={replay} idempotencyKey={idempotencyKey} viewerRole={viewerRole} />
+  );
 }

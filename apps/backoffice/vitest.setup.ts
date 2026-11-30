@@ -19,3 +19,29 @@ if (typeof HTMLDialogElement !== 'undefined') {
     }
   };
 }
+
+// jsdom lacks the pointer-capture, scrollIntoView and ResizeObserver APIs that the styled select list (Radix Select) calls.
+if (typeof window !== 'undefined') {
+  const missing: Record<string, () => unknown> = {
+    hasPointerCapture: () => false,
+    setPointerCapture: () => undefined,
+    releasePointerCapture: () => undefined,
+    scrollIntoView: () => undefined,
+  };
+  for (const [name, value] of Object.entries(missing)) {
+    if (!(name in window.Element.prototype)) {
+      Object.defineProperty(window.Element.prototype, name, { value, writable: true, configurable: true });
+    }
+  }
+  if (!('ResizeObserver' in window)) {
+    Object.defineProperty(window, 'ResizeObserver', {
+      value: class ResizeObserver {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+      writable: true,
+      configurable: true,
+    });
+  }
+}

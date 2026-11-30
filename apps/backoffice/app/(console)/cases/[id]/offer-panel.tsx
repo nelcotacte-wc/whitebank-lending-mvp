@@ -184,7 +184,7 @@ export function OfferPanel({ application, idempotencyKey }: OfferPanelProps) {
             <p>{acceptanceConfirmationText(offer)}</p>
             {difference ? <p>{difference}</p> : null}
             <p>Recording that {application.applicant.displayName} accepted this offer.</p>
-            <p>The case moves to Offer accepted.</p>
+            <p>The e-signature is simulated; nothing real is signed.</p>
           </ConfirmDialog>
         </>
       ) : null}

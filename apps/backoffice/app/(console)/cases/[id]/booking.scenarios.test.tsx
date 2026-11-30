@@ -103,9 +103,10 @@ const mismatchAttempt = bookingAttempt({
   accountNumber: 'SIM-LA-100002',
 });
 
-async function renderCase(application: ApplicationDetail) {
+async function renderCase(application: ApplicationDetail, tab?: string) {
   getMock.mockResolvedValue(application);
-  return render(await CasePage({ params: Promise.resolve({ id: application.id }), searchParams: Promise.resolve({}) }));
+  const query = tab === undefined ? {} : { tab };
+  return render(await CasePage({ params: Promise.resolve({ id: application.id }), searchParams: Promise.resolve(query) }));
 }
 
 /** The user-event package is not a dependency of this app, so the tests drive the DOM with fireEvent. */
@@ -986,7 +987,7 @@ describe('loan-booking: the case page explains a failed booking and offers a ret
     });
 
     it('shows one "Booking pending check → Booking failed" entry in the history', async () => {
-      await renderCase(twoOutages());
+      await renderCase(twoOutages(), 'history');
 
       const history = screen.getAllByRole('listitem').filter((item) => /Booking pending check\s*→\s*to\s*Booking failed/.test(item.textContent ?? ''));
       expect(history).toHaveLength(1);

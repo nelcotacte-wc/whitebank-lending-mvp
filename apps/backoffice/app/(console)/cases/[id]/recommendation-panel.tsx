@@ -325,7 +325,7 @@ export function RecommendationPanel({ application, idempotencyKey }: Recommendat
             {isOverride ? <p>This differs from the automated recommendation ({automatedTermsText(automated)}).</p> : null}
             {isReviewReasonCode(reasonCode) && isOverride ? <p>{REVIEW_REASON_TEXT[reasonCode]}</p> : null}
             {note.trim() !== '' ? <p>Note: {note.trim()}</p> : null}
-            <p>The case moves to Recommended and an approver decides it.</p>
+            <p>It goes to an approver. You can’t change it after sending.</p>
           </>
         ) : null}
       </ConfirmDialog>

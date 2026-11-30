@@ -147,17 +147,19 @@ describe('Approved reads as a state, not a button (case page)', () => {
 
 describe('Grade badge in the decision summary', () => {
   it.each<DecisionGrade>(['A', 'B', 'C', 'D', 'E'])('shows grade %s as a badge named "Grade %s" and the banner score line as text', (grade) => {
-    render(<CaseDetailView application={withGrade(grade)} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={withGrade(grade)} tab="decision" idempotencyKey={KEY} />);
 
     const summary = screen.getByRole('region', { name: 'Decision summary' });
     expect(within(summary).getByRole('img', { name: `Grade ${grade}` })).toHaveTextContent(grade);
+    cleanup();
+    render(<CaseDetailView application={withGrade(grade)} idempotencyKey={KEY} />);
     const banner = screen.getByRole('region', { name: 'Decision outcome' });
     expect(within(banner).getByText(`Score 612, grade ${grade}`).children).toHaveLength(0);
     expect(within(banner).queryByRole('img')).not.toBeInTheDocument();
   });
 
   it('shows the badge as the value of the "Grade" term, and only there on a referred case', () => {
-    render(<CaseDetailView application={withGrade('C')} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={withGrade('C')} tab="decision" idempotencyKey={KEY} />);
 
     const badges = gradeBadges();
     expect(badges).toHaveLength(1);
@@ -165,21 +167,21 @@ describe('Grade badge in the decision summary', () => {
   });
 
   it('shows no badge anywhere when the case has no grade', () => {
-    render(<CaseDetailView application={withGrade(null)} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={withGrade(null)} tab="decision" idempotencyKey={KEY} />);
 
     expect(gradeBadges()).toHaveLength(0);
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
   it('shows no badge for an unscored auto-declined case, and the Grade term is still listed', () => {
-    render(<CaseDetailView application={{ ...ramonDeclinedCase(), actions: NO_CASE_ACTIONS }} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={{ ...ramonDeclinedCase(), actions: NO_CASE_ACTIONS }} tab="decision" idempotencyKey={KEY} />);
 
     expect(gradeBadges()).toHaveLength(0);
     expect(screen.getByText('Grade', { selector: 'dt' }).nextElementSibling?.textContent).not.toMatch(/[A-E]\b/);
   });
 
   it('shows no badge text "undefined" or "null" for a missing grade', () => {
-    const { container } = render(<CaseDetailView application={withGrade(null)} idempotencyKey={KEY} />);
+    const { container } = render(<CaseDetailView application={withGrade(null)} tab="decision" idempotencyKey={KEY} />);
 
     const value = within(container).getByText('Grade', { selector: 'dt' }).nextElementSibling as HTMLElement;
     expect(value.textContent).not.toMatch(/undefined|null/i);
@@ -189,9 +191,11 @@ describe('Grade badge in the decision summary', () => {
 
 describe('Grades inside sentences stay text (approver view)', () => {
   it('has exactly one badge on the page, the decision summary value, and none in the approver panel', () => {
-    render(<CaseDetailView application={recommended()} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={recommended()} tab="decision" idempotencyKey={KEY} />);
 
     expect(gradeBadges()).toHaveLength(1);
+    cleanup();
+    render(<CaseDetailView application={recommended()} idempotencyKey={KEY} />);
     const panel = screen.getByRole('region', { name: 'Your decision' });
     expect(within(panel).queryByRole('img')).not.toBeInTheDocument();
     expect(within(panel).getByText('Score 612, grade C').children).toHaveLength(0);
@@ -264,6 +268,8 @@ describe('Grades inside sentences stay text (approver view)', () => {
     for (const sentence of sentences) {
       expect(sentence.querySelector('[data-grade]')).toBeNull();
     }
+    cleanup();
+    render(<CaseDetailView application={application} tab="decision" idempotencyKey={KEY} />);
     expect(gradeBadges()).toHaveLength(1);
   });
 });
