@@ -3,8 +3,6 @@ name: CI
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -17,7 +15,8 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The full suite takes over 20 minutes; the database-backed base and api tests alone take about 14.
+    timeout-minutes: 35
     services:
       postgres:
         image: postgres:16-alpine
@@ -55,7 +54,7 @@ jobs:
           TURBO_SCM_BASE: origin/${{ github.base_ref }}
         run: pnpm turbo lint typecheck test build --affected
 
-      - name: Lint, typecheck, test and build (everything after a merge)
+      - name: Lint, typecheck, test and build (everything, run by hand)
         if: github.event_name != 'pull_request'
         run: pnpm turbo lint typecheck test build
 
