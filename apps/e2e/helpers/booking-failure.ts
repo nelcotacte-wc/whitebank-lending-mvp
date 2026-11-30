@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { afterHeading, fact, historyTime, section } from './case-page';
-import { openCaseList } from './cases';
+import { openCaseTab } from './case-tabs';
+import { backToNewest, openCaseList, readAllPages, showOlderCases } from './cases';
 import {
   acceptanceHistoryEntry,
   automatedDecisionHistoryEntry,
@@ -80,7 +81,15 @@ export async function openBookingExceptions(page: Page): Promise<void> {
   await expect(mainArea(page).getByRole('heading', { level: 2, name: EXCEPTIONS_TAB, exact: true })).toBeVisible();
 }
 
-/** The row of the booking exceptions table for this applicant (the table shows from 768 px up). */
+/** The data rows of the booking exceptions table on the open page (the table shows from 1024 px up). */
+function exceptionEntries(page: Page): Locator {
+  return mainArea(page)
+    .getByRole('table', { name: EXCEPTIONS_LIST, exact: true })
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell') });
+}
+
+/** The row of the booking exceptions table on the open page for this applicant. */
 export function exceptionRows(page: Page, applicant: string): Locator {
   return mainArea(page)
     .getByRole('table', { name: EXCEPTIONS_LIST, exact: true })
@@ -88,14 +97,39 @@ export function exceptionRows(page: Page, applicant: string): Locator {
     .filter({ has: page.getByRole('cell', { name: applicant, exact: true }) });
 }
 
+/**
+ * Follows "Show older cases" on the Booking exceptions tab until the open page holds a row for the applicant, or
+ * there is no older page. It stops on the page that has the row, so the row's own assertions run there. Open
+ * the tab first. When no page has the row, it ends on the last page and the caller's assertion fails there.
+ */
+async function showExceptionPageWith(page: Page, applicant: string): Promise<void> {
+  const table = mainArea(page).getByRole('table', { name: EXCEPTIONS_LIST, exact: true });
+  for (;;) {
+    // The list or the page's empty line is drawn with the heading; wait for either before counting rows.
+    await expect(table.or(mainArea(page).getByText(/No booking exceptions/))).toBeVisible();
+    if ((await exceptionRows(page, applicant).count()) > 0 || (await showOlderCases(page).count()) === 0) {
+      return;
+    }
+    const previousFirst = (await exceptionEntries(page).count()) > 0 ? await exceptionEntries(page).first().textContent() : null;
+    const href = await showOlderCases(page).getAttribute('href');
+    await showOlderCases(page).click();
+    await expect(page).toHaveURL(new RegExp(`${String(href).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+    await expect(backToNewest(page)).toBeVisible();
+    if (previousFirst !== null) {
+      await expect(exceptionEntries(page).first()).not.toHaveText(previousFirst);
+    }
+  }
+}
+
 /** Asserts the case is listed once as "Booking failed" with this cause, and its reference links to the case page. */
 export async function expectListedAsBookingFailed(
   page: Page,
   expected: { readonly applicant: string; readonly reference: string; readonly caseUrl: string; readonly cause: string },
 ): Promise<void> {
+  await showExceptionPageWith(page, expected.applicant);
   const row = exceptionRows(page, expected.applicant);
   await expect(row).toHaveCount(1);
-  // Columns: Reference, Applicant, Amount and tenor, Status, Booking exception, Cause. "Booking failed" is both the
+  // Columns: Reference, Applicant, Loan, Status, Booking exception, Cause. "Booking failed" is both the
   // status and the exception wording, so each of the last three columns is matched in full by its position.
   const cells = row.getByRole('cell');
   await expect(cells).toHaveCount(6);
@@ -111,6 +145,7 @@ export async function expectListedAsBookingFailed(
 
 /** Follows the row's reference link to the case page. */
 export async function openExceptionLink(page: Page, applicant: string, reference: string, caseUrl: string): Promise<void> {
+  await showExceptionPageWith(page, applicant);
   await exceptionRows(page, applicant).getByRole('link', { name: reference, exact: true }).click();
   await expect(page).toHaveURL(caseUrl);
 }
@@ -118,8 +153,13 @@ export async function openExceptionLink(page: Page, applicant: string, reference
 /** Asserts the case is not in "Booking exceptions": no row for the applicant and no link to the case. */
 export async function expectNotInBookingExceptions(page: Page, applicant: string, reference: string): Promise<void> {
   await openBookingExceptions(page);
-  await expect(mainArea(page).getByRole('cell', { name: applicant, exact: true })).toHaveCount(0);
-  await expect(mainArea(page).getByRole('link', { name: reference, exact: true })).toHaveCount(0);
+  // Every page of the tab: the case is on none of them.
+  const counts = await readAllPages(page, exceptionEntries(page), async () => ({
+    cells: await mainArea(page).getByRole('cell', { name: applicant, exact: true }).count(),
+    links: await mainArea(page).getByRole('link', { name: reference, exact: true }).count(),
+  }));
+  expect(counts.reduce((sum, each) => sum + each.cells, 0), `rows for ${applicant} in Booking exceptions`).toBe(0);
+  expect(counts.reduce((sum, each) => sum + each.links, 0), `links to ${reference} in Booking exceptions`).toBe(0);
 }
 
 /**
@@ -156,6 +196,7 @@ export async function expectHistoryAfterRetry(
     readonly signatureReference: string;
   },
 ): Promise<void> {
+  await openCaseTab(page, 'History');
   const items = section(page, 'History').getByRole('listitem');
   // Only two moves lead into Booked (application-lifecycle's transition table): from Booking failed (the retry)
   // and from Booking pending check (a check that booked). Each is matched in full.

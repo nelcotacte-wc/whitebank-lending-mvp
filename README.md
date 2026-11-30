@@ -64,6 +64,15 @@ in `.env.example`). All data is synthetic.
 Each account can sign in only to its own console. Sign-in is limited to 5 attempts
 per email per minute.
 
+After sign-in, staff land on the case list and Leo Santiago lands on Simulated
+services. Every signed-in page sits in a shell: a sidebar from 768 px wide, or a top
+bar with a Menu button below that. The shell shows the signed-in name and role, the
+navigation for the account's role, "Sign out" and the features not in this release.
+"Sign out" asks for confirmation first. The admin console's navigation lists Simulated
+services, Users and roles and Credit policy. Both sign-in pages say that the five
+simulated services are simulated. An address with no page shows "Page not found"
+inside the shell; a signed-out browser goes to sign-in instead.
+
 ## Stop, restart and reset
 
 - `docker compose down` stops the stack and keeps the data. Starting it again keeps
@@ -160,8 +169,8 @@ payout. The case page and the booking exceptions list say which of the two it is
 
 ### Switching a mode while the API runs
 
-The tenant administrator, Leo Santiago, signs in to the admin console (3002). The
-landing page has a "Simulated services" section with one card per simulated service:
+The tenant administrator, Leo Santiago, signs in to the admin console (3002), which
+opens on the Simulated services page. It has one card per simulated service:
 the credit bureau, KYC/AML, e-signature, core banking and disbursement. Each card is
 labelled "Simulated", shows its mode in words (Normal, Outage, Timeout or Timeout after
 commit) and the mode it starts with, and offers only the modes that service has. Choose
@@ -211,6 +220,19 @@ The steps to remove the controls from the code are in
 
 Only the tenant administrator can read or change modes. A staff role gets 403.
 
+### Users, roles and credit policy (read only)
+
+Leo Santiago's console also has two pages, both labelled "Read only" and neither of
+which changes anything. Users and roles lists the accounts grouped by console (Staff
+console first, then Admin console), with each one's name and email, role, status and,
+for an approver, the approval limit and grades. Credit policy shows the product, rule
+set and scorecard in force: the amount and tenor limits, the auto-approval limit, the
+processing fee and the monthly rate by grade, the knockouts, referral triggers and score
+bands, and the scorecard points. It says that each decision records these versions and
+can be replayed. No password, password hash, session or tenant id is shown. Both pages
+are available whatever `SIM_CONTROLS_ENABLED` says. Editing users and editing the credit
+policy are "Not in this release".
+
 ### Failure demo
 
 The demo has two parts. The first uses the credit bureau, and the second uses core banking.
@@ -221,10 +243,11 @@ they are outside production (see [Switching a mode](#switching-a-mode-while-the-
 1. Leo Santiago, on the admin console, chooses Outage for the Simulated Credit Bureau
    card, presses Apply and then Confirm switch.
 2. Paolo Tan, on the staff console (3001), captures a new personal loan application for a
-   seeded applicant who has no open application. The API refuses a second open
-   application for the same applicant.
-3. The case reads "Referred for review". On the case page, under "Service results", the
-   credit bureau reads "Unavailable (simulated outage)". The result is labelled simulated.
+   seeded applicant who has no open application, picked from the Applicant list. The API
+   refuses a second open application for the same applicant.
+3. The case reads "Referred for review". On the case page's Decision tab, under "Service
+   results", the credit bureau reads "Unavailable (simulated outage)". The result is
+   labelled simulated.
 4. The case can only be declined. A recommendation to approve or counter-offer is refused
    with 409 `NOT_APPROVABLE`, because the case has no risk grade (gap G-30 in
    `docs/architecture/10-gaps-and-decisions.md`).
@@ -285,14 +308,24 @@ A loan officer captures a personal loan application for a seeded applicant, and 
 API decides it in the same request: knockouts, then a scorecard on the simulated
 bureau data, then the score bands and referral triggers. Each case keeps its history
 and an immutable decision record that can be replayed to the same outcome. Staff
-sign in on the staff console (3001) and reach the case list from the landing page.
+sign in on the staff console (3001) and land on the case list. The list shows 20 cases
+at a time, newest first, and the Booking exceptions tab pages the same way: "Show older
+cases" goes to the next page and "← Back to newest" returns to the first. The list has no
+total count. The Applicant field of the New application form is a styled list.
+
+The case page has four tabs: Overview, Decision, Decision record and History, at
+`/cases/<id>?tab=overview`, `decision`, `record` and `history`. `/cases/<id>` opens
+Overview. Overview holds the progress row, the outcome, the "Next step" panel for the
+signed-in role and the information panels. The decision summary, its rules, versions and
+service results are on Decision, the stored record and the replay check on Decision record,
+and the timeline on History.
 
 | Endpoint | Who may call it |
 |---|---|
 | `GET /api/v1/applications/form-options` | loan officer |
 | `POST /api/v1/applications` (needs an `Idempotency-Key` header; 201, or 200 with `Idempotent-Replayed: true` for a repeat) | loan officer |
-| `GET /api/v1/applications` (the cases in the caller's role view, newest first, at most 200) | loan officer, approver, loan operations, loan operations supervisor |
-| `GET /api/v1/applications?view=booking-exceptions` (within the caller's role view, the BOOKING_FAILED cases and the BOOKED cases with no successful payout, newest first, at most 200; each row carries `bookingException` with its `kind`, `label` and `cause`; any other `view` value answers 422 `VALIDATION_FAILED`) | loan operations and its supervisor; the loan officer also gets these rows, because its view holds every status; an approver gets an empty list; the tenant administrator gets 403 `ROLE_NOT_ALLOWED` |
+| `GET /api/v1/applications` (the cases in the caller's role view, newest first, at most 200 with no `limit`; optional `limit` 1 to 100 and `cursor`, the id of the last case of the previous page, read it a page at a time: when older cases remain the response has `Link: </api/v1/applications?limit=N&cursor=ID>; rel="next"`, and the last page has none; a `limit` outside 1 to 100, or a `cursor` that is malformed, repeated, unknown or from another tenant, answers 422 `VALIDATION_FAILED` naming the field) | loan officer, approver, loan operations, loan operations supervisor |
+| `GET /api/v1/applications?view=booking-exceptions` (within the caller's role view, the BOOKING_FAILED cases and the BOOKED cases with no successful payout, newest first, at most 200 with no `limit`; pages the same way with `limit` and `cursor`, but a page can hold fewer than `limit` exceptions and still have a `Link`, so follow `Link` rather than counting; each row carries `bookingException` with its `kind`, `label` and `cause`; any other `view` value answers 422 `VALIDATION_FAILED`) | loan operations and its supervisor; the loan officer also gets these rows, because its view holds every status; an approver gets an empty list; the tenant administrator gets 403 `ROLE_NOT_ALLOWED` |
 | `GET /api/v1/applications/:id` (the case, its decision and its history, newest first; `decision` is always the automated decision, `currentDecision` is the newest decision record, which differs only after a re-check, and `decisionRecords` lists them all) | loan officer, approver, loan operations, loan operations supervisor |
 | `GET /api/v1/applications/:id/decision-record/replay` (recomputes the decision from its stored inputs and versions) | loan officer, approver, loan operations, loan operations supervisor |
 | `POST /api/v1/applications/:id/recommendation` (needs an `Idempotency-Key` header; 200 with `{ "case": ... }`, also for a repeat, which adds `Idempotent-Replayed: true`) | loan officer |
@@ -307,6 +340,8 @@ sign in on the staff console (3001) and reach the case list from the landing pag
 | `GET /api/v1/admin/simulated-services` (the five simulated services, each with its current mode, its start-up mode, the modes it allows and its latest change; 200 with `{ "services" }`) | tenant administrator; a staff role gets 403 `ROLE_NOT_ALLOWED` |
 | `PUT /api/v1/admin/simulated-services/:service/mode` (sets one service to a mode it allows; body `{ "mode" }`; no `Idempotency-Key`, because setting the same mode again changes nothing; 200 with the service, and no change is recorded when the mode is already set; 404 `NOT_FOUND` for an unknown service; 422 `VALIDATION_FAILED` for a missing, unknown or disallowed mode, or any other field; 429 `TOO_MANY_MODE_CHANGES` after 10 change requests from the same administrator within 60 seconds, with a `Retry-After` header) | tenant administrator; a staff role gets 403 `ROLE_NOT_ALLOWED` |
 | `GET /api/v1/admin/simulated-services/mode-changes` (the tenant's recorded mode changes, newest first, at most 50; 200 with `{ "changes" }`) | tenant administrator; a staff role gets 403 `ROLE_NOT_ALLOWED` |
+| `GET /api/v1/admin/users` (the tenant's staff, read only, ordered by display name; each with `id`, `displayName`, `email`, `role`, `console`, `isActive` and `authority`, which is `{ maxAmount, grades }` for an approver and `null` for anyone else; never a password hash or tenant id; 200 with `{ "users" }`; any method that changes data answers 404 `NOT_FOUND`) | tenant administrator; a staff role gets 403 `ROLE_NOT_ALLOWED`; no session gets 401 `AUTHENTICATION_REQUIRED`; always available, whatever `SIM_CONTROLS_ENABLED` says |
+| `GET /api/v1/admin/credit-policy` (the newest product, rule set and scorecard, read only: limits, auto-approval limit, processing fee and monthly rate by grade as decimal strings; knockouts, referral triggers, approve and refer score bands and grade minimum scores; scorecard base points and points per factor; 200 with `{ "product", "ruleSet", "scorecard" }`; any method that changes data answers 404 `NOT_FOUND`) | tenant administrator; a staff role gets 403 `ROLE_NOT_ALLOWED`; no session gets 401 `AUTHENTICATION_REQUIRED`; always available, whatever `SIM_CONTROLS_ENABLED` says |
 
 The three simulated-services rows answer 404 `NOT_FOUND` for every caller while
 `SIM_CONTROLS_ENABLED=false` (see [Switching a mode while the API runs](#switching-a-mode-while-the-api-runs)).
@@ -567,6 +602,10 @@ The tests need only the Compose Postgres. They create and use their own database
 `whitebank_test` (API) and `whitebank_test_base` (base package), and never touch
 the `whitebank` database that holds the seed.
 
+The browser journeys are not part of `pnpm test`. They need the e2e stack and Chromium:
+see `apps/e2e/README.md`. The workflow `.github/workflows/e2e.yml` runs them on a fresh
+e2e stack when someone starts it by hand; it does not run on push or on pull request.
+
 ## Smoke check
 
 With the stack running, `scripts/smoke-local.sh` (bash and curl) waits for the API,
@@ -591,8 +630,12 @@ before running it again.
   booking and its check, the booking and payout retries, the booking exceptions list,
   and the loan account, schedule, disbursement and records-agree views on the case page,
   and the admin console's switch for each simulated service's mode, with its record.
-  Each console's landing page lists any planned feature as "Not in this release", and
-  shows no planned section when nothing is planned.
+  Also built: the case page's four tabs, the case list paged 20 at a time, and the admin
+  console's read-only Users and roles and Credit policy pages.
+  The shell's sidebar (or top-bar menu) always lists the features not built yet under
+  "Not in this release", as plain text with no links: the customer site, the real
+  credit bureau and KYC/AML, and real core banking and payouts. The admin console also
+  lists editing users and editing the credit policy.
 - The credit bureau, KYC/AML screening, core banking, e-signature and disbursement are
   simulations behind interfaces in `packages/contracts`, labelled as simulated.
   No real provider is called. The case page labels the core banking and the payout as
@@ -630,10 +673,15 @@ before running it again.
 - Reading a case with a stored loan account asks the simulated core for it, so the read can
   wait up to `SIM_SERVICE_TIMEOUT_MS` while the core is in `timeout` mode. The page shows the
   cause; nothing is hidden.
-- Browser journeys (Playwright, Chromium, desktop and phone widths) cover sign-in and
-  landing, application capture, outcomes and the decision record, duplicates and
-  unauthorized access, in `apps/e2e`; see `apps/e2e/README.md`. The booking, payout and
-  exceptions screens (slice 4b) have no browser journey yet, so check them by hand.
+- Browser journeys (Playwright, Chromium, desktop and phone widths) in `apps/e2e` cover
+  sign-in, going back and signing out, each console's first page and an unknown address,
+  application capture, outcomes and the decision record, duplicates, unauthorized access,
+  the case page's tabs, the bureau outage, the booking timeout with its safe retry and the
+  Booking exceptions tab, older cases on the list, and the admin console's read-only pages.
+  See `apps/e2e/README.md`. A failed payout (Booked, not yet disbursed) and its retry have
+  no browser journey yet, so check them by hand.
+- Only the Applicant field of the New application form is the styled list. The other form
+  selects are still native browser selects.
 
 ## Third-party assets
 

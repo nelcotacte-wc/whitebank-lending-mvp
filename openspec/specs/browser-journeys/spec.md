@@ -62,39 +62,6 @@ The suite SHALL keep screenshots of the key steps of passing journeys only when 
 - **THEN** no key-step screenshot is kept
 - **AND** when the same journey passes in a run that requested them, its named key-step screenshots are kept in the ignored evidence folder
 
-### Requirement: Each seeded role signs in and lands on its console in the browser
-Each seeded staff user SHALL be able to sign in, in the browser, to the console their role uses. They SHALL land on that console's landing page, which shows their name, their role and "Sign out" without horizontal scrolling. Signing out SHALL return them to the sign-in page. The sign-out journey SHALL run at desktop width only, to keep each account under its sign-in limit.
-
-#### Scenario: Staff roles land on the staff console
-- **GIVEN** the staff console sign-in page
-- **WHEN** each of these users signs in to the staff console with the demo password
-- **THEN** each lands on the staff console landing page showing their name, their role and "Sign out", with these links:
-
-| User | Role | Links |
-|---|---|---|
-| Paolo Tan | Loan officer | "Case list", "New application" |
-| Rina Aquino | Approver | "Case list" |
-| Ben Castro | Approver | "Case list" |
-| Marco Bautista | Loan operations | "Case list" |
-| Ella Reyes | Loan operations supervisor | "Case list" |
-
-#### Scenario: Tenant administrator lands on the admin console
-- **GIVEN** the admin console sign-in page
-- **WHEN** Leo Santiago signs in to the admin console with the demo password
-- **THEN** he lands on the admin console landing page showing "Leo Santiago", "Tenant administrator" and "Sign out"
-
-#### Scenario: Landing page fits at phone width
-- **GIVEN** a 360 px wide browser
-- **WHEN** a seeded user who is already signed in opens their console's landing page
-- **THEN** the name, the role and "Sign out" are visible and the page does not scroll horizontally
-
-#### Scenario: Sign out
-- **GIVEN** a 1280 px wide browser
-- **AND** Ben Castro has signed in to the staff console
-- **WHEN** he chooses "Sign out"
-- **THEN** he is on the staff console sign-in page
-- **AND** opening the landing page again shows the sign-in page
-
 ### Requirement: Signing in to the wrong console is refused in the browser
 A seeded user who signs in to a console their role does not use SHALL stay on that console's sign-in page. They SHALL see a message pointing them to the right console, and no session SHALL start. These journeys SHALL run at desktop width only, to keep each account under its sign-in limit.
 
@@ -102,13 +69,13 @@ A seeded user who signs in to a console their role does not use SHALL stay on th
 - **GIVEN** the admin console sign-in page
 - **WHEN** Paolo Tan signs in to the admin console with the demo password
 - **THEN** the admin sign-in page shows a message pointing him to the staff console
-- **AND** opening the admin console landing page still shows the sign-in page
+- **AND** opening the admin console's root address still shows the sign-in page
 
 #### Scenario: Tenant administrator at the staff console
 - **GIVEN** the staff console sign-in page
 - **WHEN** Leo Santiago signs in to the staff console with the demo password
 - **THEN** the staff sign-in page shows a message pointing him to the admin console
-- **AND** opening the staff console landing page still shows the sign-in page
+- **AND** opening the staff console's root address still shows the sign-in page
 
 ### Requirement: A loan officer captures and submits an application in the browser
 In the browser, the loan officer SHALL be able to fill in the new application form for a seeded applicant and submit it, landing on the new case's page. A refused submission SHALL show the message at the field, keep what was entered and create no application. The form SHALL be usable at phone width.
@@ -156,23 +123,23 @@ After submission, the case page SHALL show the automated outcome as a banner ("A
 | Ramon Cruz | 100000.00 / 12 | 70000.00 / 70000.00 | Auto-declined | Not scored | "Possible match on the simulated sanctions list." |
 
 ### Requirement: The decision record shows simulated results and replays in the browser
-The case page's decision record SHALL show the rule results, the score breakdown, the recommended terms, the versions used, and each service result labelled "Simulated". The outcome SHALL say it was decided using simulated results. The replay check SHALL report its result on the page. The record SHALL be readable at phone width.
+The case page's Decision tab SHALL show the rule results, the score breakdown, the recommended terms, the versions used, and each service result labelled "Simulated". The Overview outcome SHALL say it was decided using simulated results. The replay check SHALL report its result on the Decision record tab. The record SHALL be readable at phone width.
 
 #### Scenario: Decision record with simulated labels
 - **GIVEN** a scored case created in the browser (Maria Santos at desktop width, Rafael Gomez at phone width)
-- **WHEN** Paolo Tan opens its case page
-- **THEN** the decision record shows "Rule results", "Score breakdown", "Recommended terms", "Versions used" and "Service results"
+- **WHEN** Paolo Tan opens its case page's Overview and Decision tab
+- **THEN** the Decision tab shows "Rule results", "Score breakdown", "Recommended terms", "Versions used" and "Service results"
 - **AND** the credit bureau result and the KYC/AML result are each labelled "Simulated"
-- **AND** the outcome reads "Decided using simulated bureau and screening results."
+- **AND** the Overview outcome reads "Decided using simulated bureau and screening results."
 
 #### Scenario: Replay check matches
 - **GIVEN** a case created in the browser
-- **WHEN** Paolo Tan chooses "Run replay check" on its case page
-- **THEN** the page shows "Replay matches the stored decision" with the versions the replay used
+- **WHEN** Paolo Tan chooses "Run replay check" on its Decision record tab
+- **THEN** the Decision record tab shows "Replay matches the stored decision" with the versions the replay used
 
 #### Scenario: Decision record at phone width
 - **GIVEN** a 360 px wide browser and a scored case
-- **WHEN** its case page is opened
+- **WHEN** its case page is opened and each tab is read in turn
 - **THEN** the outcome, amounts, reasons, decision record and history are readable and the page does not scroll horizontally
 
 ### Requirement: Unauthorized actions are refused in the browser, from the UI and by direct navigation
@@ -180,7 +147,7 @@ The consoles SHALL offer no control for an action the user's role may not take. 
 
 #### Scenario: Approver has no way to start an application
 - **GIVEN** Rina Aquino is signed in to the staff console
-- **WHEN** she views the landing page and the case list
+- **WHEN** she opens the console's root address, which opens the case list, and looks at the case list and the shell's navigation
 - **THEN** neither shows "New application"
 
 #### Scenario: Approver opens the new application page by its address
@@ -349,17 +316,17 @@ An approver who confirms a decision from a page that another approver's decision
 - **THEN** the case reads "Approved" with the header "Approved by Rina Aquino: ₱120,000.00 over 36 months, a counter-offer."
 
 ### Requirement: The records of F1 and F2 are shown at the end of each journey
-At the end of F1 and F2, the case page SHALL show the records the video ends on: the decision record with its simulated labels, the loan account and every schedule line, and the disbursement. It SHALL also show "Agrees" on all three "Records agree" comparisons and the full case history, newest first. The loan account and payout reference SHALL match the history and the status notice.
+At the end of F1 and F2, the case page SHALL show the records the video ends on: the Decision tab's record with its simulated labels, the Overview's loan account and every schedule line, and the disbursement. It SHALL also show "Agrees" on all three "Records agree" comparisons on the Overview and the full case history on the History tab, newest first. The loan account and payout reference SHALL match the history and the status notice.
 
 #### Scenario: F1 records at desktop width
 - **GIVEN** Maria Santos's F1 case is DISBURSED
-- **WHEN** its case page is opened
-- **THEN** the decision record shows "Rule results", "Score breakdown", "Recommended terms", "Versions used" and "Service results", with the credit bureau and KYC/AML results each labelled "Simulated"
+- **WHEN** its case page is opened and its Overview, Decision and History tabs are read
+- **THEN** the Decision tab shows "Rule results", "Score breakdown", "Recommended terms", "Versions used" and "Service results", with the credit bureau and KYC/AML results each labelled "Simulated"
 - **AND** the loan account shows the account number from the check's status notice, a value date and a maturity date, labelled "Simulated" with "Simulated core banking"
 - **AND** the area "Schedule lines" holds 24 lines, each with a due date, instalment "₱8,050.00", principal part "₱6,250.00" and interest part "₱1,800.00"
 - **AND** the disbursement shows a reference matching "SIM-DB-" and six digits, net amount "₱147,000.00", processing fee deducted "₱3,000.00" and destination "100200300401" labelled "Synthetic", labelled "Simulated" with "Simulated disbursement"
 - **AND** "Records agree" reads "Agrees" for decision and offer, offer and loan account, and payout and loan account
-- **AND** the history has exactly these entries, newest first, each with a time:
+- **AND** the History tab has exactly these entries, newest first, each with a time:
 
 | Move | Who | Role | Reason |
 |---|---|---|---|
@@ -373,20 +340,20 @@ At the end of F1 and F2, the case page SHALL show the records the video ends on:
 
 #### Scenario: F2 records at desktop width
 - **GIVEN** Joel Reyes's F2 case is DISBURSED
-- **WHEN** its case page is opened
-- **THEN** the "Decision outcome" banner shows the label "Automated decision", the heading "Referred for review", "Score 612, grade C" and "Decided using simulated bureau and screening results."
+- **WHEN** its case page is opened and its Overview and History tabs are read
+- **THEN** the Overview's "Decision outcome" banner shows the label "Automated decision", the heading "Referred for review", "Score 612, grade C" and "Decided using simulated bureau and screening results."
 - **AND** the header shows "Approved by Rina Aquino: ₱120,000.00 over 36 months, a counter-offer."
 - **AND** the area "Schedule lines" holds 36 lines: lines 1 to 35 with instalment "₱5,253.33", principal part "₱3,333.33" and interest part "₱1,920.00", and line 36 with instalment "₱5,253.45", principal part "₱3,333.45" and interest part "₱1,920.00"
 - **AND** the disbursement shows net amount "₱117,600.00", processing fee deducted "₱2,400.00" and destination "100200300402" labelled "Synthetic"
 - **AND** "Records agree" reads "Agrees" for all three comparisons
-- **AND** the history has nine entries, newest first: "Booked → Disbursed" and "Booking pending check → Booked" by Ella Reyes, Loan operations supervisor; "Offer accepted → Booking pending check" by Marco Bautista, Loan operations, with "Booking submitted for check. Payout to synthetic account ending 0402."; "Approved → Offer accepted" by Paolo Tan; "Recommended → Approved" by Rina Aquino, Approver; "Referred for review → Recommended" by Paolo Tan, Loan officer; "Submitted → Referred for review" by System (automated decision); then "Draft → Submitted" and "New → Draft" by Paolo Tan
+- **AND** the History tab has nine entries, newest first: "Booked → Disbursed" and "Booking pending check → Booked" by Ella Reyes, Loan operations supervisor; "Offer accepted → Booking pending check" by Marco Bautista, Loan operations, with "Booking submitted for check. Payout to synthetic account ending 0402."; "Approved → Offer accepted" by Paolo Tan; "Recommended → Approved" by Rina Aquino, Approver; "Referred for review → Recommended" by Paolo Tan, Loan officer; "Submitted → Referred for review" by System (automated decision); then "Draft → Submitted" and "New → Draft" by Paolo Tan
 
 #### Scenario: Records at phone width
 - **GIVEN** a 360 px wide browser, and the phone F1 and F2 cases DISBURSED
-- **WHEN** each case page is opened
+- **WHEN** each case page is opened and its Overview and History tabs are read
 - **THEN** Rafael Gomez's "Schedule lines" holds 36 lines: lines 1 to 35 with "₱10,444.44", "₱6,944.44" and "₱3,500.00", and line 36 with "₱10,444.60", "₱6,944.60" and "₱3,500.00"; his disbursement shows "₱245,000.00" net of "₱5,000.00" to "100200300403"
 - **AND** Liza Navarro's "Schedule lines" holds 24 lines with "₱8,350.00", "₱6,250.00" and "₱2,100.00"; her disbursement shows "₱147,000.00" net of "₱3,000.00" to "100200300404"
-- **AND** each shows "Agrees" for all three comparisons, its full history, and no horizontal scrolling of the page
+- **AND** each shows "Agrees" for all three comparisons on the Overview, its full history on the History tab, and no horizontal scrolling of the page
 
 ### Requirement: A core timeout after commit, switched in the admin console, ends in one safe retry in the browser
 At desktop width, with core banking switched to "Timeout after commit" from the admin console, the supervisor's check SHALL land in "Booking failed" and in the booking exceptions. Once core banking is back to "Normal", loan operations' retry with the same key SHALL book the case with one loan account and disburse it.
@@ -462,3 +429,95 @@ When key-step screenshots are requested, each journey of F1, F2, the failure and
 - **WHEN** the screenshots in the ignored evidence folder are sorted by name
 - **THEN** every F1 step comes before every F2 step, every F2 step before every failure or retry step, and those before the records
 - **AND** within each part, the steps are in the order the journey takes them
+
+### Requirement: Each seeded role signs in and lands on the first page of its console in the browser
+Each seeded user SHALL sign in, in the browser, to their role's console and land on its first page inside the shell, showing their name, role and "Sign out" without horizontal scrolling. Signing out SHALL return them to sign-in, at desktop width only. A signed-in user who opens an address with no page SHALL see "Page not found" with a way back.
+
+#### Scenario: Staff roles land on the staff console
+- **GIVEN** the staff console sign-in page
+- **WHEN** each of these users signs in to the staff console with the demo password
+- **THEN** each lands on the case list with the heading "Cases", and the shell shows their name, their role and "Sign out", with these navigation links:
+
+| User | Role | Links |
+|---|---|---|
+| Paolo Tan | Loan officer | "Case list", "New application" |
+| Rina Aquino | Approver | "Case list" |
+| Ben Castro | Approver | "Case list" |
+| Marco Bautista | Loan operations | "Case list" |
+| Ella Reyes | Loan operations supervisor | "Case list" |
+
+#### Scenario: Tenant administrator lands on the admin console
+- **GIVEN** the admin console sign-in page
+- **WHEN** Leo Santiago signs in to the admin console with the demo password
+- **THEN** he lands on the Simulated services page, and the shell shows "Leo Santiago", "Tenant administrator" and "Sign out"
+
+#### Scenario: First page fits at phone width
+- **GIVEN** a 360 px wide browser
+- **WHEN** a seeded user who is already signed in opens their console's first page and opens the menu
+- **THEN** the name, the role and "Sign out" are visible and the page does not scroll horizontally
+
+#### Scenario: Sign out
+- **GIVEN** a 1280 px wide browser
+- **AND** Ben Castro has signed in to the staff console
+- **WHEN** he chooses "Sign out" and confirms
+- **THEN** he is on the staff console sign-in page
+- **AND** opening the console's root address again shows the sign-in page
+
+#### Scenario: Unknown address shows the not-found page
+- **GIVEN** Paolo Tan is signed in to the staff console
+- **WHEN** he opens an address that has no page
+- **THEN** the page shows "Page not found" and a "Back to cases" link
+
+### Requirement: Back and the sign-in page behave in the browser
+In the browser, a signed-in user who opens a console's sign-in address SHALL be taken to the console's first page, Back after sign-in SHALL NOT show the sign-in form, and Back after sign-out SHALL NOT show a signed-in page. These journeys SHALL run at desktop width only, to keep each account under its sign-in limit.
+
+#### Scenario: Signed-in user opens the sign-in address
+- **GIVEN** Paolo Tan is signed in to the staff console in the browser
+- **WHEN** he opens the staff console's sign-in address
+- **THEN** the case list opens
+
+#### Scenario: Back after sign-in
+- **GIVEN** a 1280 px wide browser on the staff console's sign-in page
+- **WHEN** Rina Aquino signs in and then presses Back
+- **THEN** the sign-in form is not shown
+
+#### Scenario: Back after sign-out
+- **GIVEN** a 1280 px wide browser with Ben Castro signed in
+- **WHEN** he signs out (choosing "Sign out" and confirming) and presses Back
+- **THEN** the sign-in page is shown and no signed-in page is shown
+
+### Requirement: The case page tabs work in the browser
+In the browser, a signed-in user SHALL open each of the four case page tabs by its link and by its address, and the journeys that read the decision record or the history SHALL open that tab first. The tab journey SHALL run at desktop and phone width.
+
+#### Scenario: Each tab opens
+- **GIVEN** Paolo Tan is signed in and opens a case created in the browser
+- **WHEN** he follows Decision, Decision record and History in turn
+- **THEN** each tab opens at its `?tab=` address, shows its content, is marked as the current tab, and the case reference and tab bar stay on screen
+
+#### Scenario: Tab by address
+- **GIVEN** a signed-in user
+- **WHEN** they open `/cases/<id>?tab=history`
+- **THEN** the History tab is open
+
+#### Scenario: Tabs at phone width
+- **GIVEN** a 360 px wide browser
+- **WHEN** a user opens a case and each tab in turn
+- **THEN** every tab is reachable and the page does not scroll horizontally
+
+#### Scenario: The decision record is read on its tab
+- **GIVEN** the F1 journey at the end of the automated decision
+- **WHEN** the journey checks the decision record and runs the replay
+- **THEN** it opens the Decision record tab first and sees "Replay matches the stored decision" there
+
+### Requirement: Browser journeys count cases across pages
+The browser journeys SHALL read the case list across all its pages, following "Show older cases" until it is gone, so that counting cases or looking for a case does not depend on how many cases the stack holds.
+
+#### Scenario: A count that spans pages
+- **GIVEN** the e2e stack holds more than 20 cases
+- **WHEN** a journey counts the cases of an applicant before and after it submits a new application
+- **THEN** the count rises by exactly one
+
+#### Scenario: Older cases in the browser
+- **GIVEN** the e2e stack holds more than 20 cases and Paolo Tan is signed in at 1280 px
+- **WHEN** he opens the case list and chooses "Show older cases", then "Back to newest"
+- **THEN** the older cases are shown and then the newest 20 again

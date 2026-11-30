@@ -10,8 +10,9 @@ import {
   submitApplication,
   submitButton,
 } from '../helpers/application';
-import { caseRows, expectCaseCountTwice, openCaseList } from '../helpers/cases';
+import { countApplicantCases, expectCaseCountTwice, openCaseList } from '../helpers/cases';
 import { caseHeader, escapeRegExp, fact, section } from '../helpers/case-page';
+import { openCaseTab } from '../helpers/case-tabs';
 import { screenshotEvidence } from '../helpers/evidence';
 import { expectEachOnScreen, expectNoHorizontalScroll } from '../helpers/layout';
 import { paolo } from '../helpers/users';
@@ -29,6 +30,7 @@ test('submit lands on the new case page', async ({ as }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^APP-/);
   expect(reference).toMatch(/^APP-/);
   await expect(fact(caseHeader(page), 'Applicant')).toHaveText('Ramon Cruz');
+  await openCaseTab(page, 'Overview');
   await expect(section(page, 'Request and income').getByText('₱100,000.00 over 12 months', { exact: true })).toBeVisible();
   await screenshotEvidence(page, 'capture-submit-lands-on-case');
 });
@@ -37,7 +39,7 @@ test('amount outside the product limits is refused at the field and creates noth
   const ramon = forProject(allocation.autoDeclined, test.info());
   const { page } = await as(paolo);
   await openCaseList(page);
-  const before = await caseRows(page, ramon.applicant).count();
+  const before = await countApplicantCases(page, ramon.applicant);
 
   await openApplicationForm(page);
   await fillApplicationForm(page, ramon, { amount: '600000' });
@@ -55,7 +57,7 @@ test('amount outside the product limits is refused at the field and creates noth
 
   // What he entered is still in the form.
   await expect(amount).toHaveValue('600000');
-  await expect(page.getByLabel(FORM_LABELS.applicant).getByRole('option', { selected: true })).toHaveText('Ramon Cruz (SYN-0003)');
+  await expect(page.getByRole('combobox', { name: FORM_LABELS.applicant })).toHaveText('Ramon Cruz (SYN-0003)');
   await expect(page.getByLabel(FORM_LABELS.tenorMonths)).toHaveValue(String(ramon.tenorMonths));
   await expect(page.getByLabel(FORM_LABELS.declaredIncome)).toHaveValue(ramon.declaredIncome);
   await expect(page.getByLabel(FORM_LABELS.verifiedIncome)).toHaveValue(ramon.verifiedIncome);

@@ -5,6 +5,7 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -16,7 +17,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16-alpine
@@ -55,7 +56,7 @@ jobs:
         run: pnpm turbo lint typecheck test build --affected
 
       - name: Lint, typecheck, test and build (everything after a merge)
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request'
         run: pnpm turbo lint typecheck test build
 
   secrets:

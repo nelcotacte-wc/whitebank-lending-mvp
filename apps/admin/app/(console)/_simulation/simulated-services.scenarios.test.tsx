@@ -243,11 +243,11 @@ describe('simulated-service-modes: the admin console shows each simulated servic
       expect(warning).toHaveTextContent('The simulated core banking is in timeout-after-commit mode.');
     });
 
-    it('keeps the landing view and puts the services below it', async () => {
+    it('keeps the page header and puts the services below it', async () => {
       await renderPage();
 
-      expect(screen.getByText('Leo Santiago', { selector: 'strong' })).toBeVisible();
-      expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible();
+      expect(screen.getByText('Tenant administrator · Leo Santiago')).toBeVisible();
+      expect(screen.getByRole('heading', { level: 1, name: 'Simulated services' })).toBeVisible();
       expect(screen.getAllByRole('heading', { level: 2, name: 'Simulated services' })).toHaveLength(1);
     });
   });
@@ -307,7 +307,7 @@ describe('simulated-service-modes: the admin console shows each simulated servic
   });
 
   describe('when the modes cannot be read', () => {
-    it('shows the API\'s message inside the section for a 403 and keeps the landing view', async () => {
+    it('shows the API\'s message inside the section for a 403 and keeps the page header', async () => {
       const detail = 'Your role (Loan officer) cannot use this. Sign in with an account that has access.';
       servicesMock.mockRejectedValue(new ApiProblem(403, ProblemCode.RoleNotAllowed, detail));
       changesMock.mockRejectedValue(new ApiProblem(403, ProblemCode.RoleNotAllowed, detail));
@@ -316,7 +316,7 @@ describe('simulated-service-modes: the admin console shows each simulated servic
 
       expect(screen.getByRole('alert')).toHaveTextContent(detail);
       expect(screen.queryByRole('group')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible();
+      expect(screen.getByRole('heading', { level: 1, name: 'Simulated services' })).toBeVisible();
     });
 
     it('shows the API\'s message and request id for a 503 and offers no controls', async () => {
@@ -336,6 +336,52 @@ describe('simulated-service-modes: the admin console shows each simulated servic
       changesMock.mockResolvedValue([]);
 
       await expect(LandingPage()).rejects.toMatchObject({ url: '/session/end?reason=expired' });
+    });
+  });
+});
+
+describe('console-ux: The Simulated services page says what the controls are for', () => {
+  const INTRO =
+    'These are simulation controls for demos and testing only. They are turned off in production (SIM_CONTROLS_ENABLED).';
+
+  describe('Scenario: The intro is shown with the controls on', () => {
+    it('shows the line under the page header and above the service cards', async () => {
+      apiState({});
+
+      await renderPage();
+
+      const intro = screen.getByText(INTRO);
+      const heading = screen.getByRole('heading', { level: 1, name: 'Simulated services' });
+      const section = screen.getByRole('region', { name: 'Simulated services' });
+      expect(heading.compareDocumentPosition(intro) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(intro.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+  });
+
+  describe('Scenario: The intro is shown with the controls off', () => {
+    it('shows the same line above the controls-off note', async () => {
+      servicesMock.mockRejectedValue(new ApiProblem(404, ProblemCode.NotFound, 'Not found.'));
+
+      await renderPage();
+
+      const intro = screen.getByText(INTRO);
+      const note = screen.getByText('Simulation controls are off in this environment.');
+      expect(intro.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+  });
+
+  describe('Scenario: The intro is not an alert', () => {
+    it.each([
+      ['on', () => apiState({})],
+      ['off', () => servicesMock.mockRejectedValue(new ApiProblem(404, ProblemCode.NotFound, 'Not found.'))],
+    ])('is plain text outside any alert or status element with the controls %s', async (_state, arrange) => {
+      arrange();
+
+      await renderPage();
+
+      const intro = screen.getByText(INTRO);
+      expect(intro.tagName).toBe('P');
+      expect(intro.closest('[role="alert"], [role="status"]')).toBeNull();
     });
   });
 });
@@ -384,10 +430,10 @@ describe('simulated-service-modes: one setting switches the simulation controls 
       expect(changesMock).not.toHaveBeenCalled();
     });
 
-    it('keeps the landing view and shows no error', async () => {
+    it('keeps the page header and shows no error', async () => {
       await renderPage();
 
-      expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible();
+      expect(screen.getByRole('heading', { level: 1, name: 'Simulated services' })).toBeVisible();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(nav.redirect).not.toHaveBeenCalled();
     });

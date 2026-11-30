@@ -23,6 +23,13 @@ describe('Admin console sign-in page', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('greets with the admin account subtitle, not the staff one', async () => {
+    await renderPage();
+
+    expect(screen.getByText('Sign in with your WhiteBank admin account.')).toBeVisible();
+    expect(screen.queryByText(/staff account/)).not.toBeInTheDocument();
+  });
+
   it('shows "Your session expired. Sign in again." for reason=expired (staff-sign-in: Console asks the user to sign in again)', async () => {
     await renderPage('expired');
 

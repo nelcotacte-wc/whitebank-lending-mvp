@@ -21,7 +21,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "test": "TEST_DB_NAME=${TEST_DB_NAME:-whitebank_test_base} jest --runInBand"
+    "test": "TEST_DB_NAME=${TEST_DB_NAME:-whitebank_test_base} jest --runInBand",
+    "test:cov": "TEST_DB_NAME=${TEST_DB_NAME:-whitebank_test_base} jest --runInBand --coverage --coverageReporters=text-summary --coverageReporters=json-summary --coverageReporters=html"
   },
   "dependencies": {
     "@nestjs/common": "^11",

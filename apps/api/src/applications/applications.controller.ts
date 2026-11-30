@@ -54,6 +54,9 @@ import {
   DESTINATION_ACCOUNT_PATTERN,
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENT_REPLAYED_HEADER,
+  LINK_HEADER,
+  MAX_PAGE_LIMIT,
+  nextLink,
   IdempotencyKey,
   MAX_MONTHLY_INCOME,
   type Principal,
@@ -631,11 +634,44 @@ export class ApplicationsController {
     enum: APPLICATION_LIST_VIEWS,
     description: 'booking-exceptions lists the failed bookings and the booked cases that have no payout, within the role view.',
   })
-  @ApiOkResponse({ description: "The role's case list, or its booking exceptions." })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    minimum: 1,
+    maximum: MAX_PAGE_LIMIT,
+    description: `The most cases on the page, 1 to ${MAX_PAGE_LIMIT}. Without it the answer is up to 200 cases and has no ${LINK_HEADER} header.`,
+  })
+  @ApiQuery({
+    name: 'cursor',
+    required: false,
+    type: String,
+    format: 'uuid',
+    description: 'The id of the last case of the previous page: the list continues with the cases older than it. It must be a case of your tenant.',
+  })
+  @ApiOkResponse({
+    description: `The role's case list, or its booking exceptions, newest first. When older cases may remain, header ${LINK_HEADER} holds the next page as <...>; rel="next". With booking exceptions a page can hold fewer than limit and still have a next page, so follow ${LINK_HEADER} rather than counting.`,
+    headers: {
+      [LINK_HEADER]: {
+        description: 'The relative reference of the next page, rel="next". Absent on the last page and when neither limit nor cursor was sent.',
+        schema: { type: 'string' },
+      },
+    },
+  })
   @ApiForbiddenResponse({ description: 'ROLE_NOT_ALLOWED: this role has no case list.' })
-  @ApiUnprocessableEntityResponse({ description: 'VALIDATION_FAILED: the view is not one this list has.' })
-  list(@CurrentPrincipal() principal: Principal, @Query() query: ListApplicationsQueryDto): Promise<ApplicationSummary[]> {
-    return this.reads.listForView(principal, query.view);
+  @ApiUnprocessableEntityResponse({
+    description: 'VALIDATION_FAILED: the view is not one this list has, the limit is not a whole number from 1 to 100, or the cursor is not the id of a case in your tenant (an unknown id and another tenant\'s id answer alike).',
+  })
+  async list(
+    @CurrentPrincipal() principal: Principal,
+    @Query() query: ListApplicationsQueryDto,
+    @Res({ passthrough: true }) response: HeaderResponse,
+  ): Promise<ApplicationSummary[]> {
+    const { items, nextCursor } = await this.reads.listPageForView(principal, query);
+    if (nextCursor !== null && query.limit !== undefined) {
+      response.setHeader(LINK_HEADER, nextLink({ limit: query.limit, cursor: nextCursor, view: query.view }));
+    }
+    return items;
   }
 
   /** One case: application, consents, decision and history. */

@@ -1,4 +1,6 @@
 import {
+  type AdminCreditPolicyView,
+  type AdminUsersView,
   API_V1_BASE_PATH,
   Console,
   type ConsoleHome,
@@ -101,6 +103,63 @@ const serviceModesSchema = z.object({ services: z.array(serviceModeSchema) });
 
 // The API answers `{ changes: [...] }` (design D4); the console works with the list itself.
 const modeChangesSchema = z.object({ changes: z.array(modeChangeSchema) }).transform((body) => body.changes);
+
+const decimalString = z.string().regex(/^\d+(\.\d+)?$/);
+
+// Strict: a key the contract does not name fails the parse, so a field added to the response by mistake (a hash, a
+// tenant id) is refused instead of passing quietly through to a page.
+const adminUserSchema = z.strictObject({
+  id: z.string(),
+  displayName: z.string(),
+  email: z.string(),
+  role: z.custom<Role>(isRole),
+  console: z.custom<Console>(isConsole),
+  isActive: z.boolean(),
+  authority: z.strictObject({ maxAmount: decimalString, grades: z.array(z.string()) }).nullable(),
+});
+
+const adminUsersSchema = z.strictObject({ users: z.array(adminUserSchema) });
+
+const creditPolicySchema = z.strictObject({
+  product: z.strictObject({
+    code: z.string(),
+    name: z.string(),
+    version: z.number().int(),
+    minAmount: decimalString,
+    maxAmount: decimalString,
+    autoApprovalLimit: decimalString,
+    minTenorMonths: z.number().int(),
+    maxTenorMonths: z.number().int(),
+    processingFeeRate: decimalString,
+    gradeRates: z.array(z.strictObject({ grade: z.string(), monthlyRate: decimalString })),
+  }),
+  ruleSet: z.strictObject({
+    name: z.string(),
+    version: z.string(),
+    knockouts: z.array(z.strictObject({ description: z.string() })),
+    referralTriggers: z.array(z.strictObject({ description: z.string(), threshold: decimalString.nullable() })),
+    bands: z.strictObject({ approveFromScore: z.number(), referFromScore: z.number() }),
+    gradeMinimumScores: z.array(z.strictObject({ grade: z.string(), minScore: z.number() })),
+  }),
+  scorecard: z.strictObject({
+    name: z.string(),
+    version: z.string(),
+    basePoints: z.number(),
+    factors: z.array(
+      z.strictObject({
+        label: z.string(),
+        points: z.array(
+          z.strictObject({
+            label: z.string(),
+            bound: z.strictObject({ kind: z.enum(['below', 'from']), value: decimalString }).nullable(),
+            points: z.number(),
+          }),
+        ),
+      }),
+    ),
+    recommendedAmount: z.strictObject({ incomeMultiple: decimalString, roundDownTo: decimalString }),
+  }),
+});
 
 const problemSchema = z.object({
   status: z.number(),
@@ -213,4 +272,16 @@ export async function setSimulatedServiceMode(service: SimulatedServiceModeServi
 export async function getSimulatedServiceModeChanges(): Promise<readonly SimulatedServiceModeChangeView[]> {
   const token = await requireToken();
   return call({ method: 'GET', path: `${SIMULATED_SERVICES_PATH}/mode-changes`, token }, modeChangesSchema);
+}
+
+/** GET /api/v1/admin/users: every staff user of the tenant, read only. Never carries a secret (the schema is strict). */
+export async function getUsers(): Promise<AdminUsersView> {
+  const token = await requireToken();
+  return call({ method: 'GET', path: `${API_V1_BASE_PATH}/admin/users`, token }, adminUsersSchema);
+}
+
+/** GET /api/v1/admin/credit-policy: the product, rule set and scorecard a new decision would use. */
+export async function getCreditPolicy(): Promise<AdminCreditPolicyView> {
+  const token = await requireToken();
+  return call({ method: 'GET', path: `${API_V1_BASE_PATH}/admin/credit-policy`, token }, creditPolicySchema);
 }

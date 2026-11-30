@@ -9,7 +9,7 @@ const nav = vi.hoisted(() => {
   return { RedirectSignal, redirect: vi.fn((url: string) => { throw new RedirectSignal(url); }) };
 });
 const cookieStore = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }));
-vi.mock('next/navigation', () => ({ redirect: nav.redirect }));
+vi.mock('next/navigation', () => ({ redirect: nav.redirect, RedirectType: { push: 'push', replace: 'replace' } }));
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve(cookieStore) }));
 
 import { GET } from './route';
@@ -93,6 +93,14 @@ describe('GET /session/end', () => {
     await endSession('?reason=ended');
 
     expect(cookieStore.delete).not.toHaveBeenCalledWith('wb_backoffice_session');
+  });
+
+  it('replaces the history entry, so Back does not return to the page that ended the session', async () => {
+    await endSession('?reason=expired');
+    await endSession('');
+
+    expect(nav.redirect).toHaveBeenNthCalledWith(1, '/sign-in?reason=expired', 'replace');
+    expect(nav.redirect).toHaveBeenNthCalledWith(2, '/sign-in', 'replace');
   });
 
   it('sets no cookie', async () => {

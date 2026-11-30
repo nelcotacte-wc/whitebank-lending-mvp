@@ -21,6 +21,10 @@ describe('proxy (role-access: Signed-out user opens a console page)', () => {
     expect(isRedirectToSignIn(proxy(request(path)))).toBe(true);
   });
 
+  it('sends an unknown address to /sign-in when there is no cookie (console-shell: Signed-out browser opens an unknown address)', () => {
+    expect(isRedirectToSignIn(proxy(request('/no/such/page')))).toBe(true);
+  });
+
   it('lets a request with the wb_backoffice_session cookie through to the page, which asks the API', () => {
     expect(passesThrough(proxy(request('/', 'wb_backoffice_session=synthetic.jwt.token')))).toBe(true);
   });

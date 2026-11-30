@@ -19,12 +19,13 @@ const jar = vi.hoisted(() => {
     delete: vi.fn((name: string) => void values.delete(name)),
   };
 });
-vi.mock('next/navigation', () => ({ redirect: nav.redirect }));
+vi.mock('next/navigation', () => ({ redirect: nav.redirect, usePathname: () => '/cases' }));
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve(jar) }));
 
-import LandingPage from '@/app/(console)/page';
+import { ConsoleFrame } from '@/app/console-frame';
 
 const fetchMock = vi.fn<typeof fetch>();
+const Frame = () => ConsoleFrame({ children: <p>Page content</p> });
 
 const MESSAGE = 'The service is not reachable. Try again shortly.';
 const TOKEN = 'synthetic.jwt.token';
@@ -48,7 +49,7 @@ function expectUnavailableAndStillSignedIn(): void {
   // The only heading is the error view's own; no console or role heading.
   expect(screen.getAllByRole('heading')).toHaveLength(1);
   expect(screen.getByRole('heading', { level: 1, name: 'Something went wrong' })).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Try again' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
   // Not sent to sign-in; session kept.
   expect(nav.redirect).not.toHaveBeenCalled();
   expect(jar.delete).not.toHaveBeenCalled();
@@ -81,7 +82,7 @@ describe('API unavailable while opening a console page (role-access) when the AP
   ])('shows the message, no page data, no redirect and keeps the cookie after %s', async (_name, makeError) => {
     fetchMock.mockRejectedValue(makeError());
 
-    render(await LandingPage());
+    render(await Frame());
 
     expectUnavailableAndStillSignedIn();
   });
@@ -89,7 +90,7 @@ describe('API unavailable while opening a console page (role-access) when the AP
   it('does not show the technical cause of the failure', async () => {
     fetchMock.mockRejectedValue(Object.assign(new TypeError('connect ECONNREFUSED 10.0.0.9:3000'), { cause: { code: 'ECONNREFUSED' } }));
 
-    render(await LandingPage());
+    render(await Frame());
 
     expect(document.body.textContent).not.toContain('ECONNREFUSED');
     expect(document.body.textContent).not.toContain('10.0.0.9');
@@ -104,7 +105,7 @@ describe('API unavailable while opening a console page (role-access) when the AP
       ),
     );
 
-    render(await LandingPage());
+    render(await Frame());
 
     expectUnavailableAndStillSignedIn();
   });
@@ -112,7 +113,7 @@ describe('API unavailable while opening a console page (role-access) when the AP
   it('still sends the session token as a bearer on the attempt that failed', async () => {
     fetchMock.mockRejectedValue(new TypeError('fetch failed'));
 
-    await LandingPage();
+    await Frame();
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe(`http://api.test:3000${API_V1_BASE_PATH}/backoffice/home`);
@@ -121,14 +122,14 @@ describe('API unavailable while opening a console page (role-access) when the AP
 
   it('shows the landing page again, signed in, once the API is back', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
-    render(await LandingPage());
+    render(await Frame());
     expectUnavailableAndStillSignedIn();
 
     fetchMock.mockResolvedValueOnce(
       new Response(JSON.stringify(HOME_BODY), { status: 200, headers: { 'Content-Type': 'application/json' } }),
     );
     document.body.innerHTML = '';
-    render(await LandingPage());
+    render(await Frame());
 
     expect(screen.getByText('Paolo Tan')).toBeVisible();
     expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
@@ -161,7 +162,7 @@ describe('API unavailable while opening a console page (role-access) when the AP
   it('gives up after 10 seconds: the request carries a 10 000 ms timeout signal', async () => {
     const { controller, timeoutSpy } = hangUntilTimeout();
 
-    const pending = LandingPage();
+    const pending = Frame();
     controller.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
     await pending;
 
@@ -173,7 +174,7 @@ describe('API unavailable while opening a console page (role-access) when the AP
   it('shows the message, no page data, no redirect and keeps the cookie when the timeout fires', async () => {
     const { controller } = hangUntilTimeout();
 
-    const pending = LandingPage();
+    const pending = Frame();
     controller.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
     render(await pending);
 
@@ -183,7 +184,7 @@ describe('API unavailable while opening a console page (role-access) when the AP
   it('treats an AbortError the same way as a TimeoutError', async () => {
     const { controller } = hangUntilTimeout();
 
-    const pending = LandingPage();
+    const pending = Frame();
     controller.abort(new DOMException('This operation was aborted', 'AbortError'));
     render(await pending);
 
@@ -194,7 +195,7 @@ describe('API unavailable while opening a console page (role-access) when the AP
     hangUntilTimeout();
 
     let settled = false;
-    void LandingPage().then(() => {
+    void Frame().then(() => {
       settled = true;
     });
     await Promise.resolve();
@@ -208,7 +209,7 @@ describe('API unavailable while opening a console page (role-access) when the AP
   it('shows the message when fetch rejects with a timeout error directly', async () => {
     fetchMock.mockRejectedValue(new DOMException('The operation timed out', 'TimeoutError'));
 
-    render(await LandingPage());
+    render(await Frame());
 
     expectUnavailableAndStillSignedIn();
   });

@@ -86,3 +86,12 @@ describe('ErrorView (role-access: Unexpected error on a console page)', () => {
     expect(screen.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/cases/1');
   });
 });
+
+describe('console-ux: Back links show an arrow (error view)', () => {
+  it('shows the arrow on the "Back to" links only, never on "Try again"', () => {
+    render(<ErrorView detail="x" retryHref="/r" secondaryAction={{ href: '/cases', label: 'Back to cases' }} />);
+    const back = screen.getByRole('link', { name: 'Back to cases' });
+    expect(back.querySelector('span[aria-hidden="true"]')?.textContent).toBe('←');
+    expect(screen.getByRole('link', { name: 'Try again' }).querySelector('span[aria-hidden="true"]')).toBeNull();
+  });
+});

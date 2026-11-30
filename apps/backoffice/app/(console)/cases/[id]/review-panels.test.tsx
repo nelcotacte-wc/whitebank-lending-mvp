@@ -587,7 +587,7 @@ describe('RecommendationPanel accessibility and labelling', () => {
   it('labels the automated recommendation as coming from simulated services', () => {
     render(<RecommendationPanel application={referred()} idempotencyKey={KEY} />);
 
-    expect(screen.getByText('Based on simulated services — see Service results below.')).toBeVisible();
+    expect(screen.getByText('Based on simulated services — see Service results on the Decision tab.')).toBeVisible();
     expect(screen.getByText('Simulated')).toBeVisible();
   });
 
@@ -631,7 +631,7 @@ describe('ApproverPanel accessibility and labelling', () => {
   it('labels the decision summary as coming from simulated services', () => {
     render(<ApproverPanel application={recommended()} idempotencyKey={KEY} monthlyRatePercent={null} />);
 
-    expect(screen.getByText('Based on simulated services — see Service results below.')).toBeVisible();
+    expect(screen.getByText('Based on simulated services — see Service results on the Decision tab.')).toBeVisible();
   });
 
   it('says in the approval confirmation when the case has no monthly rate', () => {

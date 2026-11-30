@@ -28,5 +28,12 @@ export function problemView(problem: ApiProblem, retryHref: string, options: { r
       />
     );
   }
-  return <ErrorView detail={problem.detail} requestId={problem.requestId} retryHref={retryHref} />;
+  return (
+    <ErrorView
+      detail={problem.detail}
+      requestId={problem.requestId}
+      retryHref={retryHref}
+      secondaryAction={{ href: CASES_HREF, label: 'Back to cases' }}
+    />
+  );
 }

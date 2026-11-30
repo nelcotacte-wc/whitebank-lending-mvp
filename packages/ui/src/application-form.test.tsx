@@ -9,6 +9,7 @@ import {
   buildApplicationFormSchema,
   INITIAL_APPLICATION_FORM_STATE,
 } from './components/application-form-schema';
+import { chooseApplicant } from './choose-applicant';
 
 const OPTIONS: ApplicationFormOptions = {
   applicants: [
@@ -28,6 +29,7 @@ const OPTIONS: ApplicationFormOptions = {
 };
 const KEY = '33333333-3333-4333-8333-333333333333';
 const MARIA = OPTIONS.applicants[0]!.id;
+const MARIA_LABEL = 'Maria Santos (SYN-0001)';
 
 function renderForm(action = vi.fn<(state: ApplicationFormState, formData: FormData) => Promise<ApplicationFormState>>(), initialState = INITIAL_APPLICATION_FORM_STATE) {
   render(<ApplicationForm options={OPTIONS} idempotencyKey={KEY} action={action} initialState={initialState} />);
@@ -36,7 +38,7 @@ function renderForm(action = vi.fn<(state: ApplicationFormState, formData: FormD
 
 async function fillValid(overrides: { amount?: string } = {}) {
   const user = userEvent.setup();
-  await user.selectOptions(screen.getByLabelText('Applicant'), MARIA);
+  await chooseApplicant(user, MARIA_LABEL);
   await user.type(screen.getByLabelText('Loan amount (PHP)'), overrides.amount ?? '150000.00');
   await user.type(screen.getByLabelText('Tenor (months)'), '24');
   await user.type(screen.getByLabelText('Declared monthly income (PHP)'), '85000.00');
@@ -48,10 +50,13 @@ async function fillValid(overrides: { amount?: string } = {}) {
 }
 
 describe('ApplicationForm', () => {
-  it('shows the applicants, the limits, the three consents with their text versions and the submit button', () => {
+  it('shows the applicants, the limits, the three consents with their text versions and the submit button', async () => {
     renderForm();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Applicant' }));
 
     expect(screen.getByRole('option', { name: 'Maria Santos (SYN-0001)' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
     expect(screen.getByText('₱20,000.00 to ₱500,000.00')).toBeVisible();
     expect(screen.getByText('6 to 36 months')).toBeVisible();
     expect(screen.getByLabelText('Credit bureau check')).not.toBeChecked();
@@ -128,7 +133,7 @@ describe('ApplicationForm', () => {
       'Some fields are invalid. Correct them and try again.',
     );
     expect(screen.getByLabelText('Loan amount (PHP)')).toHaveValue('600000');
-    expect(screen.getByLabelText('Applicant')).toHaveValue(MARIA);
+    expect(screen.getByLabelText('Applicant')).toHaveTextContent(MARIA_LABEL);
     expect(screen.getByLabelText('Credit bureau check')).toBeChecked();
     expect(screen.getByLabelText('Terms and conditions')).not.toBeChecked();
   });

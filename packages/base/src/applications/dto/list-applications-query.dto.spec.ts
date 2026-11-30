@@ -1,4 +1,4 @@
-import { BOOKING_MESSAGES, createValidationPipe, ValidationFailedError } from '@whitebank-lending-mvp/core';
+import { BOOKING_MESSAGES, createValidationPipe, PAGINATION_MESSAGES, ValidationFailedError } from '@whitebank-lending-mvp/core';
 import { ListApplicationsQueryDto } from './list-applications-query.dto';
 
 function validate(query: unknown): Promise<unknown> {
@@ -40,5 +40,41 @@ describe('ListApplicationsQueryDto (api-errors: query parameters are validated)'
     const errors = await fieldErrorsOf({ status: 'BOOKED' });
 
     expect(errors.map((error) => error.field)).toEqual(['status']);
+  });
+
+  describe('limit and cursor (AIM-34)', () => {
+    const CASE_ID = 'a1000000-0000-4000-8000-000000000999';
+
+    it('turns a limit from 1 to 100 into a number', async () => {
+      await expect(validate({ limit: '20' })).resolves.toMatchObject({ limit: 20 });
+      await expect(validate({ limit: '1' })).resolves.toMatchObject({ limit: 1 });
+      await expect(validate({ limit: '100' })).resolves.toMatchObject({ limit: 100 });
+    });
+
+    it.each(['0', '101', 'many', '', '1.5', '-3', '0x14', '1e1', ' 20 ', '+20', '2_0'])('refuses the limit "%s" with the limit message', async (limit) => {
+      await expect(fieldErrorsOf({ limit })).resolves.toEqual([{ field: 'limit', message: PAGINATION_MESSAGES.limitInvalid }]);
+    });
+
+    it('refuses a repeated limit parameter', async () => {
+      await expect(fieldErrorsOf({ limit: ['5', '6'] })).resolves.toEqual([{ field: 'limit', message: PAGINATION_MESSAGES.limitInvalid }]);
+    });
+
+    it('accepts a case id as the cursor', async () => {
+      await expect(validate({ cursor: CASE_ID, limit: '20' })).resolves.toMatchObject({ cursor: CASE_ID, limit: 20 });
+    });
+
+    it.each(['not-an-id', '', '12345', `${CASE_ID}x`])('refuses the cursor "%s"', async (cursor) => {
+      await expect(fieldErrorsOf({ cursor })).resolves.toEqual([{ field: 'cursor', message: PAGINATION_MESSAGES.cursorInvalid }]);
+    });
+
+    it('refuses two cursor parameters', async () => {
+      await expect(fieldErrorsOf({ cursor: [CASE_ID, CASE_ID] })).resolves.toEqual([{ field: 'cursor', message: PAGINATION_MESSAGES.cursorInvalid }]);
+    });
+
+    it('names every refused field', async () => {
+      const errors = await fieldErrorsOf({ limit: '0', cursor: 'x', view: 'nope' });
+
+      expect(errors.map((error) => error.field).sort()).toEqual(['cursor', 'limit', 'view']);
+    });
   });
 });

@@ -13,11 +13,14 @@ const nav = vi.hoisted(() => {
 });
 vi.mock('next/navigation', () => ({ redirect: nav.redirect }));
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }) }));
-vi.mock('@/lib/api-client', async (importOriginal) => ({
+vi.mock('@/lib/api-client', async (importOriginal) => {
+  const { withListPage } = await import('../../../test-support/list-page-double');
+  return withListPage({
   ...(await importOriginal<typeof ApiClient>()),
   getConsoleHome: vi.fn(),
   listApplications: vi.fn(),
-}));
+  });
+});
 
 import { ApiProblem, getConsoleHome, listApplications } from '@/lib/api-client';
 import CasesPage from './page';
@@ -116,7 +119,7 @@ describe('Case list for the loan officer (loan-applications: Loan officer\'s cas
     expect(within(rows[2] as HTMLElement).getByText('Auto-approved')).toBeVisible();
   });
 
-  it('also renders stacked cards, shown below 768 px, with the same fields', async () => {
+  it('also renders stacked cards, shown below 1024 px, with the same fields', async () => {
     render(await CasesPage());
 
     const cards = within(screen.getByRole('list', { name: 'Cases, newest first' })).getAllByRole('listitem');
@@ -130,17 +133,19 @@ describe('Case list for the loan officer (loan-applications: Loan officer\'s cas
     expect(within(cards[1] as HTMLElement).getByRole('link', { name: 'APP-1002' })).toHaveAttribute('href', `/cases/${JOEL.id}`);
   });
 
-  it('labels the page as a prototype under the title', async () => {
-    render(await CasesPage());
-
-    expect(screen.getByText('Prototype: services are simulated')).toBeVisible();
-  });
-
-  it('switches between table and cards with CSS at 768 px and uses no fixed width', async () => {
+  it('leaves the prototype label to the shell: it is not in the page and the page has exactly one main', async () => {
     const { container } = render(await CasesPage());
 
-    expect(screen.getByRole('table', { hidden: true })).toHaveClass('hidden', 'md:table');
-    expect(screen.getByRole('list', { name: 'Cases, newest first', hidden: true })).toHaveClass('md:hidden');
+    expect(screen.queryByText('Prototype: services are simulated')).not.toBeInTheDocument();
+    expect(container.querySelectorAll('main')).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Cases' })).toBeVisible();
+  });
+
+  it('switches between table and cards with CSS at 1024 px and uses no fixed width', async () => {
+    const { container } = render(await CasesPage());
+
+    expect(screen.getByRole('table', { hidden: true })).toHaveClass('hidden', 'lg:table');
+    expect(screen.getByRole('list', { name: 'Cases, newest first', hidden: true })).toHaveClass('lg:hidden');
     // jsdom does no layout, so phone width is checked as the code can break it: no pixel or rem width anywhere.
     expect(container.innerHTML).not.toMatch(FIXED_WIDTH);
   });

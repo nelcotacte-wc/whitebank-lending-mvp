@@ -59,9 +59,22 @@ function readableText(root: HTMLElement): string {
 
 afterEach(cleanup);
 
+const TABS = ['overview', 'decision', 'record', 'history'] as const;
+
+/** The four tabs of one case, side by side in one container, so a format rule is checked across the whole case. */
+function renderAllTabs(application: ApplicationDetail): { readonly container: HTMLElement } {
+  const whole = document.createElement('div');
+  for (const tab of TABS) {
+    const { container, unmount } = render(<CaseDetailView application={application} tab={tab} idempotencyKey={KEY} />);
+    whole.insertAdjacentHTML('beforeend', container.innerHTML);
+    unmount();
+  }
+  return { container: whole };
+}
+
 describe('One date style on every kind of case page', () => {
   it.each(PAGES)('shows no "2026-11-29" style date or instant in the text of a %s case', (_name, application) => {
-    const { container } = render(<CaseDetailView application={application} idempotencyKey={KEY} />);
+    const { container } = renderAllTabs(application);
 
     expect(readableText(container)).not.toMatch(ISO_DATE);
   });
@@ -73,7 +86,7 @@ describe('One date style on every kind of case page', () => {
   });
 
   it.each(PAGES)('writes every <time> as a day-first Manila instant on a %s case', (_name, application) => {
-    const { container } = render(<CaseDetailView application={application} idempotencyKey={KEY} />);
+    const { container } = renderAllTabs(application);
 
     const times = [...container.querySelectorAll('time')];
     expect(times.length).toBeGreaterThan(0);
@@ -83,7 +96,7 @@ describe('One date style on every kind of case page', () => {
   });
 
   it('keeps the machine-readable instant on each <time> while the visible text is day-first', () => {
-    const { container } = render(<CaseDetailView application={joelDisbursedCase()} idempotencyKey={KEY} />);
+    const { container } = renderAllTabs(joelDisbursedCase());
 
     for (const time of container.querySelectorAll('time')) {
       expect(time.getAttribute('datetime')).toMatch(/^\d{4}-\d{2}-\d{2}T/);
@@ -103,7 +116,7 @@ describe('One date style on every kind of case page', () => {
   });
 
   it('writes the decision date with no leading zero on the day', () => {
-    render(<CaseDetailView application={joelReferredCase()} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={joelReferredCase()} tab="record" idempotencyKey={KEY} />);
 
     expect(screen.getByText('Decision date', { selector: 'dt' }).nextElementSibling).toHaveTextContent(/^3 Mar 2026$/);
   });
@@ -111,13 +124,13 @@ describe('One date style on every kind of case page', () => {
 
 describe('One money style on every kind of case page', () => {
   it.each(PAGES)('shows no bare two-decimal amount without the peso sign on a %s case', (_name, application) => {
-    const { container } = render(<CaseDetailView application={application} idempotencyKey={KEY} />);
+    const { container } = renderAllTabs(application);
 
     expect(readableText(container)).not.toMatch(BARE_AMOUNT);
   });
 
   it.each(PAGES)('writes every peso amount with the sign, thousands separators and two decimals on a %s case', (_name, application) => {
-    const { container } = render(<CaseDetailView application={application} idempotencyKey={KEY} />);
+    const { container } = renderAllTabs(application);
 
     const leaves = [...container.querySelectorAll('span, dd, td')].filter(
       (element) => element.children.length === 0 && (element.textContent ?? '').includes('₱'),
@@ -133,7 +146,7 @@ describe('One money style on every kind of case page', () => {
   });
 
   it.each(PAGES)('gives every standalone amount tabular figures on a %s case', (_name, application) => {
-    const { container } = render(<CaseDetailView application={application} idempotencyKey={KEY} />);
+    const { container } = renderAllTabs(application);
 
     const leaves = [...container.querySelectorAll('span, dd, td')].filter((element) => PESOS_ONLY.test(element.textContent ?? '') && element.children.length === 0);
     expect(leaves.length).toBeGreaterThan(0);
@@ -145,7 +158,7 @@ describe('One money style on every kind of case page', () => {
 
 describe('Monospaced faces', () => {
   it.each(PAGES)('sets every <time> in the monospaced face on a %s case', (_name, application) => {
-    const { container } = render(<CaseDetailView application={application} idempotencyKey={KEY} />);
+    const { container } = renderAllTabs(application);
 
     for (const time of container.querySelectorAll('time')) {
       expect(time, `time ${time.getAttribute('datetime')}`).toHaveClass('font-mono');
@@ -184,21 +197,21 @@ describe('Money in simulated service results', () => {
     ['1000000', '₱1,000,000.00'],
     ['12000.005', '₱12,000.01'],
   ])('reads monthly obligations of %s as %s', (value, text) => {
-    render(<CaseDetailView application={withBureauDetails({ monthlyObligations: value })} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={withBureauDetails({ monthlyObligations: value })} tab="decision" idempotencyKey={KEY} />);
 
     expect(obligations()).toHaveTextContent(text);
     expect(obligations().firstElementChild).toHaveClass('tabular-nums');
   });
 
   it.each(['n/a', '-5.00', '1,200.00', '12000.00 PHP', ''])('shows monthly obligations of %j as received, without a peso sign', (value) => {
-    render(<CaseDetailView application={withBureauDetails({ monthlyObligations: value })} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={withBureauDetails({ monthlyObligations: value })} tab="decision" idempotencyKey={KEY} />);
 
     expect(obligations().textContent).not.toContain('₱');
     expect(obligations().textContent).toBe(value);
   });
 
   it('shows a numeric monthly obligations value as the number, never as pesos', () => {
-    render(<CaseDetailView application={withBureauDetails({ monthlyObligations: 12000 })} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={withBureauDetails({ monthlyObligations: 12000 })} tab="decision" idempotencyKey={KEY} />);
 
     expect(obligations()).toHaveTextContent(/^12000$/);
   });
@@ -207,6 +220,7 @@ describe('Money in simulated service results', () => {
     render(
       <CaseDetailView
         application={withBureauDetails({ tradeLines: 12000, existingDefault: false, reference: '12000.00' })}
+        tab="decision"
         idempotencyKey={KEY}
       />,
     );
@@ -216,7 +230,7 @@ describe('Money in simulated service results', () => {
   });
 
   it('shows a dash for a missing money detail rather than "₱null"', () => {
-    render(<CaseDetailView application={withBureauDetails({ monthlyObligations: null })} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={withBureauDetails({ monthlyObligations: null })} tab="decision" idempotencyKey={KEY} />);
 
     expect(obligations().textContent).not.toContain('₱');
     expect(obligations().textContent).not.toContain('null');
@@ -236,25 +250,29 @@ describe('Age and score read alike on every outcome', () => {
   });
 
   it('reads "Not scored" in the summary and the banner for an auto-declined case that was never scored', () => {
-    render(<CaseDetailView application={ramonDeclinedCase()} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={ramonDeclinedCase()} tab="decision" idempotencyKey={KEY} />);
 
     const summary = screen.getByRole('region', { name: 'Decision summary' });
     expect(within(summary).getByText('Score', { selector: 'dt' }).nextElementSibling).toHaveTextContent('Not scored');
+    cleanup();
+    render(<CaseDetailView application={ramonDeclinedCase()} idempotencyKey={KEY} />);
     expect(within(screen.getByRole('region', { name: 'Decision outcome' })).getByText(/Not scored/)).toBeVisible();
   });
 
   it('shows the same score number in the banner and the summary for an auto-approved case', () => {
     const application = mariaApprovedCase();
-    render(<CaseDetailView application={application} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={application} tab="decision" idempotencyKey={KEY} />);
 
     const score = String(application.decision.score);
     const summary = screen.getByRole('region', { name: 'Decision summary' });
     expect(within(summary).getByText('Score', { selector: 'dt' }).nextElementSibling).toHaveTextContent(new RegExp(`^${score}$`));
+    cleanup();
+    render(<CaseDetailView application={application} idempotencyKey={KEY} />);
     expect(within(screen.getByRole('region', { name: 'Decision outcome' })).getByText(new RegExp(`Score ${score}, grade`))).toBeVisible();
   });
 
   it('shows a dash, not a badge, for the grade of an unscored case', () => {
-    render(<CaseDetailView application={ramonDeclinedCase()} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={ramonDeclinedCase()} tab="decision" idempotencyKey={KEY} />);
 
     const summary = screen.getByRole('region', { name: 'Decision summary' });
     expect(within(summary).queryByRole('img', { name: /^Grade / })).not.toBeInTheDocument();

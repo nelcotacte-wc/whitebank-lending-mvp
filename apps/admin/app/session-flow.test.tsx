@@ -20,7 +20,7 @@ const jar = vi.hoisted(() => {
     delete: (name: string) => void values.delete(name),
   };
 });
-vi.mock('next/navigation', () => ({ redirect: nav.redirect }));
+vi.mock('next/navigation', () => ({ redirect: nav.redirect, RedirectType: { push: 'push', replace: 'replace' } }));
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve(jar) }));
 
 import LandingPage from '@/app/(console)/page';
@@ -99,7 +99,7 @@ describe('sign in, open the landing page, sign out (staff-sign-in: Sign out of t
     fetchMock.mockResolvedValueOnce(json(200, { services: [] }));
     fetchMock.mockResolvedValueOnce(json(200, { changes: [] }));
     render(await LandingPage());
-    expect(screen.getByText('Leo Santiago')).toBeVisible();
+    expect(screen.getByText('Tenant administrator · Leo Santiago')).toBeVisible();
     const [homeUrl, homeInit] = fetchMock.mock.calls[1] as [string, RequestInit];
     expect(homeUrl).toBe(`http://api.test:3000${API_V1_BASE_PATH}/admin/home`);
     expect((homeInit.headers as Record<string, string>).Authorization).toBe('Bearer synthetic.jwt.token');

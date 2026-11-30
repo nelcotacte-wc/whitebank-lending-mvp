@@ -1,5 +1,6 @@
 import { Alert } from '../primitives/alert';
 import { Button } from '../primitives/button';
+import { StateLink, StatePage } from './state-page';
 
 export interface ErrorViewAction {
   readonly href: string;
@@ -19,28 +20,41 @@ export interface ErrorViewProps {
   readonly onRetry?: () => void;
   /** The way out, when "Try again" cannot help (for example "Back to cases"). Replaces the retry link; ignored when `onRetry` is given. */
   readonly action?: ErrorViewAction;
+  /** A second way out shown after "Try again" (for example "Back to cases"). */
+  readonly secondaryAction?: ErrorViewAction;
 }
 
 /** Shown when a page's data could not be loaded for a reason other than sign-in or role. */
-export function ErrorView({ detail, requestId, retryHref = '/', onRetry, title = 'Something went wrong', action }: ErrorViewProps) {
+export function ErrorView({ detail, requestId, retryHref = '/', onRetry, title = 'Something went wrong', action, secondaryAction }: ErrorViewProps) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-4 p-4 sm:p-8">
-      <h1 className="font-display text-xl font-semibold leading-tight">{title}</h1>
-      <Alert variant="destructive">{detail}</Alert>
+    <StatePage
+      tone="destructive"
+      glyph="!"
+      title={title}
+      actions={
+        <>
+          {onRetry ? (
+            <Button type="button" onClick={onRetry}>
+              Try again
+            </Button>
+          ) : (
+            <StateLink action={{ href: action?.href ?? retryHref, label: action?.label ?? 'Try again' }} variant="primary" />
+          )}
+          {secondaryAction ? <StateLink action={secondaryAction} variant="default" /> : null}
+        </>
+      }
+    >
+      <Alert
+        variant="destructive"
+        className="flex items-start gap-2.5 text-[15px] font-bold leading-snug before:mt-px before:inline-flex before:size-5 before:flex-none before:items-center before:justify-center before:rounded-full before:bg-destructive before:text-xs before:font-extrabold before:text-destructive-foreground before:[content:'!'_/_'']"
+      >
+        {detail}
+      </Alert>
       {requestId ? (
         <p className="break-all text-sm text-muted-foreground">
-          Request id: <code>{requestId}</code>
+          Request id: <code className="font-mono text-foreground">{requestId}</code>
         </p>
       ) : null}
-      {onRetry ? (
-        <Button type="button" onClick={onRetry}>
-          Try again
-        </Button>
-      ) : (
-        <Button asChild>
-          <a href={action?.href ?? retryHref}>{action?.label ?? 'Try again'}</a>
-        </Button>
-      )}
-    </main>
+    </StatePage>
   );
 }

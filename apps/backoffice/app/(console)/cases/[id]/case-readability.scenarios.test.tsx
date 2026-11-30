@@ -6,10 +6,9 @@ import {
   joelReferredCase,
   joelReplayMatches,
   NO_CASE_ACTIONS,
-  ramonDeclinedCase,
 } from '@/test-support/application-fixtures';
 
-// console-ux "The case page is navigable", "Dates and money read the same way everywhere" and "Grades show as a
+// case-page-layout (the case page's section links were removed in AIM-33; that requirement moved there), console-ux "Dates and money read the same way everywhere" and "Grades show as a
 // badge"; automated-decision "The replay result shows reasons in staff wording".
 
 vi.mock('./actions', () => ({
@@ -30,57 +29,16 @@ import { moneyDetailAmount, serviceDetailText } from './service-detail-text';
 
 const KEY = '44444444-4444-4444-8444-444444444444';
 
-function sectionLinks(): readonly HTMLElement[] {
-  return within(screen.getByRole('navigation', { name: 'Case sections' })).getAllByRole('link');
-}
-
 afterEach(cleanup);
 
-describe('Case section links', () => {
-  it('link to the sections of a disbursed case, and each target is on the page', () => {
-    render(<CaseDetailView application={joelDisbursedCase()} idempotencyKey={KEY} />);
-
-    const links = sectionLinks();
-    expect(links.map((link) => link.textContent)).toEqual(['Decision', 'Offer', 'Booking', 'Loan account', 'History']);
-    for (const link of links) {
-      const id = link.getAttribute('href')?.slice(1) ?? '';
-      expect(document.getElementById(id), `${link.textContent} target`).not.toBeNull();
-    }
-    expect(document.getElementById('loan-account-heading')).toHaveTextContent('Loan account');
-    expect(screen.getByRole('link', { name: 'Loan account' })).toHaveAttribute('href', '#loan-account-heading');
-  });
-
-  it('link a recommended case to the approver panel as its Review section', () => {
-    const application = joelReferredCase({ status: 'RECOMMENDED', actions: { ...NO_CASE_ACTIONS, decide: true } });
-    render(<CaseDetailView application={application} idempotencyKey={KEY} />);
-
-    const review = screen.getByRole('link', { name: 'Review' });
-    expect(review).toHaveAttribute('href', '#approver-heading');
-    expect(document.getElementById('approver-heading')).not.toBeNull();
-  });
-
-  it('list only Decision and History for an auto-declined case', () => {
-    render(<CaseDetailView application={ramonDeclinedCase()} idempotencyKey={KEY} />);
-
-    expect(sectionLinks().map((link) => link.textContent)).toEqual(['Decision', 'History']);
-  });
-
-  it('use names no other link on the page has', () => {
-    render(<CaseDetailView application={joelDisbursedCase()} idempotencyKey={KEY} />);
-
-    const nav = screen.getByRole('navigation', { name: 'Case sections' });
-    for (const link of within(nav).getAllByRole('link')) {
-      expect(screen.getAllByRole('link', { name: link.textContent ?? '' })).toHaveLength(1);
-    }
-  });
-
-  it('keep every rule and every schedule line on the page', () => {
+describe('The case page', () => {
+  it('keeps every schedule line on the Overview', () => {
     render(<CaseDetailView application={joelDisbursedCase()} idempotencyKey={KEY} />);
 
     expect(within(screen.getByRole('region', { name: 'Schedule lines' })).getAllByRole('listitem', { hidden: true })).toHaveLength(36);
   });
 
-  it('give the back link a tappable height', () => {
+  it('gives the back link a tappable height', () => {
     render(<CaseDetailView application={joelReferredCase()} idempotencyKey={KEY} />);
 
     expect(screen.getByRole('link', { name: 'Back to cases' })).toHaveClass('min-h-touch');
@@ -92,16 +50,20 @@ describe('Case formats', () => {
     render(<CaseDetailView application={joelReferredCase()} idempotencyKey={KEY} />);
 
     expect(screen.getByText('Age', { selector: 'dt' }).nextElementSibling).toHaveTextContent('34 years');
+    cleanup();
+    render(<CaseDetailView application={joelReferredCase()} tab="record" idempotencyKey={KEY} />);
     expect(screen.getByText('Decision date', { selector: 'dt' }).nextElementSibling).toHaveTextContent('3 Mar 2026');
     expect(screen.queryByText('2026-03-03')).not.toBeInTheDocument();
   });
 
   it('shows the summary score as the number beside the banner score, and the grade as a badge', () => {
-    render(<CaseDetailView application={joelReferredCase()} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={joelReferredCase()} tab="decision" idempotencyKey={KEY} />);
 
     const summary = screen.getByRole('region', { name: 'Decision summary' });
     expect(within(summary).getByText('Score', { selector: 'dt' }).nextElementSibling).toHaveTextContent('612');
     expect(within(summary).getByRole('img', { name: 'Grade C' })).toBeVisible();
+    cleanup();
+    render(<CaseDetailView application={joelReferredCase()} idempotencyKey={KEY} />);
     expect(within(screen.getByRole('region', { name: 'Decision outcome' })).getByText(/Score 612, grade C/)).toBeVisible();
   });
 
@@ -110,6 +72,7 @@ describe('Case formats', () => {
     render(
       <CaseDetailView
         application={{ ...base, actions: NO_CASE_ACTIONS, decision: { ...base.decision, score: null, grade: null } }}
+        tab="decision"
         idempotencyKey={KEY}
       />,
     );
@@ -119,7 +82,7 @@ describe('Case formats', () => {
   });
 
   it('shows the credit bureau monthly obligations in pesos', () => {
-    render(<CaseDetailView application={joelReferredCase()} idempotencyKey={KEY} />);
+    render(<CaseDetailView application={joelReferredCase()} tab="decision" idempotencyKey={KEY} />);
 
     expect(screen.getByText('Monthly obligations', { selector: 'dt' }).nextElementSibling).toHaveTextContent('₱12,000.00');
   });

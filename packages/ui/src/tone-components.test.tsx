@@ -52,14 +52,20 @@ describe('CardTitle', () => {
 });
 
 describe('TonePill', () => {
-  it.each(['neutral', 'attention'] as const)('shows its words with an icon for the %s tone', (tone) => {
+  it('gives the positive tone the success-soft tokens', () => {
+    render(<TonePill tone="positive">Label</TonePill>);
+
+    expect(screen.getByText('Label')).toHaveClass('bg-success-soft', 'text-success-soft-foreground');
+  });
+
+  it.each(['neutral', 'attention', 'positive'] as const)('shows its words with an icon for the %s tone', (tone) => {
     render(<TonePill tone={tone}>Label</TonePill>);
 
     const pill = screen.getByText('Label');
     expect(pill.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 
-  it.each(['neutral', 'attention'] as const)('puts the %s tone on the element as data-tone, whatever else is passed', (tone) => {
+  it.each(['neutral', 'attention', 'positive'] as const)('puts the %s tone on the element as data-tone, whatever else is passed', (tone) => {
     render(<TonePill tone={tone}>Label</TonePill>);
 
     expect(screen.getByText('Label')).toHaveAttribute('data-tone', tone);

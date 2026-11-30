@@ -14,6 +14,7 @@ import {
   pressRetryBooking,
 } from '../helpers/booking-failure';
 import { afterHeading, decisionSummary, expectCasePage, type ExpectedCase } from '../helpers/case-page';
+import { openCaseTab } from '../helpers/case-tabs';
 import { expectApplicantState } from '../helpers/cases';
 import { screenshotEvidence } from '../helpers/evidence';
 import { expectEachOnScreen, expectNoHorizontalScroll } from '../helpers/layout';
@@ -312,6 +313,7 @@ test.describe.serial('failure journeys at desktop width @desktop-only', () => {
       await submitApplication(officer.page, mariaOutage);
 
       await expectCasePage(officer.page, mariaOutageCase);
+      await openCaseTab(officer.page, 'Decision');
       const bureau = afterHeading(decisionSummary(officer.page), 'Service results')
         .getByRole('listitem')
         .filter({ has: officer.page.getByRole('heading', { level: 4, name: 'Credit bureau', exact: true }) });

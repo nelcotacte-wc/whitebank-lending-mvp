@@ -9,7 +9,7 @@ const nav = vi.hoisted(() => {
   return { RedirectSignal, redirect: vi.fn((url: string) => { throw new RedirectSignal(url); }) };
 });
 const cookieStore = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }));
-vi.mock('next/navigation', () => ({ redirect: nav.redirect }));
+vi.mock('next/navigation', () => ({ redirect: nav.redirect, RedirectType: { push: 'push', replace: 'replace' } }));
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve(cookieStore) }));
 
 import { signOutAction } from './actions';
@@ -27,7 +27,7 @@ describe('signOutAction (staff-sign-in: Sign out of the admin console)', () => {
 
     expect(cookieStore.delete).toHaveBeenCalledTimes(1);
     expect(cookieStore.delete).toHaveBeenCalledWith('wb_admin_session');
-    expect(nav.redirect).toHaveBeenCalledWith('/sign-in');
+    expect(nav.redirect).toHaveBeenCalledWith('/sign-in', 'replace');
   });
 
   it('deletes the cookie before it redirects', async () => {

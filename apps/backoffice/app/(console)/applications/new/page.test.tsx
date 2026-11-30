@@ -17,14 +17,16 @@ vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ get: vi.fn(), 
 vi.mock('@/lib/api-client', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiClient>()),
   getApplicationFormOptions: vi.fn(),
+  getConsoleHome: vi.fn(),
   submitApplication: vi.fn(),
 }));
 
-import { ApiProblem, getApplicationFormOptions, submitApplication } from '@/lib/api-client';
+import { ApiProblem, getApplicationFormOptions, getConsoleHome, submitApplication } from '@/lib/api-client';
 import NewApplicationPage from './page';
 
 const getOptions = vi.mocked(getApplicationFormOptions);
 const submit = vi.mocked(submitApplication);
+const homeMock = vi.mocked(getConsoleHome);
 
 const MARIA = '11111111-1111-4111-8111-111111111111';
 const OPTIONS: Awaited<ReturnType<typeof getApplicationFormOptions>> = {
@@ -58,12 +60,19 @@ class RedirectBoundary extends Component<{ readonly children: ReactNode }, { rea
   }
 }
 
+/** The Applicant field is a styled list (loan-applications "The applicant is chosen from a styled list"): open it from the keyboard, then choose the option. */
+function chooseApplicant(optionName: string): void {
+  const trigger = screen.getByRole('combobox', { name: 'Applicant' });
+  fireEvent.keyDown(trigger, { key: 'Enter' });
+  fireEvent.click(screen.getByRole('option', { name: optionName }));
+}
+
 async function renderPage(): Promise<void> {
   render(<RedirectBoundary>{await NewApplicationPage()}</RedirectBoundary>);
 }
 
 function fillValid(): void {
-  fireEvent.change(screen.getByLabelText('Applicant'), { target: { value: MARIA } });
+  chooseApplicant('Maria Santos (SYN-0001)');
   fireEvent.change(screen.getByLabelText('Loan amount (PHP)'), { target: { value: '150000.00' } });
   fireEvent.change(screen.getByLabelText('Tenor (months)'), { target: { value: '24' } });
   fireEvent.change(screen.getByLabelText('Declared monthly income (PHP)'), { target: { value: '85000.00' } });
@@ -85,6 +94,8 @@ async function redirectTargetOf(): Promise<string> {
 beforeEach(() => {
   getOptions.mockReset();
   submit.mockReset();
+  homeMock.mockReset();
+  homeMock.mockResolvedValue({ user: { id: 'u-paolo', displayName: 'Paolo Tan', role: 'loan_officer' }, console: 'backoffice', available: [], upcoming: [] });
   nav.redirect.mockClear();
 });
 
@@ -96,17 +107,39 @@ describe('New application page for the loan officer', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'New application' })).toBeVisible();
     expect(screen.getByRole('form', { name: 'New application' })).toBeVisible();
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Applicant' }), { key: 'Enter' });
     expect(screen.getByRole('option', { name: 'Joel Reyes (SYN-0002)' })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
     expect(screen.getByText('₱20,000.00 to ₱500,000.00')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Submit application' })).toBeEnabled();
   });
 
-  it('labels the page as a prototype under the title', async () => {
+  it('opens with the header: role and display name as the context line, then the title', async () => {
     getOptions.mockResolvedValue(OPTIONS);
 
     await renderPage();
 
-    expect(screen.getByText('Prototype: services are simulated')).toBeVisible();
+    expect(screen.getByText('Loan officer · Paolo Tan')).toBeVisible();
+  });
+
+  it('falls back to the role label alone when the session read is refused', async () => {
+    getOptions.mockResolvedValue(OPTIONS);
+    homeMock.mockRejectedValue(new ApiProblem(403, ProblemCode.RoleNotAllowed, 'Not allowed.'));
+
+    await renderPage();
+
+    expect(screen.getByText('Loan officer')).toBeVisible();
+    expect(screen.queryByText(/Paolo Tan/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'New application' })).toBeVisible();
+  });
+
+  it('leaves the prototype label to the shell: it is not in the page and the page has exactly one main', async () => {
+    getOptions.mockResolvedValue(OPTIONS);
+
+    await renderPage();
+
+    expect(screen.queryByText('Prototype: services are simulated')).not.toBeInTheDocument();
+    expect(document.querySelectorAll('main')).toHaveLength(1);
   });
 
   it('puts a fresh server-generated key in the hidden field on every render', async () => {

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { assertFreshStack } from '../harness/fresh-stack';
 import { E2E_RESET_COMMAND } from '../harness/preflight';
-import { caseEntries, CASE_LIST_NAME, countCases, openCaseList } from '../helpers/cases';
+import { CASE_LIST_NAME, countCases, openCaseList } from '../helpers/cases';
 import { authFile } from '../helpers/sign-in';
 import { paolo } from '../helpers/users';
 
@@ -26,5 +26,6 @@ test('fresh-stack check: a stack that holds applications is refused with the res
 
   await openCaseList(page);
   await expect(table).toBeVisible();
-  await expect(caseEntries(page)).toHaveCount(casesBefore);
+  // Counted across the pages, so a stack with more than one page of cases still counts every case.
+  await expect.poll(() => countCases(page)).toBe(casesBefore);
 });

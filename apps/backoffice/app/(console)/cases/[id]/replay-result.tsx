@@ -7,6 +7,9 @@ import {
 } from '@whitebank-lending-mvp/core/api';
 import { Alert, GradeBadge, Money } from '@whitebank-lending-mvp/ui';
 import { NO_VALUE } from '../../no-value';
+import { FocusOnMount } from './focus-on-mount';
+
+export const REPLAY_RESULT_ID = 'replay-result';
 
 /** Staff wording for each field a replay compares, so the differences list never shows a raw field key. */
 export const REPLAY_FIELD_LABELS: Readonly<Record<keyof ReplaySnapshot, string>> = {
@@ -130,11 +133,17 @@ export function ReplayResult({
   readonly storedReasons: readonly DecisionReasonView[];
 }) {
   return (
-    <section aria-label="Replay result" className="flex flex-col gap-3 rounded-md border border-border p-3">
+    <section
+      id={REPLAY_RESULT_ID}
+      tabIndex={-1}
+      aria-label="Replay result"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-muted/40 p-4"
+    >
+      <FocusOnMount targetId={REPLAY_RESULT_ID} />
       <ReplayVerdict result={result} />
 
       <div className="flex flex-col gap-1">
-        <h3 className="font-semibold">Versions used by the replay</h3>
+        <h3 className="font-display text-[19px] font-semibold">Versions used by the replay</h3>
         <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
           <div className="flex flex-wrap gap-x-2">
             <dt className="text-muted-foreground">Product</dt>
@@ -157,19 +166,19 @@ export function ReplayResult({
 
       {result.replayed !== null ? (
         <div className="flex flex-col gap-1">
-          <h3 className="font-semibold">Replayed result</h3>
+          <h3 className="font-display text-[19px] font-semibold">Replayed result</h3>
           <Snapshot snapshot={result.replayed} storedReasons={storedReasons} />
         </div>
       ) : (
         <div className="flex flex-col gap-1">
-          <h3 className="font-semibold">Stored result</h3>
+          <h3 className="font-display text-[19px] font-semibold">Stored result</h3>
           <Snapshot snapshot={result.stored} storedReasons={storedReasons} />
         </div>
       )}
 
       {result.differences.length > 0 ? (
         <div className="flex flex-col gap-1">
-          <h3 className="font-semibold">Differences</h3>
+          <h3 className="font-display text-[19px] font-semibold">Differences</h3>
           <ul role="list" className="flex flex-col gap-2">
             {result.differences.map((difference) => (
               <li key={difference.field} className="flex flex-col gap-0.5 rounded-md border border-border p-2 text-sm">

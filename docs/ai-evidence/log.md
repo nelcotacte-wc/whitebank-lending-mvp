@@ -863,3 +863,108 @@ Raw material for deliverable 3 (AIM-22): one workflow diagram and up to 500 word
   - A full API run caught the `api-versioning` role-access fixture missing the new row; added per the spec delta.
   - Two test runs failed because agents shared one test database at the same moment. They were re-run on separate databases, not treated as defects.
 - **Ownership check (me)**: _to do_
+
+### AIM-32 Console shell and the Claude Design redesign, slice 1 of 2 — 2026-11-30 (draft by Claude; ownership check still open)
+- **Asked Claude to**: build slice 1 of 2 of the Claude Design redesign in `feat/AIM-32-console-shell-redesign`: the shell and every screen except the case page. The product owner's decisions are in `docs/product/decisions.md`:
+  - two slices, so the case page follows in its own change;
+  - assumption (a), the staff landing page removed and "/" opening the case list, confirmed on 2026-11-30;
+  - assumptions (b) (the three items not in this release always listed under "Not in this release") and (c) (the simulation sentence moves from the landing page to the sign-in pages) parked, still open, built as drafted.
+- **Context given**: the Claude Design artboards and the prototype summary (`docs/product/prototype-analysis.md`, read by section, never the whole raw file); the AIM-28 and AIM-29 hardening change already on main; the e2e journeys from AIM-10; AGENTS.md; and the OpenSpec change `aim-32-console-shell-redesign` (proposal, design D1 to D14, specs, tasks).
+- **Claude produced**:
+  - The shell: one `Shell` component in `packages/ui`, with a closed phone menu below 768 px, the "Prototype" label, the identity, "Sign out" and the "Not in this release" group.
+  - A page header, a data table, tabs (the case list tab names kept), skeletons and a shared not-found view.
+  - A console frame in each app (`apps/<console>/app/console-frame.tsx`) that reads the session once and renders the shell around every console page. It also renders the failure views itself (401 redirect, 403, unreachable, 5xx, unexpected error), with the root `not-found` and `error` pages behind it.
+  - Restyled screens in both consoles: case list, new application, booking exceptions, the admin's simulated services card and warning, and the two sign-in pages.
+  - The sign-in statement that the five services are simulated and nothing connects to a real provider.
+  - The e2e journeys and helpers updated for the shell: the phone menu opens before identity checks, sign-in waits for the first page's H1, and the root address and not-found journey are covered.
+  - The change's tasks and specs, with the known differences from the artboards in design D13 and the assertion trace of the removed landing requirement in D14.
+- **How it was verified**:
+  - Unit tests: `packages/ui` 731, backoffice 1785, admin 364, `apps/web` 6; e2e harness 50.
+  - Lint and typecheck clean across the workspace.
+  - E2e on a freshly reset stack at 1280 px and 360 px: 97 passed, 0 failed, 0 skipped on the final code.
+  - The first e2e run had 3 failures. CSS marks (the ✓ and ! on notices) leaked into accessible text, so the tests read them. The marks are now CSS alt-text, and the run passed.
+  - A runtime screenshot check found the Sign out button clipped at phone width and a role chip clipped in the header. Both fixed and re-checked.
+  - proposal-verifier: REJECT, then APPROVE after the fixes.
+  - security-reviewer: pass, with one low note, fixed in design D10.
+  - Code reviewer: REJECT with 7 defects. All fixed or recorded (see below).
+  - AIM-32-checks (task 6.2), read from the built shell and not run; moved here from `apps/e2e/AIM-32-checks.md`:
+    - **Scroll region.** The document stays the only page-level scroller. The shell's wrapper and content column (`packages/ui/src/components/shell.tsx`) add no overflow class, and `main` is each page's own element. The only shell overflow is `md:overflow-y-auto` on the side panel (`aside`, a fixed-height panel that does not wrap `main`). Other overflow in the packages and apps is unchanged by AIM-32: the schedule's own scroll region (`schedule-table.tsx`, `max-h-96`) and `data-table.tsx` (`overflow-hidden`). `expectNoHorizontalScroll` (`apps/e2e/helpers/layout.ts`) and `expectSchedule` (`apps/e2e/helpers/loan-records.ts`) still prove what they claim. `layout.ts` did not change; `loan-records.ts` changed later only to open the case tab the records are on (AIM-33), not in how it checks the schedule. The one difference: below 768 px the name, role and "Sign out" sit in the closed menu, so the phone identity checks open "Menu" first (`openShellMenu` in `apps/e2e/helpers/shell.ts`).
+    - **Addresses.** `journeys/unauthorized.spec.ts` "approver has no way to start an application" now goes to `/` and asserts `/cases` at once, since the root address opens the case list (it used to click "Case list" first). The signed-out case list still asserts `/sign-in`. The sign-out and wrong-console journeys open `/` and assert `/sign-in`, with the wording now "root address". The new not-found journey asserts `/cases` after "Back to cases". The case-page and replay addresses (`CASE_PAGE_ADDRESS`, `?replay=1`) are unchanged. No `waitForURL` is used in the journeys or helpers.
+    - **Sign-in helper.** `signInToLanding` (it waited for "Sign out" and the name, which are hidden below 768 px) is now `signInToFirstPage`. It waits for the first page's H1 inside `main`, "Cases" or "Simulated services". `setup/auth.setup.ts` and the sign-out journey use it.
+  - Multi-agent build: frontend-dev built the screens, web-e2e ran the browser journeys and screenshots, and reviewers checked the result in fresh context.
+- **Corrected or rejected**:
+  - The sign-in statement tests were reported by the sign-in agent but never written. The reviewer found them missing and they were added.
+  - The customer-site restyle was reverted: `apps/web` has no Tailwind and no UI package, so restyling it would add a dependency and config. It is listed as a known difference in D13.
+  - Unexpected-error views: the 5xx view in the staff console offers "Back to cases" as well as "Try again", as the spec's two-ways-forward scenario asks. The root `app/error.tsx` does the same.
+  - "New application" header: corrected.
+  - The focus test was restored to an exact assertion.
+  - Warning order: the simulated-services warning is back above the H1, as on main.
+  - Loading state: `loading` renders its own `<main>`.
+  - The shell no longer renders a `<main>`, so each page keeps the only one.
+  - The known differences from the artboards (table markup and headers, the confirm dialog role and button stacking, the empty state, the status pill icon, and the rest) are in design D13. Each one names the test that pins it, because the product owner chose to leave existing tests alone.
+  - The landing-page tests removed or reworded are traced one by one in design D14.
+- **What I decided myself**:
+  - The two-slice split.
+  - Assumption (a) confirmed; (b) and (c) left open with their revert paths in D4 and D11.
+  - Keeping existing tests as they are, and recording the artboard differences in D13.
+  - Commits and the PR are mine.
+- **Ownership check (me)**: _to do_
+
+### AIM-33 Case page redesign, slice 2 of 2 — 2026-11-30 (draft by Claude; ownership check still open)
+- **Asked Claude to**: build the case page of the Claude Design redesign (page 4, 25 artboards) on `feat/AIM-32-console-shell-redesign`, after AIM-32. The product owner decided on 2026-11-30 to build the whole case page, with a hard stop of a merged PR and a green e2e run by Tue 1 Dec 08:00.
+- **Context given**: the case page artboards and the prototype summary (read by section); the AIM-32 shell; AGENTS.md; and the OpenSpec change `aim-33-case-page-redesign` (proposal, design, specs, tasks).
+- **Claude produced**:
+  - Four tabs, Overview, Decision, Decision record and History, each a plain link to `/cases/<id>?tab=<name>` and rendered on the server. `/cases/<id>` opens Overview. The row of section links is replaced by the tab bar.
+  - A progress row on Overview, and the role's action panels in a "Next step · <role>" panel, with waiting and closed cards. No action or refusal changed. Confirmation wording follows the artboards where no test pinned the old text; design.md lists each change.
+  - Shared `CasePanel`, tab bar, progress row and restyled panels in `packages/ui`. The replay link is `?tab=record&replay=1`.
+  - The e2e helpers open the tab they read, the F1 and F2 journeys read each record on its tab, and a case-page tab journey was added.
+- **How it was verified**:
+  - Vitest for the case-page suites (navigation, readability, page, notices, replay and the panels). Branch-wide counts and the e2e run are in AIM-35.
+  - The schedule overflowed at about 1024 px, measured in a browser; fixed with a container query in `schedule-table.tsx`.
+  - Agents: frontend-dev, qa-tester, web-e2e, proposal-verifier, reviewer, design-reviewer, security-reviewer (approval and maker-checker screens).
+- **Corrected or rejected**:
+  - proposal-verifier: REJECT, then APPROVE after the fixes.
+  - The schedule overflow at about 1024 px, fixed as above.
+  - Review and design findings fixed in the same round; the findings that cannot be tied to one item are listed under AIM-35.
+- **What I decided myself**: nothing beyond the product owner's decision to build the whole case page in this slice.
+- **Ownership check (me)**: _to do_
+
+### AIM-34 Paginate the case list with a cursor — 2026-11-30 (draft by Claude; ownership check still open)
+- **Asked Claude to**: close manual-test question Q-1. The case list stopped at 200 rows with no notice, so older cases could not be seen. Built on the same branch and PR as AIM-32 and AIM-33, in its own commits.
+- **Context given**: the OpenSpec change `aim-34-case-list-pagination` (proposal, design, tasks); ADR-005; and the existing case list code in `packages/base/src/applications`.
+- **Claude produced**:
+  - `GET /api/v1/applications` takes an optional `limit` (1 to 100) and `cursor` (a case id). The body is unchanged. When older cases remain, a `Link: <…>; rel="next"` header names the next page. Without `limit` the answer is as before: up to 200 cases, no `Link`.
+  - Keyset paging in the order `created_at DESC, id DESC`. The cursor is checked inside the caller's tenant; an unknown, foreign or malformed cursor, or a `limit` out of range, answers 422 `VALIDATION_FAILED`.
+  - Booking exceptions page the same way. A page can hold fewer than `limit` and still have a `Link`.
+  - The consoles show 20 per page with "Show older cases" and "← Back to newest" (`PageLinks` in `packages/ui`). There is no total count.
+  - The e2e case-count helpers follow "Show older cases", and the `older-cases` journey covers the second page.
+- **How it was verified**:
+  - API e2e for the first, next and last page, a bad and a foreign-tenant cursor, a `limit` out of range, and stable pages while cases arrive or leave the view.
+  - Vitest for the page links and the list page; the `older-cases` journey at desktop width.
+  - Agents: backend-dev, frontend-dev, qa-tester, web-e2e, proposal-verifier, reviewer, security-reviewer (the cursor is user input).
+- **Corrected or rejected**:
+  - proposal-verifier: REJECT, then APPROVE. One defect was a keyset bug: the cursor row's `created_at` went through a JS `Date` (milliseconds) while Postgres stores microseconds, so pages could skip or repeat rows. It is fixed by comparing inside SQL.
+  - Review fixes: the pagination code limits, strict `limit` parsing, the page now takes structured bounds rather than parsing API text, and the pagination tests were strengthened.
+- **What I decided myself**: keyset rather than offset, because the queue changes as cases move; no total count; the case page is not paginated.
+- **Ownership check (me)**: _to do_
+
+### AIM-35 Admin read-only views: users, roles and credit policy — 2026-11-30 (draft by Claude; ownership check still open)
+- **Asked Claude to**: add two read-only admin pages, Users and roles and Credit policy, with their two admin-only endpoints and no write path. It is the first item cut: if it is not merged with a green e2e run by Tue 1 Dec 08:00, its commits come out.
+- **Context given**: the OpenSpec change `aim-35-admin-read-only-views` (proposal, design, tasks); the admin endpoint rules of ADR-005 and the access matrix; and the seed tables the pages read.
+- **Claude produced**:
+  - `GET /api/v1/admin/users` and `GET /api/v1/admin/credit-policy`, for the tenant administrator only (a staff role gets 403, no session gets 401). Both are read only, carry no password, hash, session or tenant id, and answer any write attempt with 404.
+  - The Users and roles page, grouped by console (Staff console, then Admin console), and the Credit policy page, both labelled "Read only". The admin navigation lists them.
+  - The admin "Not in this release" list now shows "Editing users" and "Editing credit policy", in place of the two AIM-32 items.
+  - API e2e for the access matrix and the reads; Vitest for both pages at 360 and 1280 px; the `admin-read-only` journey at both widths.
+- **How it was verified**:
+  - Final counts on the branch, on a throwaway Postgres: ui 802, admin 440, backoffice 1928, web 6, core 517, base 1726, api 2900.
+  - Full e2e at desktop and phone width: 117 passed, 0 failed, 0 skipped. The first two runs failed only on assertions in the new admin journey that had guessed the page text; the third run passed.
+  - Agents: backend-dev, frontend-dev, qa-tester, web-e2e, reviewer, security-reviewer (the change exposes the staff list and the policy), design-reviewer.
+- **Corrected or rejected**:
+  - Users and roles is grouped by console; Credit policy is redrawn per artboard 7.
+  - The admin journey's guessed page text was corrected after the two failed runs.
+  - Found by the review rounds across the four items and fixed: duplicate admin session reads and an import cycle. The design notes do not tie them to one item.
+  - Not done: the other form selects stay native browser selects (only the Applicant field uses the styled list), and the customer site restyle is deferred (AIM-32, design D13).
+  - Open: the code reviewer rejected the untracked `.github/workflows/e2e.yml`. The product owner decided to include it. The e2e run predates the last UI changes (the redesign-7 pass and polish), and the product owner decided not to re-run e2e after them.
+- **What I decided myself**: nothing beyond the product owner's decisions above.
+- **Ownership check (me)**: _to do_

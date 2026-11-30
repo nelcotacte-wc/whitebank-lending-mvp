@@ -8,11 +8,14 @@ import type * as ApiClient from '@/lib/api-client';
 
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }) }));
-vi.mock('@/lib/api-client', async (importOriginal) => ({
+vi.mock('@/lib/api-client', async (importOriginal) => {
+  const { withListPage } = await import('../../../test-support/list-page-double');
+  return withListPage({
   ...(await importOriginal<typeof ApiClient>()),
   getConsoleHome: vi.fn(),
   listApplications: vi.fn(),
-}));
+  });
+});
 
 import { getConsoleHome, listApplications } from '@/lib/api-client';
 import CasesPage from './page';

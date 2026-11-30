@@ -17,13 +17,18 @@ export function NonNormalWarning({ modes }: { readonly modes: SimulatedServiceMo
     return null;
   }
   return (
-    <Alert variant="attention">
-      <p className="font-semibold">Simulated services are not working normally.</p>
-      <ul role="list" className="mt-1 flex flex-col gap-1">
-        {notNormal.map((service) => (
-          <li key={service.service}>{nonNormalWarning(service.service, service.mode)}</li>
-        ))}
-      </ul>
+    <Alert
+      variant="warning"
+      className="flex items-start gap-3 border bg-warning-soft px-4 py-3.5 before:mt-px before:inline-flex before:size-6 before:flex-none before:items-center before:justify-center before:rounded-full before:bg-warning before:text-sm before:font-extrabold before:text-warning-foreground before:[content:'!'_/_'']"
+    >
+      <div className="min-w-0">
+        <p className="font-bold">Simulated services are not working normally.</p>
+        <ul role="list" className="mt-1 flex flex-col gap-1">
+          {notNormal.map((service) => (
+            <li key={service.service}>{nonNormalWarning(service.service, service.mode)}</li>
+          ))}
+        </ul>
+      </div>
     </Alert>
   );
 }

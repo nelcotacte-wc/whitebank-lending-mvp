@@ -45,9 +45,13 @@ describe('Same invalid select on two forms', () => {
     const applicant = await screen.findByLabelText('Applicant');
     const shared = render(<Select aria-invalid="true" aria-label="shared" />).getByLabelText('shared');
     expect(applicant).toHaveAttribute('aria-invalid', 'true');
-    expect(applicant.className).toBe(shared.className);
-    expect(applicant.nextElementSibling).toHaveAttribute('id', 'applicantId-error');
-    expect(applicant).toHaveAccessibleDescription(applicant.nextElementSibling?.textContent ?? '');
+    // The styled list's trigger is a button with the shared field class plus its own layout classes.
+    expect(applicant.className).toContain(shared.className);
+    // Radix puts a hidden native select (aria-hidden) straight after the trigger; the message follows it.
+    const message = document.getElementById('applicantId-error');
+    expect(applicant.nextElementSibling).toHaveAttribute('aria-hidden', 'true');
+    expect(message?.previousElementSibling).toBe(applicant.nextElementSibling);
+    expect(applicant).toHaveAccessibleDescription(message?.textContent ?? '');
   });
 });
 

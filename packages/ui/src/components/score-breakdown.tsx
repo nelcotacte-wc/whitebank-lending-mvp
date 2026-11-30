@@ -26,7 +26,7 @@ export function ScoreBreakdown({ breakdown, className }: ScoreBreakdownProps) {
     <table className={cn('w-full table-fixed border-collapse text-sm', className)}>
       <caption className="sr-only">Score breakdown</caption>
       <thead>
-        <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+        <tr className="border-b border-border text-left text-[12.5px] font-bold text-muted-foreground">
           <th scope="col" className="py-2 pr-2 font-medium">
             Characteristic
           </th>
@@ -37,21 +37,21 @@ export function ScoreBreakdown({ breakdown, className }: ScoreBreakdownProps) {
       </thead>
       <tbody>
         {breakdown.lines.map((line) => (
-          <tr key={line.key} className="border-b border-border">
+          <tr key={line.key} className="border-b border-border last:border-b-0">
             <td className="break-words py-2 pr-2">
-              {line.label}
-              {line.detail ? <span className="block text-muted-foreground">{line.detail}</span> : null}
+              <span className="text-[14.5px] font-bold">{line.label}</span>
+              {line.detail ? <span className="block text-[13px] text-muted-foreground">{line.detail}</span> : null}
             </td>
-            <td className={cn('py-2 text-right tabular-nums', pointsTone(line.points))}>{signed(line.points)}</td>
+            <td className={cn('py-2 text-right text-[15px] font-bold tabular-nums', pointsTone(line.points))}>{signed(line.points)}</td>
           </tr>
         ))}
       </tbody>
       <tfoot>
-        <tr className="bg-muted">
-          <th scope="row" className="py-2 pl-2 pr-2 text-left font-semibold">
+        <tr className="bg-muted text-[15px]">
+          <th scope="row" className="rounded-l-lg py-3 pl-3.5 pr-2 text-left font-extrabold">
             Total score
           </th>
-          <td className="py-2 pr-2 text-right font-semibold tabular-nums">{breakdown.total}</td>
+          <td className="rounded-r-lg py-3 pr-3.5 text-right font-extrabold tabular-nums">{breakdown.total}</td>
         </tr>
       </tfoot>
     </table>

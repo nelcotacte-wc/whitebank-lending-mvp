@@ -41,7 +41,7 @@ function modeInSentence(mode: FaultMode): string {
   return mode.toLowerCase().replaceAll(' ', '-');
 }
 
-/** The "Simulated services" section of the landing page. */
+/** The "Simulated services" section of the Simulated services page. */
 export function simulatedServices(page: Page): Locator {
   return mainArea(page).getByRole('region', { name: SECTION, exact: true });
 }
@@ -71,7 +71,7 @@ export function applyButton(page: Page, service: SimulatedService): Locator {
   return serviceCard(page, service).getByRole('button', { name: `Apply to the ${service.phrase}`, exact: true });
 }
 
-/** Opens the admin console's landing page and waits for the "Simulated services" section. */
+/** Opens the admin console's root address (the Simulated services page) and waits for the "Simulated services" section. */
 export async function openSimulatedServices(page: Page): Promise<void> {
   await page.goto('/');
   await expect(simulatedServices(page)).toBeVisible();

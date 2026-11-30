@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { errors, expect, type Page } from '@playwright/test';
 import { stackUrls } from '../harness/preflight';
+import { FIRST_PAGE_HEADING } from './shell';
 import { type ConsoleName, type SeededUser } from './users';
 
 const PASSWORD_VARIABLE = 'SEED_DEMO_PASSWORD';
@@ -138,9 +139,12 @@ export async function signIn(page: Page, user: SeededUser, consoleName: ConsoleN
   }
 }
 
-/** Signs in to the user's own console and waits for the landing page: their name and "Sign out". */
-export async function signInToLanding(page: Page, user: SeededUser): Promise<void> {
+/**
+ * Signs in to the user's own console and waits for its first page: the heading "Cases" (staff) or "Simulated
+ * services" (admin) inside `main`. The shell's name and "Sign out" are not waited for here: below 768 px they sit in
+ * the closed menu.
+ */
+export async function signInToFirstPage(page: Page, user: SeededUser): Promise<void> {
   await signIn(page, user);
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
-  await expect(page.getByText(user.name, { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: FIRST_PAGE_HEADING[user.console] })).toBeVisible();
 }

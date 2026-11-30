@@ -1,9 +1,9 @@
 import type * as ApiClient from '@/lib/api-client';
 import type { ConsoleHome } from '@whitebank-lending-mvp/core/api';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// role-access "Not-yet-built features are labelled" and "Nothing planned", through the admin console landing page
+// role-access "Not-yet-built features are labelled" (no ticket key in the page), through the admin console's first page
 // with the API's own upcoming items, which carry a ticket key in `item`.
 
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
@@ -35,31 +35,12 @@ function home(overrides: Partial<ConsoleHome>): ConsoleHome {
 beforeEach(() => getHome.mockReset());
 afterEach(cleanup);
 
-describe('Admin console landing page', () => {
-  it('shows no ticket key such as "AIM-9" anywhere in the document, while a feature is planned', async () => {
+describe('Admin console Simulated services page', () => {
+  it('shows no ticket key such as "AIM-9" anywhere in the document, even when the API lists planned features', async () => {
     getHome.mockResolvedValue(home({}));
 
     const { container } = render(await LandingPage());
 
-    expect(screen.getAllByText('Not in this release')).toHaveLength(2);
     expect(container.innerHTML).not.toMatch(/aim-\d/i);
-  });
-
-  it('shows no planned-features section when the API plans nothing', async () => {
-    getHome.mockResolvedValue(home({ upcoming: [] }));
-
-    render(await LandingPage());
-
-    expect(screen.queryByText('Planned features')).not.toBeInTheDocument();
-    expect(screen.queryByText('Not in this release')).not.toBeInTheDocument();
-    expect(screen.getByText('Leo Santiago')).toBeVisible();
-  });
-
-  it('shows the simulated-services sentence', async () => {
-    getHome.mockResolvedValue(home({}));
-
-    render(await LandingPage());
-
-    expect(screen.getByText(/services are simulated; nothing here connects to a real provider\./)).toBeVisible();
   });
 });

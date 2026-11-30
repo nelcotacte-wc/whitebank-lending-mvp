@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "test": "jest --runInBand",
+    "test:cov": "jest --runInBand --coverage --coverageReporters=text-summary --coverageReporters=json-summary --coverageReporters=html",
     "migrate": "node --env-file=../../.env.example --env-file-if-exists=../../.env dist/cli/migrate.js",
     "seed": "node --env-file=../../.env.example --env-file-if-exists=../../.env dist/cli/seed.js",
     "prepare-database": "node --env-file=../../.env.example --env-file-if-exists=../../.env dist/cli/prepare-database.js"

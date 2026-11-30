@@ -20,16 +20,17 @@ const jar = vi.hoisted(() => {
     delete: (name: string) => void values.delete(name),
   };
 });
-vi.mock('next/navigation', () => ({ redirect: nav.redirect }));
+vi.mock('next/navigation', () => ({ redirect: nav.redirect, RedirectType: { push: 'push', replace: 'replace' }, usePathname: () => '/cases' }));
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve(jar) }));
 
-import LandingPage from '@/app/(console)/page';
+import { ConsoleFrame } from '@/app/console-frame';
 import { signOutAction } from '@/app/(console)/actions';
 import { GET as endSession } from '@/app/session/end/route';
 import SignInPage from '@/app/sign-in/page';
 import { signInAction } from '@/app/sign-in/actions';
 
 const fetchMock = vi.fn<typeof fetch>();
+const Frame = () => ConsoleFrame({ children: <p>Page content</p> });
 
 const HOME_BODY = {
   user: { id: 'u-1', displayName: 'Paolo Tan', role: 'loan_officer' },
@@ -71,7 +72,7 @@ describe('a session that the API reports as over', () => {
     jar.values.set('wb_backoffice_session', 'stale.jwt.token');
     fetchMock.mockResolvedValue(problem(401, code, 'API text that must not be shown'));
 
-    const toEnd = await redirectOf(() => LandingPage());
+    const toEnd = await redirectOf(() => Frame());
     expect(toEnd).toBe(`/session/end?reason=${reason}`);
 
     const toSignIn = await redirectOf(() => endSession(new Request(`http://localhost:3001${toEnd}`)));
@@ -95,7 +96,7 @@ describe('sign in, open the landing page, sign out (staff-sign-in: Sign out of t
     expect(jar.values.get('wb_backoffice_session')).toBe('synthetic.jwt.token');
 
     fetchMock.mockResolvedValueOnce(json(200, HOME_BODY));
-    render(await LandingPage());
+    render(await Frame());
     expect(screen.getByText('Paolo Tan')).toBeVisible();
     const [homeUrl, homeInit] = fetchMock.mock.calls[1] as [string, RequestInit];
     expect(homeUrl).toBe(`http://api.test:3000${API_V1_BASE_PATH}/backoffice/home`);
@@ -105,7 +106,7 @@ describe('sign in, open the landing page, sign out (staff-sign-in: Sign out of t
     expect(jar.values.size).toBe(0);
 
     fetchMock.mockClear();
-    const afterSignOut = await redirectOf(() => LandingPage());
+    const afterSignOut = await redirectOf(() => Frame());
     expect(afterSignOut).toBe('/session/end?reason=ended');
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -126,7 +127,7 @@ describe('the API cannot be reached', () => {
     jar.values.set('wb_backoffice_session', 'synthetic.jwt.token');
     fetchMock.mockRejectedValue(new TypeError('fetch failed'));
 
-    render(await LandingPage());
+    render(await Frame());
 
     expect(screen.getByRole('alert')).toHaveTextContent('The service is not reachable. Try again shortly.');
     expect(jar.values.has('wb_backoffice_session')).toBe(true);

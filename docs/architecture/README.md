@@ -2,7 +2,7 @@
 
 The solution architecture of the WhiteBank Lending MVP, designed from the requirements: the PRD says what the product must do, the mechanics say how much of it this release builds. Slices are proposed against this design (AGENTS.md), and the design notes (AIM-21) are cut from it once the code is frozen.
 
-Written 2026-11-28. The delivery view reflects `main` at be83236 (updated 2026-11-29, after AIM-27, the outage re-check, merged by PR #23 at b35cc7e). The solutions-architect agent keeps it current; the product owner decides every open point.
+Written 2026-11-28. The delivery view reflects `main` at be83236 (updated 2026-11-29, after AIM-27, the outage re-check, merged by PR #23 at b35cc7e), and AIM-32 to AIM-35 built and archived on branch `feat/AIM-32-console-shell-redesign`, awaiting their PR (updated 2026-11-30). The solutions-architect agent keeps it current; the product owner decides every open point.
 
 ## Files
 

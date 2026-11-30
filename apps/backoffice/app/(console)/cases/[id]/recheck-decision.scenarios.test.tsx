@@ -32,8 +32,8 @@ const KEY = '88888888-8888-4888-8888-888888888888';
 
 afterEach(cleanup);
 
-function show(application: ApplicationDetail): void {
-  render(<CaseDetailView application={application} idempotencyKey={KEY} />);
+function show(application: ApplicationDetail, tab: 'overview' | 'decision' = 'decision'): void {
+  render(<CaseDetailView application={application} tab={tab} idempotencyKey={KEY} />);
 }
 
 function decisionSummary(): HTMLElement {
@@ -147,13 +147,13 @@ describe('decision-recheck: re-check results read plainly', () => {
 describe('automated-decision: re-checked case page', () => {
   describe('Scenario: Re-checked case page', () => {
     it('keeps the banner on "Referred for review" for Maria Santos', () => {
-      show(mariaRecheckedCase());
+      show(mariaRecheckedCase(), 'overview');
 
       expect(screen.getAllByText('Referred for review').length).toBeGreaterThan(0);
     });
 
     it('labels the banner as the automated decision', () => {
-      show(mariaRecheckedCase());
+      show(mariaRecheckedCase(), 'overview');
 
       const banner = screen.getByRole('region', { name: 'Decision outcome' });
       expect(within(banner).getByText('Automated decision')).toBeVisible();

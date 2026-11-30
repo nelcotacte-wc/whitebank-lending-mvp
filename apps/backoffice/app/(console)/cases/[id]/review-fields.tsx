@@ -79,7 +79,7 @@ export function Field({ children }: { readonly children: ReactNode }) {
 /** Marks what the panel shows from simulated bureau and KYC/AML results, and where the results are. */
 export function SimulatedServicesNote() {
   return (
-    <SimulatedNote className="text-muted-foreground">Based on simulated services — see Service results below.</SimulatedNote>
+    <SimulatedNote className="text-muted-foreground">Based on simulated services — see Service results on the Decision tab.</SimulatedNote>
   );
 }
 

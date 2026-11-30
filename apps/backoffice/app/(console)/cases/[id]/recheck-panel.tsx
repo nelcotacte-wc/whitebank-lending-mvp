@@ -6,7 +6,7 @@ import { startTransition, useActionState, useRef, useState } from 'react';
 import { recheckAction } from './actions';
 import { useReportingAction } from './case-notices';
 import { PanelCard } from './panel-card';
-import { RECHECK_BUTTON_LABELS, RECHECK_SERVICE_IN_SENTENCE } from './recheck-text';
+import { RECHECK_BUTTON_LABELS } from './recheck-text';
 import { ReviewProblemAlert, useFocusHeadingWhilePending } from './review-fields';
 import { INITIAL_REVIEW_STATE } from './review-state';
 import { SECTION_IDS } from './section-ids';
@@ -96,7 +96,7 @@ export function RecheckPanel({ application, idempotencyKey }: RecheckPanelProps)
 
       <ConfirmDialog
         open={confirming !== null}
-        title={`Re-check ${RECHECK_SERVICE_IN_SENTENCE[asked]}?`}
+        title={`${RECHECK_BUTTON_LABELS[asked]}?`}
         confirmLabel="Confirm re-check"
         onConfirm={send}
         onCancel={() => setConfirming(null)}
@@ -104,7 +104,7 @@ export function RecheckPanel({ application, idempotencyKey }: RecheckPanelProps)
         <p>
           This asks the simulated {RECHECK_SERVICE_LABELS[asked].replace('Credit bureau', 'credit bureau')} service again for {application.applicant.displayName}.
         </p>
-        <p>The answer is added as a new decision record. The automated decision is kept, and the case stays Referred for review.</p>
+        <p>The case status stays the same; the answer is added as a new record.</p>
         <p>If the service is still down, nothing is changed and you can try again later.</p>
       </ConfirmDialog>
     </PanelCard>

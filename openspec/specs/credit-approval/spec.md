@@ -188,13 +188,14 @@ Approver decisions SHALL be append-only. The database SHALL refuse any update or
 - **THEN** each attempt is refused with a permission error
 
 ### Requirement: The case page gives the approver what they need to decide
-For an approver on a RECOMMENDED case, the case page SHALL show the recommendation (terms, recommender, whether it differs from the automated recommendation, reason and note), the decision summary, the approver's own authority and whether it covers this case. Approve SHALL be unavailable, with the reason, when it does not. Approve and decline SHALL each ask for confirmation showing the terms, grade and monthly rate. The panel SHALL work at 360 px and 1280 px wide.
+For an approver on a RECOMMENDED case, the Overview's "Next step" panel SHALL show the recommendation (terms, recommender, whether it differs from the automated recommendation, reason and note), the approver's own authority and whether it covers this case, and a link to the decision summary on the Decision tab. Approve SHALL be unavailable, with the reason, when it does not. Approve and decline SHALL each ask for confirmation showing the terms, grade and monthly rate. The panel SHALL work at 360 px and 1280 px wide.
 
 #### Scenario: Approver within authority
 - **GIVEN** Joel Reyes's case is RECOMMENDED with a counter-offer of "120000.00" over 36 months, grade C
-- **WHEN** Ben Castro opens it
+- **WHEN** Ben Castro opens it on the Overview
 - **THEN** he sees "Your authority: up to ₱250,000.00 for grades A, B, C" and "This case is within your authority"
 - **AND** the counter-offer shows "Differs from the automated recommendation (₱160,000.00 over 24 months)" with Paolo Tan's reason and note
+- **AND** the panel links to the decision summary on the Decision tab
 
 #### Scenario: Approver outside authority
 - **GIVEN** Rafael Gomez's case is RECOMMENDED for "480000.00"

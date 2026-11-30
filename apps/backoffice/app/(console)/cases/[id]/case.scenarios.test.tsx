@@ -86,7 +86,7 @@ describe('Referred case page (loan-applications: The case page shows the whole c
   });
 
   it('shows the reasons for the referral', async () => {
-    await renderCase(joelReferredCase().id);
+    await renderCase(joelReferredCase().id, { tab: 'decision' });
 
     const summary = region('Decision summary');
     expect(within(summary).getByText('Thin credit bureau file: 1 trade line.')).toBeVisible();
@@ -94,13 +94,13 @@ describe('Referred case page (loan-applications: The case page shows the whole c
   });
 
   it('shows the history of the case', async () => {
-    await renderCase(joelReferredCase().id);
+    await renderCase(joelReferredCase().id, { tab: 'history' });
 
     expect(within(region('History')).getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('shows recommended terms of "₱160,000.00 over 24 months"', async () => {
-    await renderCase(joelReferredCase().id);
+    await renderCase(joelReferredCase().id, { tab: 'decision' });
 
     const summary = region('Decision summary');
     const terms = within(summary).getByRole('heading', { name: 'Recommended terms' }).parentElement;
@@ -131,7 +131,7 @@ describe('Referred case page (loan-applications: The case page shows the whole c
         recommendedTerms: { amount: null, tenorMonths: 24, note: 'Verified income supports less than the product minimum.' },
       },
     });
-    await renderCase(base.id);
+    await renderCase(base.id, { tab: 'decision' });
 
     expect(region('Decision summary')).toHaveTextContent('Verified income supports less than the product minimum.');
   });
@@ -182,6 +182,8 @@ describe('Case survives a reload (loan-applications: UI part)', () => {
     expect(second.container).toHaveTextContent('₱150,000.00 over 24 months');
     expect(second.container).toHaveTextContent('Auto-approved');
     expect(second.container).toHaveTextContent('Score 742, grade A');
+    cleanup();
+    await renderCase(mariaApprovedCase().id, { tab: 'history' });
     expect(within(region('History')).getAllByRole('listitem')).toHaveLength(3);
   });
 
@@ -204,7 +206,7 @@ describe('History on the case page (application-lifecycle)', () => {
   });
 
   it('shows "Submitted → Auto-approved" by the system first, then "Draft → Submitted", then the creation entry', async () => {
-    await renderCase(mariaApprovedCase().id);
+    await renderCase(mariaApprovedCase().id, { tab: 'history' });
 
     const items = within(region('History')).getAllByRole('listitem');
     expect(items).toHaveLength(3);
@@ -220,7 +222,7 @@ describe('History on the case page (application-lifecycle)', () => {
   });
 
   it('shows each entry with its time and its reason', async () => {
-    await renderCase(mariaApprovedCase().id);
+    await renderCase(mariaApprovedCase().id, { tab: 'history' });
 
     const items = within(region('History')).getAllByRole('listitem');
     const reasons = [
@@ -239,7 +241,7 @@ describe('History on the case page (application-lifecycle)', () => {
   it('shows newest first even when the API sends the entries oldest first', async () => {
     const application = mariaApprovedCase();
     getMock.mockResolvedValue({ ...application, history: [...application.history].reverse() });
-    await renderCase(application.id);
+    await renderCase(application.id, { tab: 'history' });
 
     const items = within(region('History')).getAllByRole('listitem');
     expect(items[0]).toHaveTextContent('Submitted → to Auto-approved');
@@ -248,7 +250,7 @@ describe('History on the case page (application-lifecycle)', () => {
 
   it('says there is no history yet when the API sends none', async () => {
     getMock.mockResolvedValue(mariaApprovedCase({ history: [] }));
-    await renderCase(mariaApprovedCase().id);
+    await renderCase(mariaApprovedCase().id, { tab: 'history' });
 
     expect(region('History')).toHaveTextContent('No history yet.');
   });
@@ -264,7 +266,7 @@ describe('Case page at phone width (loan-applications and application-lifecycle)
     getMock.mockResolvedValue(joelReferredCase());
   });
 
-  async function renderLong() {
+  async function renderLong(tab: string = 'overview') {
     const base = joelReferredCase();
     getMock.mockResolvedValue({
       ...base,
@@ -276,7 +278,7 @@ describe('Case page at phone width (loan-applications and application-lifecycle)
       },
       history: base.history.map((event) => ({ ...event, reason: LONG })),
     });
-    return renderCase(base.id);
+    return renderCase(base.id, { tab });
   }
 
   it('shows the outcome, amounts, reasons and history on a narrow screen', async () => {
@@ -284,7 +286,11 @@ describe('Case page at phone width (loan-applications and application-lifecycle)
 
     expect(region('Decision outcome')).toHaveTextContent('Referred for review');
     expect(region('Request and income')).toHaveTextContent('₱200,000.00 over 24 months');
+    cleanup();
+    await renderCase(joelReferredCase().id, { tab: 'decision' });
     expect(region('Decision summary')).toHaveTextContent('Thin credit bureau file: 1 trade line.');
+    cleanup();
+    await renderCase(joelReferredCase().id, { tab: 'history' });
     expect(within(region('History')).getAllByRole('listitem')).toHaveLength(3);
   });
 
@@ -304,8 +310,12 @@ describe('Case page at phone width (loan-applications and application-lifecycle)
     const wrapsText = (element: Element | null) => /break-(words|all)/.test(element?.className ?? '');
     expect(wrapsText(screen.getByRole('heading', { level: 1 }))).toBe(true);
     expect(wrapsText(screen.getByText(`Joel ${LONG}`))).toBe(true);
+    cleanup();
+    await renderLong('decision');
     const summary = region('Decision summary');
     expect(wrapsText(within(summary).getByText(LONG))).toBe(true);
+    cleanup();
+    await renderLong('history');
     for (const reason of within(region('History')).getAllByText(LONG)) {
       expect(wrapsText(reason)).toBe(true);
     }
@@ -322,14 +332,14 @@ describe('Case page at phone width (loan-applications and application-lifecycle)
   });
 
   it('keeps the score breakdown table inside the screen with fixed table layout', async () => {
-    await renderCase(joelReferredCase().id);
+    await renderCase(joelReferredCase().id, { tab: 'decision' });
 
     const table = within(region('Decision summary')).getByRole('table', { name: 'Score breakdown' });
     expect(table).toHaveClass('w-full', 'table-fixed');
   });
 
   it('shows every history entry actor, time, statuses and reason in the markup', async () => {
-    await renderCase(joelReferredCase().id);
+    await renderCase(joelReferredCase().id, { tab: 'history' });
 
     for (const item of within(region('History')).getAllByRole('listitem')) {
       expect(item.textContent).toMatch(/→/);
@@ -342,7 +352,7 @@ describe('Case page at phone width (loan-applications and application-lifecycle)
 describe('Joel Reyes\'s reasons read plainly (automated-decision)', () => {
   it('shows the two reasons in plain staff wording, with their codes', async () => {
     getMock.mockResolvedValue(joelReferredCase());
-    await renderCase(joelReferredCase().id);
+    await renderCase(joelReferredCase().id, { tab: 'decision' });
 
     const reasons = within(region('Decision summary'))
       .getByRole('heading', { name: 'Reasons' })
@@ -356,7 +366,7 @@ describe('Joel Reyes\'s reasons read plainly (automated-decision)', () => {
 
   it('says nothing triggered a referral when an approved case has no reasons', async () => {
     getMock.mockResolvedValue(mariaApprovedCase());
-    await renderCase(mariaApprovedCase().id);
+    await renderCase(mariaApprovedCase().id, { tab: 'decision' });
 
     expect(region('Decision summary')).toHaveTextContent('No reasons: nothing triggered a referral or a decline.');
   });
@@ -368,7 +378,7 @@ describe('Decision record content (automated-decision: UI part)', () => {
   });
 
   it('shows the amount, tenor and incomes submitted', async () => {
-    await renderCase(joelReferredCase().id);
+    await renderCase(joelReferredCase().id, { tab: 'record' });
 
     const record = region('Decision record');
     expect(record).toHaveTextContent('Amount₱200,000.00 over 24 months');
@@ -377,13 +387,13 @@ describe('Decision record content (automated-decision: UI part)', () => {
   });
 
   it('shows debt-to-income of 30%', async () => {
-    await renderCase(joelReferredCase().id);
+    await renderCase(joelReferredCase().id, { tab: 'record' });
 
     expect(region('Decision record')).toHaveTextContent('Debt-to-income30%');
   });
 
   it('shows the outcome REFERRED in staff wording and the time it was recorded', async () => {
-    await renderCase(joelReferredCase().id);
+    await renderCase(joelReferredCase().id, { tab: 'record' });
 
     const record = region('Decision record');
     expect(record).toHaveTextContent('OutcomeReferred for review');
@@ -393,7 +403,7 @@ describe('Decision record content (automated-decision: UI part)', () => {
   });
 
   it('shows every rule with its result and value', async () => {
-    await renderCase(joelReferredCase().id);
+    await renderCase(joelReferredCase().id, { tab: 'decision' });
 
     const rules = within(region('Decision summary')).getByRole('heading', { name: 'Rule results' }).parentElement;
     const items = rules?.querySelectorAll('li');
@@ -411,7 +421,7 @@ describe('Decision record content (automated-decision: UI part)', () => {
   });
 
   it('shows the score breakdown lines adding up to score 612 and grade C', async () => {
-    await renderCase(joelReferredCase().id);
+    await renderCase(joelReferredCase().id, { tab: 'decision' });
 
     const table = within(region('Decision summary')).getByRole('table', { name: 'Score breakdown' });
     const points = within(table)
@@ -420,11 +430,13 @@ describe('Decision record content (automated-decision: UI part)', () => {
       .map((row) => Number(within(row).getAllByRole('cell')[1]?.textContent));
     expect(points.reduce((sum, value) => sum + value, 0)).toBe(612);
     expect(within(table).getByRole('row', { name: /Total score/ })).toHaveTextContent('612');
+    cleanup();
+    await renderCase(joelReferredCase().id);
     expect(region('Decision outcome')).toHaveTextContent('grade C');
   });
 
   it('shows the versions used and the engine version', async () => {
-    await renderCase(joelReferredCase().id);
+    await renderCase(joelReferredCase().id, { tab: 'decision' });
 
     const versions = within(region('Decision summary')).getByRole('heading', { name: 'Versions used' }).parentElement;
     expect(versions).toHaveTextContent('ProductPersonal loan v1');
@@ -434,7 +446,7 @@ describe('Decision record content (automated-decision: UI part)', () => {
   });
 
   it('shows the bureau and KYC/AML results, each labelled "Simulated"', async () => {
-    await renderCase(joelReferredCase().id);
+    await renderCase(joelReferredCase().id, { tab: 'decision' });
 
     const services = within(region('Decision summary')).getByRole('heading', { name: 'Service results' }).parentElement;
     const items = services?.querySelectorAll('li');
@@ -448,7 +460,7 @@ describe('Decision record content (automated-decision: UI part)', () => {
   });
 
   it('says the record is stored once and never changed, and offers no way to edit it', async () => {
-    await renderCase(joelReferredCase().id);
+    await renderCase(joelReferredCase().id, { tab: 'record' });
 
     const record = region('Decision record');
     expect(record).toHaveTextContent('stored once and never changed');
@@ -459,7 +471,7 @@ describe('Decision record content (automated-decision: UI part)', () => {
   it('says debt-to-income is not available when the bureau gave no data', async () => {
     const base = joelReferredCase();
     getMock.mockResolvedValue({ ...base, decision: { ...base.decision, derived: { debtToIncome: null, incomeVariance: '0' } } });
-    await renderCase(base.id);
+    await renderCase(base.id, { tab: 'record' });
 
     expect(region('Decision record')).toHaveTextContent('Debt-to-incomeNot available');
   });
@@ -481,19 +493,21 @@ describe('Auto-declined case page (automated-decision)', () => {
 
     expect(region('Decision outcome')).toHaveTextContent('Not scored');
     expect(region('Decision outcome')).not.toHaveTextContent(/grade/);
+    cleanup();
+    await renderCase(ramonDeclinedCase().id, { tab: 'decision' });
     const scoreFact = screen.getAllByText('Score').find((element) => element.tagName === 'DT');
     expect(scoreFact?.nextElementSibling).toHaveTextContent('Not scored');
     expect(within(region('Decision summary')).queryByRole('table', { name: 'Score breakdown' })).not.toBeInTheDocument();
   });
 
   it('shows the reason "Possible match on the simulated sanctions list."', async () => {
-    await renderCase(ramonDeclinedCase().id);
+    await renderCase(ramonDeclinedCase().id, { tab: 'decision' });
 
     expect(within(region('Decision summary')).getByText('Possible match on the simulated sanctions list.')).toBeVisible();
   });
 
   it('shows the KYC/AML result labelled "Simulated"', async () => {
-    await renderCase(ramonDeclinedCase().id);
+    await renderCase(ramonDeclinedCase().id, { tab: 'decision' });
 
     const kyc = screen.getByRole('heading', { level: 4, name: 'KYC/AML screening' }).closest('li');
     expect(kyc).toHaveTextContent('Simulated');
@@ -502,7 +516,7 @@ describe('Auto-declined case page (automated-decision)', () => {
   });
 
   it('shows rules that were not run as "Not evaluated" and the failed knockout as "Fail"', async () => {
-    await renderCase(ramonDeclinedCase().id);
+    await renderCase(ramonDeclinedCase().id, { tab: 'decision' });
 
     const rules = within(region('Decision summary')).getByRole('heading', { name: 'Rule results' }).parentElement;
     const sanctions = within(rules as HTMLElement).getByText('Sanctions screening').closest('li');
@@ -511,7 +525,7 @@ describe('Auto-declined case page (automated-decision)', () => {
   });
 
   it('shows no recommended terms for a declined case', async () => {
-    await renderCase(ramonDeclinedCase().id);
+    await renderCase(ramonDeclinedCase().id, { tab: 'decision' });
 
     expect(region('Decision summary')).toHaveTextContent('No recommended terms for this outcome.');
   });
@@ -520,7 +534,7 @@ describe('Auto-declined case page (automated-decision)', () => {
 describe('Labels on the case page (simulated-services)', () => {
   it('labels the credit bureau and KYC/AML results "Simulated" beside the service name on a decided case', async () => {
     getMock.mockResolvedValue(mariaApprovedCase());
-    await renderCase(mariaApprovedCase().id);
+    await renderCase(mariaApprovedCase().id, { tab: 'decision' });
 
     const headings = screen.getAllByRole('heading', { level: 4 });
     expect(headings.map((heading) => heading.textContent)).toEqual(['Credit bureau', 'KYC/AML screening']);
@@ -542,7 +556,7 @@ describe('Labels on the case page (simulated-services)', () => {
       ...base,
       decision: { ...base.decision, services: [outage, base.decision.services[1] as ServiceResultView] },
     });
-    await renderCase(base.id);
+    await renderCase(base.id, { tab: 'decision' });
 
     const bureau = screen.getByRole('heading', { level: 4, name: 'Credit bureau' }).closest('li');
     expect(bureau).toHaveTextContent('Unavailable (simulated outage)');
@@ -562,7 +576,7 @@ describe('Labels on the case page (simulated-services)', () => {
       ...base,
       decision: { ...base.decision, services: [base.decision.services[0] as ServiceResultView, timeout] },
     });
-    await renderCase(base.id);
+    await renderCase(base.id, { tab: 'decision' });
 
     expect(screen.getByRole('heading', { level: 4, name: 'KYC/AML screening' }).closest('li')).toHaveTextContent(
       'Unavailable (simulated timeout)',
@@ -579,7 +593,7 @@ describe('Labels on the case page (simulated-services)', () => {
   it('says no service was called when the decision has no service results', async () => {
     const base = mariaApprovedCase();
     getMock.mockResolvedValue({ ...base, decision: { ...base.decision, services: [] } });
-    await renderCase(base.id);
+    await renderCase(base.id, { tab: 'decision' });
 
     expect(region('Decision summary')).toHaveTextContent('No service was called for this decision.');
   });
@@ -591,16 +605,16 @@ describe('Replay result on the case page (automated-decision)', () => {
     replayMock.mockResolvedValue(joelReplayMatches());
   });
 
-  it('offers "Run replay check" as a link to ?replay=1 and does not run the replay by itself', async () => {
-    await renderCase(joelReferredCase().id);
+  it('offers "Run replay check" as a link to ?tab=record&replay=1 and does not run the replay by itself', async () => {
+    await renderCase(joelReferredCase().id, { tab: 'record' });
 
-    expect(within(region('Decision record')).getByRole('link', { name: 'Run replay check' })).toHaveAttribute('href', '?replay=1');
+    expect(within(region('Decision record')).getByRole('link', { name: 'Run replay check' })).toHaveAttribute('href', '?tab=record&replay=1');
     expect(replayMock).not.toHaveBeenCalled();
     expect(screen.queryByRole('region', { name: 'Replay result' })).not.toBeInTheDocument();
   });
 
   it('shows "Replay matches the stored decision" with the versions it used', async () => {
-    await renderCase(joelReferredCase().id, { replay: '1' });
+    await renderCase(joelReferredCase().id, { tab: 'record', replay: '1' });
 
     const result = region('Replay result');
     expect(replayMock).toHaveBeenCalledWith(joelReferredCase().id);
@@ -613,7 +627,7 @@ describe('Replay result on the case page (automated-decision)', () => {
   });
 
   it('shows the replayed outcome, score, grade, reason codes and recommended terms', async () => {
-    await renderCase(joelReferredCase().id, { replay: '1' });
+    await renderCase(joelReferredCase().id, { tab: 'record', replay: '1' });
 
     const result = region('Replay result');
     expect(result).toHaveTextContent('OutcomeReferred for review');
@@ -634,7 +648,7 @@ describe('Replay result on the case page (automated-decision)', () => {
       differences: [{ field: 'score', stored: '612', replayed: '640' }],
     };
     replayMock.mockResolvedValue(mismatch);
-    await renderCase(joelReferredCase().id, { replay: '1' });
+    await renderCase(joelReferredCase().id, { tab: 'record', replay: '1' });
 
     const result = region('Replay result');
     expect(result).toHaveTextContent('Replay does not match the stored decision');
@@ -658,7 +672,7 @@ describe('Replay result on the case page (automated-decision)', () => {
         { field: 'recommendedTenorMonths', stored: '24', replayed: '36' },
       ],
     });
-    await renderCase(joelReferredCase().id, { replay: '1' });
+    await renderCase(joelReferredCase().id, { tab: 'record', replay: '1' });
 
     const differences = within(within(region('Replay result')).getByRole('heading', { name: 'Differences' }).parentElement as HTMLElement);
     const items = differences.getAllByRole('listitem');
@@ -683,7 +697,7 @@ describe('Replay result on the case page (automated-decision)', () => {
       replayed: null,
       cannotReplayReason: 'Engine version engine-v0 cannot be replayed by this build.',
     });
-    await renderCase(joelReferredCase().id, { replay: '1' });
+    await renderCase(joelReferredCase().id, { tab: 'record', replay: '1' });
 
     const result = region('Replay result');
     expect(result).toHaveTextContent('Cannot replay this decision');
@@ -704,7 +718,7 @@ describe('Replay result on the case page (automated-decision)', () => {
         requestId: 'req-5530',
       }),
     );
-    await renderCase(joelReferredCase().id, { replay: '1' });
+    await renderCase(joelReferredCase().id, { tab: 'record', replay: '1' });
 
     expect(screen.getByRole('heading', { level: 1, name: 'APP-1002' })).toBeVisible();
     expect(within(region('Decision record')).getByRole('alert')).toHaveTextContent(

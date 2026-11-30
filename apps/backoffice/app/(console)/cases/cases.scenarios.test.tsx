@@ -25,8 +25,9 @@ const nav = vi.hoisted(() => {
 vi.mock('next/navigation', () => ({ redirect: nav.redirect }));
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }) }));
 vi.mock('@/lib/api-client', async (importOriginal) => {
+  const { withListPage } = await import('../../../test-support/list-page-double');
   const actual = await importOriginal<typeof ApiClient>();
-  return { ...actual, listApplications: vi.fn(), getConsoleHome: vi.fn() };
+  return withListPage({ ...actual, listApplications: vi.fn(), getConsoleHome: vi.fn() });
 });
 
 import { ApiProblem, getConsoleHome, listApplications } from '@/lib/api-client';
@@ -122,11 +123,11 @@ describe('the staff case list (loan-applications: Each role sees only the cases 
       expect(items[2]).toHaveTextContent('APP-1001');
     });
 
-    it('switches between table and cards with the 768 px breakpoint, never showing both layouts', async () => {
+    it('switches between table and cards with the 1024 px breakpoint, never showing both layouts', async () => {
       await renderCases();
 
-      expect(screen.getByRole('table', { hidden: true })).toHaveClass('hidden', 'md:table');
-      expect(screen.getByRole('list', { name: 'Cases, newest first', hidden: true })).toHaveClass('md:hidden');
+      expect(screen.getByRole('table', { hidden: true })).toHaveClass('hidden', 'lg:table');
+      expect(screen.getByRole('list', { name: 'Cases, newest first', hidden: true })).toHaveClass('lg:hidden');
     });
 
     it('says there are no applications yet, and how to start one, when the list is empty', async () => {
@@ -161,10 +162,10 @@ describe('the staff case list (loan-applications: Each role sees only the cases 
       expect(screen.queryByRole('link', { name: 'New application' })).not.toBeInTheDocument();
     });
 
-    it('still lets the approver go back to the console home', async () => {
+    it('draws no link back to a console home for the approver, who lands on the case list', async () => {
       await renderCases();
 
-      expect(screen.getByRole('link', { name: 'Back to the console home' })).toHaveAttribute('href', '/');
+      expect(screen.queryByRole('link', { name: /^Back to/ })).not.toBeInTheDocument();
     });
 
     it('lists only what the API sent and never adds cases the role was not sent', async () => {

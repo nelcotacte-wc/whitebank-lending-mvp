@@ -5,7 +5,7 @@ import { CircleAlert, CircleCheck, CircleX, Clock, type LucideIcon } from 'lucid
  * the meaning alone: each tone has a dot, an icon and the pill's words. Pills never use the button colours
  * (console-ux "Status pills show a tone, a dot or icon and a label").
  */
-export const PILL_BASE_CLASSES = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-sm font-medium';
+export const PILL_BASE_CLASSES = 'inline-flex items-center h-6.5 gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[0.781rem] font-bold';
 
 export interface PillTone {
   readonly icon: LucideIcon;

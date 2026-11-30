@@ -9,12 +9,15 @@ import type * as ApiClient from '@/lib/api-client';
 
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }) }));
-vi.mock('@/lib/api-client', async (importOriginal) => ({
+vi.mock('@/lib/api-client', async (importOriginal) => {
+  const { withListPage } = await import('../../../test-support/list-page-double');
+  return withListPage({
   ...(await importOriginal<typeof ApiClient>()),
   getConsoleHome: vi.fn(),
   listApplications: vi.fn(),
   listBookingExceptions: vi.fn(),
-}));
+  });
+});
 
 import { ApiProblem, getConsoleHome, listApplications, listBookingExceptions } from '@/lib/api-client';
 import CasesPage from './page';
@@ -113,11 +116,11 @@ describe('Case list notice (hostile queries)', () => {
     expect(screen.queryAllByRole('alert')).toHaveLength(0);
   });
 
-  it('keeps the heading "Cases", its link home and the case rows beside the notice', async () => {
+  it('keeps the heading "Cases" and the case rows beside the notice, with no link home', async () => {
     await renderList({ notice: 'returned' });
 
     expect(screen.getByRole('heading', { level: 1, name: 'Cases' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Back to the console home' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('link', { name: 'Back to the console home' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'APP-1002' }).length).toBeGreaterThan(0);
   });
 
