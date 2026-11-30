@@ -12,25 +12,105 @@ The tenant administrator can also switch each simulated service's fault mode fro
 admin console while the API runs (AIM-9; see BACKLOG.md). The controls are off in
 production, and `SIM_CONTROLS_ENABLED=false` switches them off elsewhere too.
 
-## Prerequisites
+## Run it on your machine
 
-- Docker with Docker Compose v2.24 or later (`docker compose version`).
-- Node.js 22.9 or later and pnpm, only if you want to run `pnpm dev` or `pnpm test`
-  on your host. Get pnpm through corepack: `corepack enable`. The version comes
-  from `packageManager` in `package.json`.
+There is no hosted copy of this MVP. No hosted environment was provided for this
+project, so the whole stack (database, API, both consoles and the seed data) runs on
+your machine with one Docker Compose command (assumption A-21 in
+`docs/product/brief.md`). You need about 10 minutes the first time, most of it for
+the image build.
 
-## Start everything
+### Step 1. Check that Docker is ready
 
-From the repository root, with no `.env` file:
+You need Docker with Docker Compose v2.24 or later. Start Docker, then check the version:
 
 ```bash
-docker compose up --build
+docker compose version
 ```
 
-This starts Postgres, applies the migrations, loads the seed, then starts the API
-and both consoles. Wait until the API, staff console and admin console report
-healthy. To run it in the background and wait for that, use
-`docker compose up --build -d --wait`.
+Older versions can't read `compose.yaml`, which marks `.env` as an optional settings
+file. You don't need Node.js or pnpm to run the app; they are only for
+[developing on your host](#develop-on-your-host).
+
+### Step 2. Make sure the ports are free
+
+The stack publishes four ports, on `127.0.0.1` only:
+
+| Port | Used by |
+|---|---|
+| 3000 | API |
+| 3001 | Staff console |
+| 3002 | Admin console |
+| 5433 | Postgres |
+
+Check that nothing is listening on them (macOS and Linux). No output means they are free:
+
+```bash
+lsof -nP -iTCP:3000-3002 -iTCP:5433 -sTCP:LISTEN
+```
+
+If another Compose stack holds them, for example the browser-test stack
+`whitebank-lending-e2e`, list the running stacks and stop that one. `stop` keeps its data:
+
+```bash
+docker compose ls
+```
+
+```bash
+docker compose -p whitebank-lending-e2e stop
+```
+
+### Step 3. Get the code
+
+```bash
+git clone https://github.com/nelcotacte-wc/whitebank-lending-mvp.git
+```
+
+```bash
+cd whitebank-lending-mvp
+```
+
+You don't need a `.env` file. Compose reads the development-only values in `.env.example`.
+
+### Step 4. Start the stack
+
+From the repository root:
+
+```bash
+docker compose up --build -d --wait
+```
+
+This builds the images, then in order:
+
+1. starts Postgres;
+2. runs `prepare-database` once, which creates the API's limited database login, applies
+   the migrations and loads the seed, then exits;
+3. starts the API, the staff console and the admin console.
+
+The command returns when the API and both consoles report healthy. The first build takes
+a few minutes; later starts take seconds. To watch the logs instead, leave out `-d --wait`;
+the stack then runs in the foreground until you press Ctrl+C.
+
+### Step 5. Check that it is running
+
+```bash
+docker compose ps
+```
+
+`postgres`, `api`, `backoffice` and `admin` should each read `healthy`. `prepare-database`
+has finished, so it is not listed.
+
+Optionally, run the smoke check. It signs in as every seeded user, checks both consoles and
+the role boundaries between them, and prints PASS or FAIL for each check:
+
+```bash
+scripts/smoke-local.sh
+```
+
+It signs each user in once, so wait a minute before running it again (see
+[Smoke check](#smoke-check)).
+
+### Step 6. Open a console and sign in
 
 | What | Address |
 |---|---|
@@ -41,28 +121,18 @@ healthy. To run it in the background and wait for that, use
 | API health | http://localhost:3000/api/health |
 | Postgres (host port) | localhost:5433 |
 
-Business endpoints are versioned in the path (ADR-005), so they are served under
-`/api/v1/`. Health (`/api/health`) and the API documentation (`/api/docs`) have no
-version. An unversioned business path, such as `/api/applications`, answers 404.
-
-The customer site (`apps/web`) is a placeholder and is not part of the Compose stack.
-
-## Seeded accounts
-
-Every account uses the demo password `WhiteBank-Demo-2026` (from `SEED_DEMO_PASSWORD`
-in `.env.example`). All data is synthetic.
+Every account uses the demo password `WhiteBank-Demo-2026` (from `SEED_DEMO_PASSWORD` in
+`.env.example`). All people and data are synthetic. Each account can sign in only to its
+own console.
 
 | Name | Email | Role | Console |
 |---|---|---|---|
 | Paolo Tan | paolo.tan@whitebank.test | Loan officer | Staff console |
-| Rina Aquino | rina.aquino@whitebank.test | Approver | Staff console |
-| Ben Castro | ben.castro@whitebank.test | Approver | Staff console |
+| Rina Aquino | rina.aquino@whitebank.test | Approver (up to ₱1,000,000) | Staff console |
+| Ben Castro | ben.castro@whitebank.test | Approver (up to ₱250,000) | Staff console |
 | Marco Bautista | marco.bautista@whitebank.test | Loan operations | Staff console |
 | Ella Reyes | ella.reyes@whitebank.test | Loan operations supervisor | Staff console |
 | Leo Santiago | leo.santiago@whitebank.test | Tenant administrator | Admin console |
-
-Each account can sign in only to its own console. Sign-in is limited to 5 attempts
-per email per minute.
 
 After sign-in, staff land on the case list and Leo Santiago lands on Simulated
 services. Every signed-in page sits in a shell: a sidebar from 768 px wide, or a top
@@ -73,13 +143,62 @@ services, Users and roles and Credit policy. Both sign-in pages say that the fiv
 simulated services are simulated. An address with no page shows "Page not found"
 inside the shell; a signed-out browser goes to sign-in instead.
 
-## Stop, restart and reset
+### Step 7. Try a first application (optional)
 
-- `docker compose down` stops the stack and keeps the data. Starting it again keeps
-  one copy of the seed.
-- `docker compose down -v` also deletes the database volume. The next `up` starts
-  from a fresh seed. Do this after changing `SEED_DEMO_PASSWORD`: the seed never
-  updates rows that already exist.
+1. On the staff console, sign in as Paolo Tan.
+2. Choose "New application".
+3. Pick Maria Santos as the applicant. Enter a loan amount of `150000.00`, a tenor of `24`
+   months, and `85000.00` for both the declared and the verified monthly income.
+4. Tick the three consents and press "Submit application".
+5. The case reads "Auto-approved", with score 742 and grade A.
+
+For a referred case, do the same for Joel Reyes with `200000.00` over `24` months and
+`40000.00` for both incomes. The case reads "Referred for review", with score 612 and grade C.
+The score depends on the incomes you enter, so use these figures to get these outcomes.
+
+Each applicant can have only one open application. To capture the same applicant again,
+reset the data (step 8). The full journeys, from review and approval to booking, are in
+[Applications and automated decisions](#applications-and-automated-decisions), and the
+failure and safe-retry walkthrough is in [Failure demo](#failure-demo).
+
+### Step 8. Stop, restart or reset
+
+Stop the stack and keep the data:
+
+```bash
+docker compose down
+```
+
+Start it again with step 4. The seed is loaded only once, so your cases are still there.
+
+Stop the stack and delete the database, so that the next start begins from a fresh seed:
+
+```bash
+docker compose down -v
+```
+
+Reset before a demo, when an applicant already has an open application, or after changing
+`SEED_DEMO_PASSWORD` (the seed never updates rows that already exist).
+
+### If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| A port is "already allocated" or "already in use" | Go back to step 2 and stop whatever holds it. Postgres can move instead: put `POSTGRES_HOST_PORT=5434` in a `.env` file. The API and console ports are fixed in `compose.yaml`. |
+| Compose rejects the `env_file` entries in `compose.yaml` | Your Compose is older than v2.24. Update Docker Desktop or the Compose plugin. |
+| `docker compose up --wait` stops with a service that is not healthy | Read its logs, for example `docker compose logs prepare-database api`, then run step 4 again. |
+| You are signed out after the API restarts | Expected. `JWT_SECRET` is empty in `.env.example`, so each API start makes a new signing key. Sign in again, or set `JWT_SECRET` (at least 32 characters) in `.env`. |
+| Sign-in is refused with "Too many sign-in attempts" | Sign-in allows 5 attempts per email per minute. Wait a minute and try again. |
+| The demo password stops working after you change `SEED_DEMO_PASSWORD` | Reset the data (`docker compose down -v`), then run step 4 again. |
+| A new application is refused because the applicant has an open one | Pick another applicant, or reset the data (step 8). |
+
+### Notes on the addresses
+
+Business endpoints are versioned in the path (ADR-005), so they are served under
+`/api/v1/`. Health (`/api/health`) and the API documentation (`/api/docs`) have no
+version. An unversioned business path, such as `/api/applications`, answers 404.
+
+The customer site (`apps/web`) is a placeholder and is not part of the Compose stack.
 
 ## Configuration and ports
 
@@ -570,37 +689,79 @@ destination is checked for its format only: there is no customer account lookup.
 
 ## Develop on your host
 
-Start only the database, then run the apps from your machine:
+Run the apps from your machine, with only the database in Docker.
 
-```bash
-docker compose up -d --wait postgres
-pnpm install
-pnpm dev
-```
+1. Install Node.js 22.9 or later, then turn on pnpm through corepack. The pnpm version
+   comes from `packageManager` in `package.json`.
 
-`pnpm dev` runs the API (3000), staff console (3001), admin console (3002) and
-customer placeholder (3003). The Compose `api`, `backoffice` and `admin` services
-use the same ports, so stop them first (`docker compose down`, then start postgres
-again). The API reads `.env.example`, then `.env`, through Node's `--env-file`.
-On a fresh database, run the migrations and the seed once:
+   ```bash
+   corepack enable
+   ```
+
+2. Install the dependencies from the repository root:
+
+   ```bash
+   pnpm install
+   ```
+
+3. Stop the Compose app services if they are running, because `pnpm dev` uses the same
+   ports. The database keeps running:
+
+   ```bash
+   docker compose stop api backoffice admin
+   ```
+
+4. Start the database on its own (it is already running if you did step 3):
+
+   ```bash
+   docker compose up -d --wait postgres
+   ```
+
+5. On a fresh database only (one that has never had the stack's step 4), build once and
+   apply the migrations and the seed:
+
+   ```bash
+   pnpm build
+   ```
+
+   ```bash
+   pnpm --filter @whitebank-lending-mvp/api run prepare-database
+   ```
+
+6. Start everything in watch mode:
+
+   ```bash
+   pnpm dev
+   ```
+
+   This runs the API (3000), staff console (3001), admin console (3002) and customer
+   placeholder (3003). The API reads `.env.example`, then `.env`, through Node's
+   `--env-file`.
+
+### Run the checks
+
+With the database running (step 4 above), run these from the repository root:
 
 ```bash
 pnpm build
-pnpm --filter @whitebank-lending-mvp/api run prepare-database
 ```
 
-Run the checks from the root:
-
 ```bash
-docker compose up -d --wait postgres
-pnpm build
 pnpm lint
+```
+
+```bash
+pnpm typecheck
+```
+
+```bash
 pnpm test
 ```
 
 The tests need only the Compose Postgres. They create and use their own databases,
 `whitebank_test` (API) and `whitebank_test_base` (base package), and never touch
-the `whitebank` database that holds the seed.
+the `whitebank` database that holds the seed. `pnpm test:cov` runs the same tests with
+coverage reports.
 
 The browser journeys are not part of `pnpm test`. They need the e2e stack and Chromium:
 see `apps/e2e/README.md`. The workflow `.github/workflows/e2e.yml` runs them on a fresh
