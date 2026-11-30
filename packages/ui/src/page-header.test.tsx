@@ -34,4 +34,14 @@ describe('PageHeader', () => {
 
     expect(screen.getByRole('button', { name: 'Back to cases' })).toBeInTheDocument();
   });
+
+  it('makes the heading focusable by script, and not a tab stop, only when it has an id', () => {
+    const { rerender } = render(<PageHeader contextLine="x" title="Cases" />);
+    expect(screen.getByRole('heading', { level: 1 })).not.toHaveAttribute('tabindex');
+
+    rerender(<PageHeader contextLine="x" title="Cases" titleId="cases-heading" />);
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading).toHaveAttribute('id', 'cases-heading');
+    expect(heading).toHaveAttribute('tabindex', '-1');
+  });
 });

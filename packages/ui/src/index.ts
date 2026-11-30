@@ -22,6 +22,7 @@ export { Fact, FactList, type FactListProps, type FactProps } from './components
 export { formatAge } from './components/format-age';
 export { formatCalendarDate } from './components/format-date';
 export { formatInstant } from './components/format-instant';
+export { formatRatePercent } from './components/format-rate';
 export { formatScore } from './components/format-score';
 export { GradeBadge, type GradeBadgeProps } from './components/grade-badge';
 export { HistoryTimeline, type HistoryTimelineProps } from './components/history-timeline';
@@ -68,7 +69,8 @@ export { SimulationStatement } from './components/simulation-statement';
 export { ReloadErrorView, type ReloadErrorViewProps } from './components/reload-error-view';
 export { ADMIN_ITEMS_NOT_IN_RELEASE, ITEMS_NOT_IN_RELEASE } from './components/items-not-in-release';
 export { Shell, type ShellLink, type ShellProps } from './components/shell';
-export { Alert } from './primitives/alert';
+export { NoticeToneIcon } from './components/notice-tone-icon';
+export { ALERT_TONE_CLASSES, Alert } from './primitives/alert';
 export { Badge, type BadgeProps } from './primitives/badge';
 export { Button } from './primitives/button';
 export { Card, CardContent, CardDescription, CardHeader, CardTitle, type CardTitleProps } from './primitives/card';
