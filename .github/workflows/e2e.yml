@@ -1,0 +1,57 @@
+name: E2E
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Load the local, synthetic settings from .env.example
+        run: grep -E '^[A-Z_]+=' .env.example >> "$GITHUB_ENV"
+
+      - name: Install Chromium
+        run: pnpm --filter @whitebank-lending-mvp/e2e exec playwright install --with-deps chromium
+
+      - name: Start a fresh e2e stack
+        run: docker compose -p whitebank-lending-e2e -f compose.yaml -f apps/e2e/compose.e2e.yaml up --build -d --wait
+
+      - name: Run the browser journeys (desktop and phone)
+        run: pnpm --filter @whitebank-lending-mvp/e2e e2e
+
+      - name: Keep the report and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            apps/e2e/playwright-report/e2e
+            apps/e2e/test-results/e2e
+          retention-days: 14
+
+      - name: Stack logs on failure
+        if: failure()
+        run: docker compose -p whitebank-lending-e2e -f compose.yaml -f apps/e2e/compose.e2e.yaml logs --no-color --tail=300
+
+      - name: Remove the stack
+        if: always()
+        run: docker compose -p whitebank-lending-e2e -f compose.yaml -f apps/e2e/compose.e2e.yaml down -v
