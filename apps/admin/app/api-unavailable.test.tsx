@@ -133,7 +133,7 @@ describe('API unavailable while opening a console page (role-access) when the AP
     document.body.innerHTML = '';
     render(await LandingPage());
 
-    expect(screen.getByText('Leo Santiago')).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Simulated services' })).toBeVisible();
     expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
   });
 });

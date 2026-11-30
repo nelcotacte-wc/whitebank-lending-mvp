@@ -74,18 +74,18 @@ export function SimulatedServiceCard({ service }: SimulatedServiceCardProps) {
   }
 
   return (
-    <Card className="min-w-0" aria-labelledby={titleId} role="group">
-      <CardHeader>
-        <div className="flex flex-wrap items-center gap-2">
+    <Card className="min-w-0 p-5" aria-labelledby={titleId} role="group">
+      <CardHeader className="p-0 sm:p-0">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <SimulatedBadge />
           <ModePill mode={service.mode} />
         </div>
-        <CardTitle as="h3" id={titleId} tabIndex={-1} className="break-words text-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+        <CardTitle as="h3" id={titleId} tabIndex={-1} className="break-words text-base font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
           {service.name}
         </CardTitle>
-        <p className="text-sm text-muted-foreground">Starts as: {MODE_LABELS[service.startUpMode]}</p>
+        <p className="text-[13.5px] text-muted-foreground">Starts as: {MODE_LABELS[service.startUpMode]}</p>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+      <CardContent className="mt-4 flex flex-col gap-3 border-t border-secondary p-0 pt-4 sm:p-0 sm:pt-4">
         <div className="flex flex-col gap-2">
           <Label htmlFor={selectId}>Mode for the {servicePhrase(service.service)}</Label>
           <Select
@@ -111,11 +111,25 @@ export function SimulatedServiceCard({ service }: SimulatedServiceCardProps) {
             Apply <span className="sr-only">to the {servicePhrase(service.service)}</span>
           </Button>
           {/* Always in the page and in the accessibility tree, so the first change of its text is announced; empty, it takes no room. */}
-          <p role="status" className="mt-2 text-sm text-muted-foreground empty:mt-0">
-            {pending ? 'Applying…' : appliedText}
+          <p
+            role="status"
+            className={
+              appliedText && !pending
+                ? "mt-2 flex items-center gap-2 text-[13.5px] font-semibold text-foreground before:inline-flex before:size-5 before:flex-none before:items-center before:justify-center before:rounded-full before:bg-success before:text-xs before:font-extrabold before:text-success-foreground before:[content:'✓'_/_'']"
+                : 'mt-2 text-[13.5px] font-semibold text-foreground empty:mt-0'
+            }
+          >
+            {pending ? 'Applying…' : appliedText ? appliedText : null}
           </p>
         </div>
-        {problem ? <Alert variant="destructive">{problem}</Alert> : null}
+        {problem ? (
+          <Alert
+            variant="destructive"
+            className="flex items-start gap-2 border-0 bg-transparent p-0 font-semibold before:mt-px before:inline-flex before:size-5 before:flex-none before:items-center before:justify-center before:rounded-full before:bg-destructive before:text-xs before:font-extrabold before:text-destructive-foreground before:[content:'!'_/_'']"
+          >
+            <span className="min-w-0">{problem}</span>
+          </Alert>
+        ) : null}
       </CardContent>
       <ConfirmDialog
         open={confirming}

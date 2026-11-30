@@ -41,7 +41,7 @@ export function isProblem(value: unknown): value is SectionProblem {
 function SectionFrame({ children }: { readonly children: ReactNode }) {
   return (
     <section aria-labelledby={HEADING_ID} className="flex w-full flex-col gap-4">
-      <h2 id={HEADING_ID} className="text-xl font-semibold leading-tight">
+      <h2 id={HEADING_ID} className="font-display text-xl font-bold leading-tight">
         Simulated services
       </h2>
       {children}
@@ -67,17 +67,17 @@ function ChangeList({ changes, names }: { readonly changes: readonly SimulatedSe
     return <p className="text-sm text-muted-foreground">{NO_MODE_CHANGES}</p>;
   }
   return (
-    <ol role="list" className="flex flex-col gap-3">
+    <ol role="list" className="flex flex-col">
       {changes.map((change) => (
-        <li key={change.id} className="flex flex-col gap-1 rounded-md border border-border p-3">
-          <p className="break-words text-sm font-semibold">{names[change.service] ?? servicePhrase(change.service)}</p>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
+        <li key={change.id} className="flex flex-col gap-1.5 border-t border-secondary px-0 py-3.5 first:border-t-0 md:flex-row md:flex-wrap md:items-center md:gap-x-5 md:gap-y-2">
+          <p className="break-words text-sm font-bold md:flex-[1_1_12rem]">{names[change.service] ?? servicePhrase(change.service)}</p>
+          <div className="flex flex-wrap items-center gap-2 text-sm md:flex-[1_1_16rem]">
             <ModePill mode={change.fromMode} />
             <span aria-hidden="true">→</span>
             <span className="sr-only">to</span>
             <ModePill mode={change.toMode} />
           </div>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold md:flex-[1_1_13rem]">
             {change.changedBy === null ? (
               <span className="min-w-0 break-words">{START_UP_ACTOR}</span>
             ) : (
@@ -87,7 +87,7 @@ function ChangeList({ changes, names }: { readonly changes: readonly SimulatedSe
               </>
             )}
           </div>
-          <time dateTime={change.changedAt} className="text-sm text-muted-foreground">
+          <time dateTime={change.changedAt} className="font-mono text-[0.781rem] text-muted-foreground md:flex-none">
             {formatInstant(change.changedAt)}
           </time>
         </li>
@@ -120,8 +120,8 @@ export function SimulatedServicesSection({ modes, changes }: SimulatedServicesSe
               ))}
             </div>
           )}
-          <section aria-labelledby={CHANGES_HEADING_ID} className="flex flex-col gap-3">
-            <h3 id={CHANGES_HEADING_ID} className="text-lg font-semibold leading-tight">
+          <section aria-labelledby={CHANGES_HEADING_ID} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5 shadow-card">
+            <h3 id={CHANGES_HEADING_ID} className="font-display text-[19px] font-semibold leading-tight">
               Recent mode changes
             </h3>
             {isProblem(changes) ? <ProblemAlert problem={changes} /> : <ChangeList changes={changes} names={names} />}

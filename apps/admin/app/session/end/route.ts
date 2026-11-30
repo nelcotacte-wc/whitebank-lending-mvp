@@ -1,5 +1,5 @@
 import { isSessionEndReason } from '@whitebank-lending-mvp/ui';
-import { redirect } from 'next/navigation';
+import { redirect, RedirectType } from 'next/navigation';
 import { clearSessionCookie } from '@/lib/session-cookie';
 
 /**
@@ -10,5 +10,5 @@ import { clearSessionCookie } from '@/lib/session-cookie';
 export async function GET(request: Request): Promise<never> {
   const reason = new URL(request.url).searchParams.get('reason');
   await clearSessionCookie();
-  redirect(isSessionEndReason(reason) ? `/sign-in?reason=${reason}` : '/sign-in');
+  redirect(isSessionEndReason(reason) ? `/sign-in?reason=${reason}` : '/sign-in', RedirectType.replace);
 }

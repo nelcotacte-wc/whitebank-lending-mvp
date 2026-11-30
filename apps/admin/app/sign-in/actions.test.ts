@@ -12,7 +12,7 @@ const nav = vi.hoisted(() => {
   return { RedirectSignal, redirect: vi.fn((url: string) => { throw new RedirectSignal(url); }) };
 });
 const cookieStore = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }));
-vi.mock('next/navigation', () => ({ redirect: nav.redirect }));
+vi.mock('next/navigation', () => ({ redirect: nav.redirect, RedirectType: { push: 'push', replace: 'replace' } }));
 vi.mock('next/headers', () => ({ cookies: () => Promise.resolve(cookieStore) }));
 vi.mock('@/lib/api-client', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiClient>()),
@@ -67,6 +67,13 @@ describe('signInAction on success', () => {
     await signInAction(VALID).catch(() => undefined);
 
     expect((cookieStore.set.mock.calls as [string, ...unknown[]][]).map((call) => call[0])).not.toContain('wb_backoffice_session');
+  });
+
+  it('replaces the sign-in history entry when it redirects, so Back does not return to the form (staff-sign-in: Back after sign-in)', async () => {
+    signInMock.mockResolvedValue(SESSION);
+    await expect(signInAction(VALID)).rejects.toMatchObject({ url: '/' });
+
+    expect(nav.redirect).toHaveBeenCalledWith('/', 'replace');
   });
 
   it('sets the cookie before it redirects', async () => {

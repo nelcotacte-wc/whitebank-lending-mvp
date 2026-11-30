@@ -83,3 +83,7 @@ export const NO_SIMULATED_SERVICES = 'No simulated services are available.';
 export const SIMULATION_CONTROLS_OFF = 'Simulation controls are off in this environment.';
 export const SIMULATION_CONTROLS_OFF_DETAIL =
   'Each simulated service still runs in the mode it was started with, so a fault set at start-up is not shown here.';
+
+/** What the controls are for; shown under the page header whether they are on or off. */
+export const SIMULATION_CONTROLS_PURPOSE =
+  'These are simulation controls for demos and testing only. They are turned off in production (SIM_CONTROLS_ENABLED).';

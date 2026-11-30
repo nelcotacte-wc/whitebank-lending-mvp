@@ -1,5 +1,5 @@
 import { ProblemCode } from '@whitebank-lending-mvp/core/api';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@/lib/api-client';
 
@@ -59,25 +59,47 @@ beforeEach(() => {
   nav.redirect.mockClear();
 });
 
-describe('Admin console landing page when the API answers 200', () => {
-  it('shows who is signed in, the role label and a "Sign out" control', async () => {
+describe('Tenant administrator lands on Simulated services (role-access) and the page opens with the shared header (console-shell)', () => {
+  it('opens with the context line "Tenant administrator · Leo Santiago" and the heading "Simulated services"', async () => {
     getHome.mockResolvedValue(HOME);
 
     render(await LandingPage());
 
-    expect(screen.getByText('Leo Santiago')).toBeVisible();
-    expect(screen.getByText('Tenant administrator')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    const main = screen.getByRole('main');
+    expect(within(main).getByText('Tenant administrator · Leo Santiago')).toBeVisible();
+    expect(within(main).getByRole('heading', { level: 1, name: 'Simulated services' })).toBeVisible();
+    expect(main.firstElementChild?.tagName).toBe('HEADER');
     expect(nav.redirect).not.toHaveBeenCalled();
   });
 
-  it('labels upcoming features "Not in this release" and links to none of them', async () => {
+  it('shows at most one primary action on the header row: none here', async () => {
     getHome.mockResolvedValue(HOME);
 
     render(await LandingPage());
 
-    expect(screen.getAllByText('Not in this release')).toHaveLength(2);
-    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    const header = screen.getByRole('main').querySelector('header');
+    expect(header?.querySelectorAll('a, button')).toHaveLength(0);
+  });
+
+  it('leaves identity and "Sign out" to the shell and shows no landing cards', async () => {
+    getHome.mockResolvedValue(HOME);
+
+    render(await LandingPage());
+
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Planned features')).not.toBeInTheDocument();
+    expect(screen.queryByText('Not in this release')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Admin console' })).not.toBeInTheDocument();
+  });
+
+  it('puts the Simulated services section under the header, in the page\'s single main landmark', async () => {
+    getHome.mockResolvedValue(HOME);
+
+    render(await LandingPage());
+
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(within(screen.getByRole('main')).getByRole('region', { name: 'Simulated services' })).toBeVisible();
   });
 });
 

@@ -54,6 +54,12 @@ describe('proxy (role-access: Signed-out user opens a console page)', () => {
   });
 });
 
+describe('proxy (console-shell: Signed-out browser opens an unknown address)', () => {
+  it.each(['/no/such/page', '/cases/abc/nope'])('sends the unknown address %s to /sign-in when there is no cookie', (path) => {
+    expect(isRedirectToSignIn(proxy(request(path)))).toBe(true);
+  });
+});
+
 describe('proxy matcher', () => {
   const [pattern] = config.matcher;
   const matches = (path: string) => new RegExp(`^${pattern}$`).test(path);

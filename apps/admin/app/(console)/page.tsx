@@ -1,17 +1,19 @@
-import { ErrorView, LandingView, NotAllowedView, sessionEndReasonFor } from '@whitebank-lending-mvp/ui';
+import { ErrorView, NotAllowedView, PageHeader, sessionEndReasonFor } from '@whitebank-lending-mvp/ui';
 import {
   HTTP_STATUS,
   ProblemCode,
+  ROLE_LABELS,
   type SimulatedServiceModeChangeView,
   type SimulatedServiceModesView,
 } from '@whitebank-lending-mvp/core/api';
 import { redirect } from 'next/navigation';
-import { ApiProblem, getConsoleHome, getSimulatedServiceModeChanges, getSimulatedServices } from '@/lib/api-client';
-import { signOutAction } from './actions';
+import { ApiProblem, getSimulatedServiceModeChanges, getSimulatedServices } from '@/lib/api-client';
+import { loadConsoleHome } from '@/lib/console-home';
 import {
   MODE_CHANGES_NOT_LOADED,
   NonNormalWarning,
   type SectionProblem,
+  SIMULATION_CONTROLS_PURPOSE,
   SimulatedServicesOff,
   SimulatedServicesSection,
 } from './_simulation';
@@ -53,7 +55,7 @@ function isControlsOff(problem: ApiProblem): boolean {
 
 /**
  * The simulated services, loaded for the section. The modes list comes first: when the API says the controls are off,
- * nothing else is asked for. A failure here shows inside the section and leaves the landing view as it is. When the
+ * nothing else is asked for. A failure here shows inside the section and leaves the page header as it is. When the
  * modes fail, the section shows the API's own sentence (for a refused role as well as for an outage); when only the
  * recent changes fail, it shows the fixed MODE_CHANGES_NOT_LOADED sentence.
  */
@@ -75,22 +77,22 @@ async function loadSimulatedServices(): Promise<SimulatedServicesLoad> {
   };
 }
 
-/** The API decides what this user may see; the page only reflects the answer. */
-export default async function LandingPage() {
-  const result = await load(getConsoleHome);
+/** The API decides what this user may see; the page only reflects the answer. The simulated services warning comes first, above the shared page header. */
+export default async function SimulatedServicesPage() {
+  const result = await loadConsoleHome();
   if (!(result instanceof ApiProblem)) {
     const simulated = await loadSimulatedServices();
-    if (simulated.off) {
-      return (
-        <LandingView home={result} signOutAction={signOutAction}>
-          <SimulatedServicesOff />
-        </LandingView>
-      );
-    }
     return (
-      <LandingView home={result} signOutAction={signOutAction} notice={<NonNormalWarning modes={simulated.modes} />}>
-        <SimulatedServicesSection modes={simulated.modes} changes={simulated.changes} />
-      </LandingView>
+      <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-8 md:p-0">
+        {simulated.off ? null : <NonNormalWarning modes={simulated.modes} />}
+        <PageHeader contextLine={`${ROLE_LABELS[result.user.role]} · ${result.user.displayName}`} title="Simulated services" />
+        <p className="text-sm text-muted-foreground">{SIMULATION_CONTROLS_PURPOSE}</p>
+        {simulated.off ? (
+          <SimulatedServicesOff />
+        ) : (
+          <SimulatedServicesSection modes={simulated.modes} changes={simulated.changes} />
+        )}
+      </main>
     );
   }
   endSessionIfOver(result);

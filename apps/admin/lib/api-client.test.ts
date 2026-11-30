@@ -13,8 +13,10 @@ vi.mock('next/headers', () => ({ cookies: () => Promise.resolve(cookieStore) }))
 import {
   ApiProblem,
   getConsoleHome,
+  getCreditPolicy,
   getSimulatedServiceModeChanges,
   getSimulatedServices,
+  getUsers,
   setSimulatedServiceMode,
   signIn,
 } from './api-client';
@@ -407,6 +409,104 @@ describe('the simulated service modes (simulated-service-modes: the admin consol
       fetchMock.mockResolvedValue(problem(403, 'ROLE_NOT_ALLOWED', 'Your role cannot use this.'));
 
       expect(await failureOf(getSimulatedServiceModeChanges())).toMatchObject({ status: 403, code: ProblemCode.RoleNotAllowed });
+    });
+  });
+});
+
+describe('the read-only admin views (admin-read-only-views)', () => {
+  const USERS_URL = `http://api.test:3000${API_V1_BASE_PATH}/admin/users`;
+  const POLICY_URL = `http://api.test:3000${API_V1_BASE_PATH}/admin/credit-policy`;
+  const USER = {
+    id: 'u-2',
+    displayName: 'Rina Aquino',
+    email: 'rina.aquino@whitebank.test',
+    role: 'approver',
+    console: 'backoffice',
+    isActive: true,
+    authority: { maxAmount: '1000000.00', grades: ['A', 'B', 'C'] },
+  };
+  const POLICY = {
+    product: {
+      code: 'PL', name: 'Personal loan v1', version: 1, minAmount: '20000.00', maxAmount: '500000.00', autoApprovalLimit: '300000.00',
+      minTenorMonths: 6, maxTenorMonths: 36, processingFeeRate: '2.0000', gradeRates: [{ grade: 'A', monthlyRate: '1.2000' }],
+    },
+    ruleSet: {
+      name: 'Rule set v1', version: 'v1', knockouts: [{ description: 'Age' }],
+      referralTriggers: [{ description: 'DTI', threshold: '0.40' }, { description: 'Thin', threshold: null }],
+      bands: { approveFromScore: 700, referFromScore: 600 }, gradeMinimumScores: [{ grade: 'A', minScore: 740 }],
+    },
+    scorecard: {
+      name: 'Scorecard v1', version: 'v1', basePoints: 552,
+      factors: [{ label: 'Income', points: [{ label: 'High', bound: null, points: 20 }, { label: 'Ratio below 0.25', bound: { kind: 'below', value: '0.25' }, points: 10 }] }],
+      recommendedAmount: { incomeMultiple: '3', roundDownTo: '1000' },
+    },
+  };
+
+  describe('getUsers', () => {
+    it('sends a GET with the bearer token and returns the users', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(200, { users: [USER] }));
+
+      await expect(getUsers()).resolves.toEqual({ users: [USER] });
+
+      const [url, init] = fetchMock.mock.calls[0] ?? [];
+      expect(url).toBe(USERS_URL);
+      expect(init?.method).toBe('GET');
+      expect(init?.headers).toMatchObject({ Authorization: 'Bearer jwt-token' });
+    });
+
+    it('rejects a user with a missing field', async () => {
+      const missing: Record<string, unknown> = { ...USER };
+      delete missing.email;
+      fetchMock.mockResolvedValue(jsonResponse(200, { users: [missing] }));
+
+      expect((await failureOf(getUsers())).code).toBe(ProblemCode.InternalError);
+    });
+
+    it('rejects a user with an unexpected field, such as a password hash', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(200, { users: [{ ...USER, passwordHash: '$2b$10$abc' }] }));
+
+      expect((await failureOf(getUsers())).code).toBe(ProblemCode.InternalError);
+    });
+
+    it('maps a 403 ROLE_NOT_ALLOWED body, keeping the API detail', async () => {
+      const detail = 'Your role (Loan officer) cannot use this. Sign in with an account that has access.';
+      fetchMock.mockResolvedValue(problem(403, 'ROLE_NOT_ALLOWED', detail));
+
+      expect(await failureOf(getUsers())).toMatchObject({ status: 403, code: ProblemCode.RoleNotAllowed, detail });
+    });
+  });
+
+  describe('getCreditPolicy', () => {
+    it('sends a GET with the bearer token and returns the policy', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(200, POLICY));
+
+      await expect(getCreditPolicy()).resolves.toEqual(POLICY);
+
+      const [url, init] = fetchMock.mock.calls[0] ?? [];
+      expect(url).toBe(POLICY_URL);
+      expect(init?.method).toBe('GET');
+    });
+
+    it('rejects a body with a missing section', async () => {
+      const missing: Record<string, unknown> = { ...POLICY };
+      delete missing.scorecard;
+      fetchMock.mockResolvedValue(jsonResponse(200, missing));
+
+      expect((await failureOf(getCreditPolicy())).code).toBe(ProblemCode.InternalError);
+    });
+
+    it('rejects an unexpected field and an amount that is not a decimal string', async () => {
+      fetchMock.mockResolvedValueOnce(jsonResponse(200, { ...POLICY, extra: 1 }));
+      expect((await failureOf(getCreditPolicy())).code).toBe(ProblemCode.InternalError);
+
+      fetchMock.mockResolvedValueOnce(jsonResponse(200, { ...POLICY, product: { ...POLICY.product, maxAmount: 500000 } }));
+      expect((await failureOf(getCreditPolicy())).code).toBe(ProblemCode.InternalError);
+    });
+
+    it('maps a 403 ROLE_NOT_ALLOWED body', async () => {
+      fetchMock.mockResolvedValue(problem(403, 'ROLE_NOT_ALLOWED', 'Not for you.'));
+
+      expect(await failureOf(getCreditPolicy())).toMatchObject({ status: 403, detail: 'Not for you.' });
     });
   });
 });
