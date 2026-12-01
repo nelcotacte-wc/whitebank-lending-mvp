@@ -23,7 +23,7 @@ RUN pnpm dlx turbo@${TURBO_VERSION} prune @whitebank-lending-mvp/api --docker
 FROM base AS builder
 COPY --from=pruner /repo/out/json/ .
 COPY --from=pruner /repo/out/pnpm-lock.yaml ./pnpm-lock.yaml
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile
 COPY --from=pruner /repo/out/full/ .
 # turbo prune leaves out the shared TypeScript configs that every package extends.
 COPY tsconfig.base.json tsconfig.node.json tsconfig.react.json ./
