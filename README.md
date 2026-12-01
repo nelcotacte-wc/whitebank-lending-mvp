@@ -286,6 +286,35 @@ restart the API, and loan operations can retry the booking. For a failed payout,
 `SIM_DISBURSEMENT_MODE=outage` instead: the case stays BOOKED, and loan operations retries the
 payout. The case page and the booking exceptions list say which of the two it is.
 
+### What each simulated failure does
+
+Each row is a failure the tenant administrator can switch on, the step it shows at, and how
+the case recovers. In every row the service must be set back to `normal` before the retry
+or re-check can succeed. A timeout behaves like an outage, except that the answer arrives
+only after `SIM_SERVICE_TIMEOUT_MS`.
+
+| Service and mode | Step it shows at | What happens | How it recovers |
+|---|---|---|---|
+| Credit bureau: `outage` or `timeout` | Submitting an application | The case is REFERRED with `REF_BUREAU_UNAVAILABLE`, with no score and no grade. It is never approved without bureau data. A knockout that needs no bureau data still declines it. | A loan officer re-checks the credit bureau. The result is a new decision record, and the first record is kept. Until then the case can only be recommended for a decline. |
+| KYC/AML: `outage` or `timeout` | Submitting an application | The case is REFERRED with `REF_KYC_AML_UNAVAILABLE`. The score and grade from the bureau are kept. | A loan officer re-checks KYC/AML. Only that service is called again. |
+| Core banking: `outage` or `timeout` | Preparing the offer | 503 `DEPENDENCY_UNAVAILABLE`. No offer is stored, and the case and its history do not change. | The loan officer prepares the offer again. |
+| E-signature: `outage` or `timeout` | Recording acceptance | 503 `DEPENDENCY_UNAVAILABLE`. Nothing is recorded, and the case stays approved. | The loan officer records the acceptance again. |
+| Core banking: `outage` | The supervisor's check | The case moves to BOOKING_FAILED with the cause `unavailable` (outage). The core created no account, and nothing is paid out. | Loan operations presses "Retry booking". The same key and request go out, the core creates the account, and the payout follows in the same request. |
+| Core banking: `timeout` | The supervisor's check | BOOKING_FAILED with the cause `unavailable` (timeout). The core stored nothing, but lending cannot know that, so the history says the outcome is unknown. | The same retry. The core creates the account for the first time. |
+| Core banking: `timeout_after_commit` | The supervisor's check | BOOKING_FAILED with the cause `unavailable` (timeout), exactly as a timeout looks. The core has already stored the account. | The same retry. The core returns the account it already holds, so there is still one account and one payout. |
+| Disbursement: `outage` or `timeout` | The supervisor's check, or a booking retry | The loan is booked and the account is kept, but the payout fails. The case stays BOOKED and reads "Booked, not yet disbursed". | Loan operations presses "Retry disbursement". The same disbursement key goes out, so the payout cannot be made twice. |
+| Core banking: any failure mode | Opening a booked or disbursed case | The case page loads without the account figures and says the loan account details are unavailable right now. Nothing is changed. | Reload the page once the core is back. |
+
+A failed booking or payout appears in the "Booking exceptions" tab until it is retried.
+
+Two failure causes are not behind a switch, because they are not outages:
+
+- `rejected`: the service answered no, for example `ALREADY_BOOKED` or `ALREADY_DISBURSED`.
+- `mismatch`: the booked account or the payout differs from the offer.
+
+Neither can be retried in this release, because sending the same request again would get
+the same answer. The page says to escalate. The API tests cover both.
+
 ### Switching a mode while the API runs
 
 The tenant administrator, Leo Santiago, signs in to the admin console (3002), which
@@ -367,11 +396,13 @@ they are outside production (see [Switching a mode](#switching-a-mode-while-the-
 3. The case reads "Referred for review". On the case page's Decision tab, under "Service
    results", the credit bureau reads "Unavailable (simulated outage)". The result is
    labelled simulated.
-4. The case can only be declined. A recommendation to approve or counter-offer is refused
-   with 409 `NOT_APPROVABLE`, because the case has no risk grade (gap G-30 in
-   `docs/architecture/10-gaps-and-decisions.md`).
+4. While the bureau is down, the case can only be declined. A recommendation to approve
+   or counter-offer is refused with 409 `NOT_APPROVABLE`, because the case has no risk
+   grade.
 5. Leo Santiago chooses Normal for the Simulated Credit Bureau and presses Apply. No
-   confirmation is needed. The top-of-page warning goes away.
+   confirmation is needed. The top-of-page warning goes away. Paolo Tan can now re-check
+   the credit bureau on the case, which adds a new decision record with a score and a
+   grade (see [Re-checking a referred case](#re-checking-a-referred-case)).
 
 #### Booking part: a timeout after commit, then a safe retry
 

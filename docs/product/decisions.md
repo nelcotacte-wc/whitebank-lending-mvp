@@ -4,6 +4,18 @@ One entry per product or technical decision. Newest first. Binding technical dec
 
 The five entries from "Deploy to dev by pushing a version tag" downwards were made before the challenge materials were released; their detail notes (`engineering-setup.md`) stayed in the planning folder and are not in this repository. They stand unless the dev environment's deploy method or the mechanics say otherwise. The deploy and CI entries are superseded below; the Claude PR review and test-result snapshot entries are not set up.
 
+## 2026-12-01 The AI evidence log is removed from the repository (AIM-22)
+- What happened: `docs/ai-evidence/log.md` had one entry per item and had grown to about 130 KB. Every agent that wrote an entry had to load it, so each item cost more tokens than the last.
+- Options considered: keep the log and split it into one file per item; keep it and stop adding to it; remove it.
+- Chosen because: deliverable 3 is the evidence document (a workflow diagram and up to 500 words), which is submitted separately and does not need the log beside it. Step 6 of the working process now reports each item in the session instead of writing to a file.
+- Trade-off accepted: the per-item record is no longer in the working tree. It stays in the git history up to this date. Earlier entries in this file, and the archived OpenSpec task lists, still name the path as it was then.
+
+## 2026-11-30 Decision thresholds come from the reference prototype; DTI refers (AIM-2, AIM-3)
+- What happened: the values in rule set v1 and scorecard v1 have been in force since AIM-2/3 (2026-11-28). The scorecard points had an assumption (A-25), but the rule set's values were only marked "prototype values" in `mvp-definition.md`, and `prd-analysis.md` §5 still showed different, earlier guesses. Recorded here so the source is in one place.
+- Options considered: values guessed from the PRD's persona scores (`prd-analysis.md` §5: approve ≥ 680, a ₱250,000 auto limit, DTI as a knockout); the reference prototype's decision engine as written; the prototype's engine with its scorecard recalibrated to the PRD personas.
+- Chosen because: the PRD gives the pipeline and the kinds of rules but no values, and the prototype is the only source in the materials with concrete ones. Its formula can't produce the PRD's persona scores (742 and 612), so the base and the points per year change (552 and 10, design D4 of `openspec/changes/archive/2026-11-28-aim-2-3-capture-and-decide`); everything else is the prototype's. DTI above 40% follows the prototype and refers rather than declines. Details in A-25, A-33 and A-34 (`docs/product/brief.md`).
+- Trade-off accepted: the values are a demonstration policy, not a calibrated credit model. The README says the scorecard points are this project's own, and the admin console's Credit policy page shows every value in force. A bank's own values would ship as rule set v2 and scorecard v2 without a code change, and decisions already made keep and replay the versions they used.
+
 ## 2026-11-30 The full CI check runs by hand instead of after every merge (supersedes the merge check in "CI with GitHub Actions on PRs and merges to main" and in the AIM-24 coverage entry)
 - What happened: every full run on `main` since 29 Nov either hit its 20-minute limit and was cancelled, or failed on a test that waits too briefly on a busy runner. The database-backed `base` and `api` suites alone take about 14 minutes, and the full run takes over 20.
 - Options considered: keep the merge run and raise its limit; split the database-backed suites into a second job; drop the merge run and run the full check nightly; drop the merge run and run the full check by hand.

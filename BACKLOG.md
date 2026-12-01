@@ -15,7 +15,7 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Every state change appends a case history entry; money follows ADR-001 (capability 5, standards 2 and 4).
 - Simulated services sit behind their own port with an outage or timeout trigger, and their results are labelled as simulated (standards 8 and 9).
 - Assumptions, limitations and incomplete parts are written down in the change and carried to the design notes (standard 8).
-- /spec-review and /code-review are clean (security-reviewer too for roles, money or records), the item's entry in `docs/ai-evidence/log.md` is written, and the human has done the ownership check before committing.
+- /spec-review and /code-review are clean (security-reviewer too for roles, money or records), and the human has done the ownership check before committing.
 
 ## Setup
 
@@ -131,7 +131,7 @@ An item is done only when all of these hold, on top of its own Scenarios:
 - Status: in-progress
 - Priority: Must
 - Story: As the product engineer, I want a record of how I used Claude and how I verified its work, kept as I go, so that I can show responsible AI use and defend it.
-- Proves: deliverable 3 (one workflow diagram and up to 500 words, or a structured log: the task and context given, one meaningful AI output reviewed, how it was verified, a correction or rejection, AI assistance vs my own decisions, tools used and limits of the evidence). The running log is `docs/ai-evidence/log.md`, one entry per item from AIM-0.
+- Proves: deliverable 3 (one workflow diagram and up to 500 words, or a structured log: the task and context given, one meaningful AI output reviewed, how it was verified, a correction or rejection, AI assistance vs my own decisions, tools used and limits of the evidence). The running log (`docs/ai-evidence/log.md`, one entry per item from AIM-0) was removed on 2026-12-01 and is in the git history.
 - PRD: none
 - Change: none (document)
 

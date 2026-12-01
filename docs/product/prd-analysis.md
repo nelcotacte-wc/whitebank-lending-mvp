@@ -85,6 +85,8 @@ PRD §14 decision: *product engineers own the scoring design and may combine in-
 
 Pipeline, in order (7.1): gather data → **knockouts always first, model can't override** → score → bands/triggers → outcome → **immutable decision record** (inputs snapshot, rule version, model version, outcome, reasons). Reproducibility target is 100% (NFR-011): replaying the stored snapshot through the stored versions must give the same outcome. That is a great test.
 
+> **Superseded values (2026-11-30):** the numbers below were guessed from the PRD alone, before the prototype was read. The PRD gives no thresholds. The build uses the reference prototype's values with a recalibrated scorecard, and DTI refers instead of declining: see A-25, A-33 and A-34 in `brief.md` and the 2026-11-30 entry in `decisions.md`. The pipeline and the kinds of rules below still stand.
+
 What the persona numbers imply (assumptions to state):
 - Score scale looks like 300–850 (742 = A, 612 = C). Proposed grades: A ≥ 720, B 660–719, C 600–659, D 540–599, E < 540.
 - Bands: auto-approve ≥ 680, grey zone 560–679 → refer, < 560 → decline.
